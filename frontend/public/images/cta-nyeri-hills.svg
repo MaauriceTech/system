@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 800" width="100%" height="100%">
+  <defs>
+    <linearGradient id="ctaBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F3D2A" />
+      <stop offset="60%" stop-color="#14532D" />
+      <stop offset="100%" stop-color="#061C12" />
+    </linearGradient>
+    <linearGradient id="mist" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E4F1EA" stop-opacity="0.2" />
+      <stop offset="100%" stop-color="#1F6B4A" stop-opacity="0.0" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1920" height="800" fill="url(#ctaBg)" />
+
+  <!-- Mountain Silhouette in Background -->
+  <path d="M600 500 L960 180 L1320 500 Z" fill="#0A2C1C" opacity="0.6" />
+  <!-- Mist band -->
+  <rect x="0" y="300" width="1920" height="150" fill="url(#mist)" />
+
+  <!-- Rolling Hills -->
+  <path d="M0 450 Q480 320 960 440 T1920 400 L1920 800 L0 800 Z" fill="#0D3B26" opacity="0.8" />
+  <path d="M0 550 Q520 440 1040 560 T1920 510 L1920 800 L0 800 Z" fill="#082618" />
+
+  <!-- Ambient Golden Sun Flare -->
+  <circle cx="960" cy="220" r="280" fill="#F5A524" opacity="0.12" />
+</svg>
+

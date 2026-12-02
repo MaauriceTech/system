@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="100%" height="100%">
+  <defs>
+    <linearGradient id="skyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#061C12" />
+      <stop offset="60%" stop-color="#0F3D2A" />
+      <stop offset="100%" stop-color="#1F6B4A" />
+    </linearGradient>
+    <linearGradient id="mtKenyaPeak" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E4F1EA" stop-opacity="0.85" />
+      <stop offset="50%" stop-color="#A7D5C1" stop-opacity="0.6" />
+      <stop offset="100%" stop-color="#1F6B4A" stop-opacity="0.2" />
+    </linearGradient>
+    <linearGradient id="hillGrad1" x1="0%" y1="0%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#0F3D2A" />
+      <stop offset="100%" stop-color="#195B3D" />
+    </linearGradient>
+    <linearGradient id="hillGrad2" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1F6B4A" />
+      <stop offset="100%" stop-color="#0D3524" />
+    </linearGradient>
+  </defs>
+
+  <!-- Sky & Atmospheric Glow -->
+  <rect width="1920" height="1080" fill="url(#skyGrad)" />
+  <circle cx="960" cy="420" r="380" fill="#F5A524" opacity="0.15" />
+  <circle cx="960" cy="420" r="220" fill="#E4F1EA" opacity="0.08" />
+
+  <!-- Mount Kenya Silhouette and Snow Peaks -->
+  <path d="M540 680 L960 260 L1380 680 Z" fill="#0D3222" opacity="0.6" />
+  <!-- Snow Peaks -->
+  <path d="M960 260 L910 330 L940 340 L920 370 L960 360 L990 380 L980 330 Z" fill="url(#mtKenyaPeak)" />
+  <path d="M840 680 L1080 390 L1260 680 Z" fill="#0F3D2A" opacity="0.4" />
+
+  <!-- Rolling Highland Tea Hills of Nyeri -->
+  <path d="M0 640 Q400 560 900 660 T1920 620 L1920 1080 L0 1080 Z" fill="url(#hillGrad1)" opacity="0.75" />
+  <path d="M0 740 Q550 640 1100 750 T1920 710 L1920 1080 L0 1080 Z" fill="url(#hillGrad2)" opacity="0.85" />
+  <path d="M0 840 Q450 780 960 860 T1920 820 L1920 1080 L0 1080 Z" fill="#09281B" />
+
+  <!-- Tea Contour Terraces and Subtle Paths -->
+  <path d="M0 890 Q500 840 1000 900 T1920 870" stroke="#1F6B4A" stroke-width="3" fill="none" opacity="0.4" />
+  <path d="M0 940 Q600 890 1200 950 T1920 920" stroke="#1F6B4A" stroke-width="2" fill="none" opacity="0.3" />
+
+  <!-- Town Silhouette Accents at Valley -->
+  <g fill="#071F14" opacity="0.5">
+    <rect x="820" y="770" width="18" height="24" rx="2" />
+    <rect x="844" y="760" width="22" height="34" rx="2" />
+    <rect x="872" y="775" width="16" height="19" rx="2" />
+    <rect x="910" y="765" width="28" height="29" rx="2" />
+    <rect x="944" y="755" width="20" height="39" rx="2" />
+    <rect x="970" y="768" width="24" height="26" rx="2" />
+  </g>
+</svg>
+

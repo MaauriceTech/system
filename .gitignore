@@ -1,0 +1,34 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+dist-ssr/
+coverage/
+.vite/
+*.tsbuildinfo
+
+# Environment & secrets (keep templates only)
+.env
+.env.*
+!.env.example
+
+# Logs & local/OS/IDE files
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.local
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.sw?
+
+# Standalone HTML prototypes (kept locally only)
+profiles/
+
+# Internal markdown docs (allow only a root README.md if added)
+*.md
+!/README.md
