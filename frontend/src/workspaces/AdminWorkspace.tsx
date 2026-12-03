@@ -1,6 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { BrandLogo } from '../components/common/BrandLogo';
+import {
+  LazyAdminAnalyticsDashboard,
+  LazyCommissionTrendChart,
+} from '../components/analytics/LazyDashboards';
+import { Sparkline } from '../components/analytics/Sparkline';
+import { lastNWeekStarts, weeklyVolume } from '../services/rules/analytics';
 import { mockApi } from '../services/mockApi';
 import { realtime } from '../services/realtime';
 import { useAppStore } from '../store';
@@ -21,8 +27,6 @@ import {
 } from '../types';
 import {
   AvatarContent,
-  barChartHtml,
-  Charts,
   COMMISSION_BLOCK_LIMIT_KES,
   COMMISSION_WARN_KES,
   ConfirmModalState,
@@ -51,8 +55,11 @@ import {
   WorkspaceConfirmDialog,
   WorkspaceNoticeItem,
   WorkspaceToastRegion,
+  EmptyNote,
+  PageSkeleton,
 } from './workspaceCore';
 import './workspace.css';
+import { CountUp } from '../components/common/CountUp';
 
 type AdminRoute =
   | 'overview'
@@ -60,13 +67,12 @@ type AdminRoute =
   | 'errand'
   | 'providers'
   | 'provider'
+  | 'insights'
   | 'verification'
   | 'finance'
   | 'support'
   | 'thread';
 
-type OverviewMode = 'command' | 'insights';
-type ChartStyleMode = 'current' | 'alt';
 type AdminErrandFilter = 'open' | 'all' | 'dispute' | 'done';
 type AdminProviderFilter = 'all' | 'online' | 'pending' | 'risk' | 'customers';
 
@@ -180,6 +186,7 @@ export const AdminWorkspace: React.FC = () => {
     if (p.startsWith('/admin/users') || p.startsWith('/admin/providers')) {
       return { route: 'providers', key: '' };
     }
+    if (p.startsWith('/admin/insights')) return { route: 'insights', key: '' };
     if (p.startsWith('/admin/verification')) return { route: 'verification', key: '' };
     if (p.startsWith('/admin/commissions') || p.startsWith('/admin/finance')) {
       return { route: 'finance', key: '' };
@@ -195,35 +202,6 @@ export const AdminWorkspace: React.FC = () => {
     }
     return { route: 'overview', key: '' };
   }, [location.pathname, params.id]);
-
-  // Persisted V2 view prefs (matches admin-workspace-v2.html)
-  const [viewMode, setViewMode] = useState<OverviewMode>(() => {
-    try {
-      const p = JSON.parse(localStorage.getItem('nyeri-admin-v2-prefs') || '{}');
-      return p.view === 'insights' ? 'insights' : 'command';
-    } catch {
-      return 'command';
-    }
-  });
-  const [chartStyle, setChartStyle] = useState<ChartStyleMode>(() => {
-    try {
-      const p = JSON.parse(localStorage.getItem('nyeri-admin-v2-prefs') || '{}');
-      return p.chartStyle === 'current' ? 'current' : 'alt';
-    } catch {
-      return 'alt';
-    }
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        'nyeri-admin-v2-prefs',
-        JSON.stringify({ view: viewMode, chartStyle }),
-      );
-    } catch {
-      // ignore
-    }
-  }, [viewMode, chartStyle]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -294,7 +272,11 @@ export const AdminWorkspace: React.FC = () => {
           totalOwed: 0,
           blockedCount: 0,
           payments: [] as CommissionPayment[],
-          providersOwing: [] as Array<{ provider: User; user: User; profile: ProviderProfile }>,
+          providersOwing: [] as Array<{
+            provider: User;
+            user: User;
+            profile: ProviderProfile;
+          }>,
         })),
         mockApi.listReports().catch(() => [] as Report[]),
         mockApi.listSupportTickets().catch(() => [] as SupportTicket[]),
@@ -781,11 +763,18 @@ export const AdminWorkspace: React.FC = () => {
       { label: 'In progress', value: countBy('in_progress'), tone: 's3' },
       { label: 'Awaiting confirm', value: countBy('completed'), tone: 's4' },
       { label: 'Confirmed', value: countBy('confirmed'), tone: 's5' },
-      { label: 'Cancelled / declined', value: countBy('cancelled', 'rejected'), tone: 'neutral' },
+      {
+        label: 'Cancelled / declined',
+        value: countBy('cancelled', 'rejected'),
+        tone: 'neutral',
+      },
     ];
 
     const serviceItems = stats?.errandsByService?.length
-      ? stats.errandsByService.map((s) => ({ label: s.serviceType, value: s.count }))
+      ? stats.errandsByService.map((s) => ({
+          label: s.serviceType,
+          value: s.count,
+        }))
       : Array.from(
         errands.reduce((m, e) => m.set(e.serviceType, (m.get(e.serviceType) || 0) + 1), new Map<string, number>()),
       ).map(([label, value]) => ({ label, value }));
@@ -810,7 +799,10 @@ export const AdminWorkspace: React.FC = () => {
       });
     }
 
-    const ratings = [5, 4, 3, 2, 1].map((n) => ({ label: `${n}★`, value: distMap[n] || 0 }));
+    const ratings = [5, 4, 3, 2, 1].map((n) => ({
+      label: `${n}★`,
+      value: distMap[n] || 0,
+    }));
     const ratingTotal = ratings.reduce((s, r) => s + r.value, 0);
     const ratingAverage = ratingTotal
       ? (
@@ -818,10 +810,12 @@ export const AdminWorkspace: React.FC = () => {
       ).toFixed(1)
       : '';
 
-    const commissionRows =
-      stats?.weeklyCommission?.length
-        ? stats.weeklyCommission.map((w) => ({ label: w.weekLabel, value: w.amount }))
-        : (() => {
+    const commissionRows = stats?.weeklyCommission?.length
+      ? stats.weeklyCommission.map((w) => ({
+          label: w.weekLabel,
+          value: w.amount,
+        }))
+      : (() => {
           const monday = getNairobiMondayUtc();
           return Array.from({ length: 8 }, (_, idx) => {
             const start = monday.getTime() - (7 - idx) * 7 * MS_DAY;
@@ -912,49 +906,63 @@ export const AdminWorkspace: React.FC = () => {
     icon: keyof typeof I;
     count?: number;
   }> = [
-      { id: 'overview', path: '/admin', label: 'Overview', short: 'Home', icon: 'home' },
-      {
-        id: 'errands',
-        path: '/admin/errands',
-        label: 'Errands',
-        short: 'Errands',
-        icon: 'jobs',
-        count: errands.filter(isErrandOpen).length,
-      },
-      {
-        id: 'providers',
-        path: '/admin/users',
-        label: 'Providers',
-        short: 'Providers',
-        icon: 'shield',
-      },
-      {
-        id: 'verification',
-        path: '/admin/verification',
-        label: 'Verification',
-        short: 'Verify',
-        icon: 'check',
-        count: pendingVerifications.length,
-      },
-      {
-        id: 'finance',
-        path: '/admin/commissions',
-        label: 'Finance',
-        short: 'Finance',
-        icon: 'money',
-      },
-      {
-        id: 'support',
-        path: '/admin/support',
-        label: 'Support',
-        short: 'Support',
-        icon: 'support',
-        count: openSupportTotal,
-      },
-    ];
+    {
+      id: 'overview',
+      path: '/admin',
+      label: 'Overview',
+      short: 'Home',
+      icon: 'home',
+    },
+    {
+      id: 'insights',
+      path: '/admin/insights',
+      label: 'Insights',
+      short: 'Insights',
+      icon: 'trend',
+    },
+    {
+      id: 'errands',
+      path: '/admin/errands',
+      label: 'Errands',
+      short: 'Errands',
+      icon: 'jobs',
+      count: errands.filter(isErrandOpen).length,
+    },
+    {
+      id: 'providers',
+      path: '/admin/users',
+      label: 'Providers',
+      short: 'Providers',
+      icon: 'shield',
+    },
+    {
+      id: 'verification',
+      path: '/admin/verification',
+      label: 'Verification',
+      short: 'Verify',
+      icon: 'check',
+      count: pendingVerifications.length,
+    },
+    {
+      id: 'finance',
+      path: '/admin/commissions',
+      label: 'Finance',
+      short: 'Finance',
+      icon: 'money',
+    },
+    {
+      id: 'support',
+      path: '/admin/support',
+      label: 'Support',
+      short: 'Support',
+      icon: 'support',
+      count: openSupportTotal,
+    },
+  ];
 
   const crumbLabels: Record<AdminRoute, string> = {
     overview: 'Overview',
+    insights: 'Insights',
     errands: 'Errands',
     errand: 'Errand detail',
     providers: 'Providers',
@@ -976,15 +984,7 @@ export const AdminWorkspace: React.FC = () => {
               <p className="masthead-sub">Loading marketplace operations…</p>
             </div>
           </div>
-          <div className="stack">
-            <section className="card">
-              <div className="skel" style={{ height: 96 }} />
-            </section>
-            <section className="card">
-              <div className="skel" />
-              <div className="skel" />
-            </section>
-          </div>
+          <PageSkeleton />
         </>
       );
     }
@@ -1008,7 +1008,31 @@ export const AdminWorkspace: React.FC = () => {
       );
     }
 
-    /* ==================== 1. OVERVIEW (Command / Insights) ==================== */
+    /* ==================== 1a. INSIGHTS (analytics dashboard) ==================== */
+    if (routeInfo.route === 'insights') {
+      return (
+        <>
+          <div className="page-head">
+            <div>
+              <div className="eyebrow">Analytics</div>
+              <h1 className="page-title" tabIndex={-1} id="page-h">
+                Insights
+              </h1>
+              <p className="masthead-sub">
+                Volume, ratings and commission across the marketplace over time.
+              </p>
+            </div>
+            <button type="button" className="btn" onClick={() => navigate('/admin')}>
+              <Icon name="pulse" />
+              Live overview
+            </button>
+          </div>
+          <LazyAdminAnalyticsDashboard fallbackErrands={errands} />
+        </>
+      );
+    }
+
+    /* ==================== 1b. OVERVIEW (live operations) ==================== */
     if (routeInfo.route === 'overview') {
       const openList = errands.filter(isErrandOpen);
       const onlineCount = providerRows.filter((p) => p.online && !p.isBlocked).length;
@@ -1147,9 +1171,20 @@ export const AdminWorkspace: React.FC = () => {
         .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
         .slice(0, 6);
 
-      const isInsights = viewMode === 'insights';
-      const minimalCharts = chartStyle !== 'current';
-      const accrued8w = analyticsData.commissionRows.reduce((s, r) => s + r.value, 0);
+      // Compact trend teaser linking to the Insights page (no chart library needed here).
+      const trendWeeks = weeklyVolume(lastNWeekStarts(new Date(), 8), errands);
+      const trendCounts = trendWeeks.map((w) => w.count);
+      // Rolling 7-day window so a partly-elapsed calendar week never reads as a slump.
+      const nowMs = Date.now();
+      const inWindow = (e: Errand, fromDays: number, toDays: number) => {
+        const age = nowMs - Date.parse(e.createdAt);
+        return age >= fromDays * MS_DAY && age < toDays * MS_DAY;
+      };
+      const last7 = errands.filter((e) => inWindow(e, 0, 7));
+      const prev7Count = errands.filter((e) => inWindow(e, 7, 14)).length;
+      const thisWeek = last7.length;
+      const trendChange = prev7Count ? ((thisWeek - prev7Count) / prev7Count) * 100 : null;
+      const confirmedThisWeek = last7.filter((e) => e.status === 'confirmed').length;
 
       return (
         <div className="ops-desk">
@@ -1160,33 +1195,11 @@ export const AdminWorkspace: React.FC = () => {
                 Overview
               </h1>
               <p className="desk-sub">
-                {isInsights
-                  ? 'Volume, ratings and commission across the live marketplace.'
-                  : 'Priority items, live errands and the health of the provider book.'}
+                Priority items, live errands and the health of the provider book.
               </p>
             </div>
             <div className="desk-header-actions">
               <span className="desk-date">{fmt.long.format(new Date())}</span>
-              <div className="seg view-switch" role="group" aria-label="Overview view">
-                <button
-                  type="button"
-                  data-view="command"
-                  aria-pressed={viewMode === 'command'}
-                  onClick={() => setViewMode('command')}
-                >
-                  <Icon name="pulse" />
-                  Live
-                </button>
-                <button
-                  type="button"
-                  data-view="insights"
-                  aria-pressed={viewMode === 'insights'}
-                  onClick={() => setViewMode('insights')}
-                >
-                  <Icon name="trend" />
-                  Insights
-                </button>
-              </div>
               <button
                 type="button"
                 className="btn btn-primary"
@@ -1197,589 +1210,386 @@ export const AdminWorkspace: React.FC = () => {
             </div>
           </header>
 
-          {isInsights ? (
-            <div className="kpi-strip" role="group" aria-label="Marketplace figures">
-              <div data-w="">
-                <section className="card kpi-card">
-                  <div className="kpi-head">
-                    <span className="kpi-label">Total errands</span>
-                    <span className="kpi-icon">
-                      <Icon name="jobs" />
+          <div className="kpi-strip" role="group" aria-label="Key figures">
+            <div data-w="">
+              <section className="card kpi-card">
+                <div className="kpi-head">
+                  <span className="kpi-label">Open errands</span>
+                  <span className="kpi-icon">
+                    <Icon name="jobs" />
+                  </span>
+                </div>
+                <div className="kpi-value"><CountUp text={String(openList.length)} /></div>
+                <div className="kpi-foot">
+                  <span className="kpi-note">
+                    {errands.filter((e) => e.status === 'pending').length} new ·{' '}
+                    {openList.length - errands.filter((e) => e.status === 'pending').length} in hand
+                  </span>
+                </div>
+              </section>
+            </div>
+            <div data-w="">
+              <section className="card kpi-card">
+                <div className="kpi-head">
+                  <span className="kpi-label">Providers online</span>
+                  <span className="kpi-icon">
+                    <Icon name="shield" />
+                  </span>
+                </div>
+                <div className="kpi-value"><CountUp text={`${onlineCount} / ${providerRows.length}`} /></div>
+                <div className="kpi-foot">
+                  <span className="kpi-note">
+                    {pendingVerifications.length} Express review · {blockedCount} blocked
+                  </span>
+                </div>
+              </section>
+            </div>
+            <div data-w="">
+              <section className="card kpi-card">
+                <div className="kpi-head">
+                  <span className="kpi-label">Errand fees · 24 h</span>
+                  <span className="kpi-icon">
+                    <Icon name="money" />
+                  </span>
+                </div>
+                <div className="kpi-value"><span className="cur">KES</span>
+<CountUp text={fmt.n.format(fees24h)} /></div>
+                <div className="kpi-foot">
+                  <span className="kpi-note">{errands24h.length} accepted+ in 24 h</span>
+                </div>
+              </section>
+            </div>
+            <div data-w="">
+              <section className="card kpi-card">
+                <div className="kpi-head">
+                  <span className="kpi-label">Commission outstanding</span>
+                  <span className="kpi-icon">
+                    <Icon name="receipt" />
+                  </span>
+                </div>
+                <div className="kpi-value"><span className="cur">KES</span>
+<CountUp text={fmt.n.format(totalCommissionOwed)} /></div>
+                <div className="kpi-foot">
+                  <span className="kpi-note">
+                    {warnCount} near limit · {blockedCount} blocked
+                  </span>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <section className="card an-teaser" aria-labelledby="h-trends">
+            <div className="an-teaser-copy">
+              <span className="an-teaser-icon" aria-hidden="true">
+                <Icon name="trend" />
+              </span>
+              <div>
+                <h2 id="h-trends">Trends</h2>
+                <p className="sub">
+                  <strong>{fmt.n.format(thisWeek)}</strong> errands in the last 7 days
+                  {trendChange === null ? null : (
+                    <span
+                      className={`an-delta ${
+                        trendChange > 0 ? 'an-delta-up' : trendChange < 0 ? 'an-delta-down' : 'an-delta-flat'
+                      }`}
+                    >
+                      {trendChange >= 0 ? '▲' : '▼'} {Math.abs(Math.round(trendChange))}% vs previous 7
+                      days
                     </span>
-                  </div>
-                  <div className="kpi-value">{stats?.totalErrands ?? errands.length}</div>
-                  <div className="kpi-foot">
-                    <span className="kpi-note">
-                      {analyticsData.serviceItems.filter((x) => x.value > 0).length} services ·{' '}
-                      {analyticsData.areaItems.filter((x) => x.value > 0).length} areas
-                    </span>
-                  </div>
-                </section>
-              </div>
-              <div data-w="">
-                <section className="card kpi-card">
-                  <div className="kpi-head">
-                    <span className="kpi-label">Average rating</span>
-                    <span className="kpi-icon">
-                      <Icon name="star" />
-                    </span>
-                  </div>
-                  <div className="kpi-value">
-                    {analyticsData.ratingAverage ? `${analyticsData.ratingAverage} / 5` : '-'}
-                  </div>
-                  <div className="kpi-foot">
-                    <span className="kpi-note">{analyticsData.ratingTotal} confirmed ratings</span>
-                  </div>
-                </section>
-              </div>
-              <div data-w="">
-                <section className="card kpi-card">
-                  <div className="kpi-head">
-                    <span className="kpi-label">Commission accrued</span>
-                    <span className="kpi-icon">
-                      <Icon name="money" />
-                    </span>
-                  </div>
-                  <div className="kpi-value">
-                    <span className="cur">KES</span>
-                    {fmt.n.format(accrued8w)}
-                  </div>
-                  <div className="kpi-foot">
-                    <span className="kpi-note">Last 8 weeks</span>
-                  </div>
-                </section>
-              </div>
-              <div data-w="">
-                <section className="card kpi-card">
-                  <div className="kpi-head">
-                    <span className="kpi-label">Collected</span>
-                    <span className="kpi-icon">
-                      <Icon name="receipt" />
-                    </span>
-                  </div>
-                  <div className="kpi-value">
-                    <span className="cur">KES</span>
-                    {fmt.n.format(totalCommissionCollected)}
-                  </div>
-                  <div className="kpi-foot">
-                    <span className="kpi-note">Outstanding {fmt.kes(totalCommissionOwed)}</span>
-                  </div>
-                </section>
+                  )}
+                  <span className="an-teaser-dim">
+                    {' '}
+                    · {fmt.n.format(confirmedThisWeek)} confirmed
+                  </span>
+                </p>
               </div>
             </div>
-          ) : (
-            <div className="kpi-strip" role="group" aria-label="Key figures">
-              <div data-w="">
-                <section className="card kpi-card">
-                  <div className="kpi-head">
-                    <span className="kpi-label">Open errands</span>
-                    <span className="kpi-icon">
-                      <Icon name="jobs" />
-                    </span>
-                  </div>
-                  <div className="kpi-value">{openList.length}</div>
-                  <div className="kpi-foot">
-                    <span className="kpi-note">
-                      {errands.filter((e) => e.status === 'pending').length} new ·{' '}
-                      {openList.length - errands.filter((e) => e.status === 'pending').length} in hand
-                    </span>
-                  </div>
-                </section>
-              </div>
-              <div data-w="">
-                <section className="card kpi-card">
-                  <div className="kpi-head">
-                    <span className="kpi-label">Providers online</span>
-                    <span className="kpi-icon">
-                      <Icon name="shield" />
-                    </span>
-                  </div>
-                  <div className="kpi-value">
-                    {onlineCount} / {providerRows.length}
-                  </div>
-                  <div className="kpi-foot">
-                    <span className="kpi-note">
-                      {pendingVerifications.length} Express review · {blockedCount} blocked
-                    </span>
-                  </div>
-                </section>
-              </div>
-              <div data-w="">
-                <section className="card kpi-card">
-                  <div className="kpi-head">
-                    <span className="kpi-label">Errand fees · 24 h</span>
-                    <span className="kpi-icon">
-                      <Icon name="money" />
-                    </span>
-                  </div>
-                  <div className="kpi-value">
-                    <span className="cur">KES</span>
-                    {fmt.n.format(fees24h)}
-                  </div>
-                  <div className="kpi-foot">
-                    <span className="kpi-note">{errands24h.length} accepted+ in 24 h</span>
-                  </div>
-                </section>
-              </div>
-              <div data-w="">
-                <section className="card kpi-card">
-                  <div className="kpi-head">
-                    <span className="kpi-label">Commission outstanding</span>
-                    <span className="kpi-icon">
-                      <Icon name="receipt" />
-                    </span>
-                  </div>
-                  <div className="kpi-value">
-                    <span className="cur">KES</span>
-                    {fmt.n.format(totalCommissionOwed)}
-                  </div>
-                  <div className="kpi-foot">
-                    <span className="kpi-note">
-                      {warnCount} near limit · {blockedCount} blocked
-                    </span>
-                  </div>
-                </section>
-              </div>
-            </div>
-          )}
+            <Sparkline
+              values={trendCounts}
+              label={`Errands per week, last 8 weeks: ${trendCounts.join(', ')}`}
+            />
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => navigate('/admin/insights')}
+            >
+              View insights <Icon name="arrow" />
+            </button>
+          </section>
 
           <div className="one-col">
-            {isInsights ? (
-              <>
-                <div className="section-rule" style={{ margin: '4px 0 0' }}>
-                  <h2>Marketplace performance</h2>
-                  <div className="section-actions">
-                    <span>Last 8 weeks · live marketplace</span>
-                    <div className="seg chart-style" role="group" aria-label="Graph style">
-                      <button
-                        type="button"
-                        aria-pressed={!minimalCharts}
-                        onClick={() => setChartStyle('current')}
-                      >
-                        Standard
+            {/* Triage */}
+            <section className="card" aria-labelledby="h-triage">
+              <div className="card-head">
+                <div>
+                  <h2 id="h-triage">Needs attention</h2>
+                  <p className="sub">Blocking issues across the marketplace</p>
+                </div>
+                <span className="count">{triage.length}</span>
+              </div>
+              {triage.length > 0 ? (
+                <ul className="triage-list">
+                  {triage.map((item) => (
+                    <li key={item.id} className="triage-row">
+                      <span className={`triage-icon ${item.tone}`}>
+                        <Icon name={item.icon} />
+                      </span>
+                      <div className="triage-copy">
+                        <div>
+                          <span
+                            className={`chip ${item.tone === 'danger' ? 'c-danger' : item.tone === 'warn' ? 'c-warn' : 'c-info'}`}
+                          >
+                            {item.priority}
+                          </span>
+                          <strong>{item.title}</strong>
+                        </div>
+                        <p>{item.detail}</p>
+                      </div>
+                      <span className="triage-age">{item.age}</span>
+                      <button type="button" className="btn btn-sm" onClick={item.onClick}>
+                        {item.action}
                       </button>
-                      <button
-                        type="button"
-                        aria-pressed={minimalCharts}
-                        onClick={() => setChartStyle('alt')}
-                      >
-                        Compact
-                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="state">
+                  <span className="state-icon">
+                    <Icon name="check" />
+                  </span>
+                  <div>
+                    <strong>The queue is clear</strong>
+                    <p>No blocked providers, open incident reports or pending verifications.</p>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* Live errands */}
+            <section className="card" aria-labelledby="h-live">
+              <div className="card-head">
+                <div>
+                  <h2 id="h-live">Live errands</h2>
+                  <p className="sub">Open work across the marketplace</p>
+                </div>
+                <button type="button" className="link" onClick={() => navigate('/admin/errands')}>
+                  All errands <Icon name="arrow" />
+                </button>
+              </div>
+              {liveErrandSlice.length > 0 ? (
+                <div className="table-wrap">
+                  <table className="table ops-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Errand</th>
+                        <th scope="col">Customer</th>
+                        <th scope="col">Provider</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Age</th>
+                        <th scope="col">Fee</th>
+                        <th scope="col" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {liveErrandSlice.map((e) => {
+                        const flag = errandFlagOf(e);
+                        return (
+                          <tr key={e.id}>
+                            <td>
+                              <b>{e.description.slice(0, 46)}</b>
+                              <div className="sub">
+                                {e.id.slice(0, 8).toUpperCase()} · {e.serviceType} · {e.area}
+                                {e.urgency === 'express' ? ' · Express' : ''}
+                              </div>
+                            </td>
+                            <td>
+                              {getCustomerName(e)}
+                              <div className="sub">{getCustomerPhone(e)}</div>
+                            </td>
+                            <td>{getProviderName(e)}</td>
+                            <td>
+                              <StatusChipEl status={e.status} />
+                              {flag && (
+                                <div className="sub" style={{ marginTop: 4 }}>
+                                  {flag}
+                                </div>
+                              )}
+                            </td>
+                            <td>{ageOf(e)}</td>
+                            <td className="num amount">{fmt.kes(e.serviceFee)}</td>
+                            <td>
+                              <button
+                                type="button"
+                                className="btn btn-sm"
+                                onClick={() => navigate(`/admin/errands/${e.id}`)}
+                              >
+                                View
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="page-empty">
+                  <div className="state">
+                    <span className="state-icon">
+                      <Icon name="inbox" />
+                    </span>
+                    <div>
+                      <strong>No live errands</strong>
+                      <p>The marketplace is quiet. New requests will appear here.</p>
                     </div>
                   </div>
                 </div>
+              )}
+            </section>
 
-                <section className="card">
-                  <div className="card-head">
-                    <div>
-                      <h2>Errand volume</h2>
-                      <p className="sub">How the marketplace is distributed right now</p>
-                    </div>
-                    <span className="count">{errands.length}</span>
-                  </div>
-                  <div
-                    dangerouslySetInnerHTML={{
-                      __html: minimalCharts
-                        ? Charts.ring({
-                          title: 'By status',
-                          sub: 'Current errands',
-                          items: analyticsData.statusItems,
-                          unit: 'errands',
-                        })
-                        : Charts.stack({
-                          title: 'By status',
-                          sub: 'Current errands',
-                          items: analyticsData.statusItems,
-                          unit: 'errands',
-                        }),
-                    }}
-                  />
-                  <div
-                    className="visual-block"
-                    dangerouslySetInnerHTML={{
-                      __html: minimalCharts
-                        ? Charts.lollipop({
-                          title: 'By service type',
-                          sub: 'Errands across core categories',
-                          items: analyticsData.serviceItems,
-                        })
-                        : Charts.rankedBars({
-                          title: 'By service type',
-                          sub: 'Errands across core categories',
-                          items: analyticsData.serviceItems,
-                        }),
-                    }}
-                  />
-                  <div
-                    className="visual-block"
-                    dangerouslySetInnerHTML={{
-                      __html: minimalCharts
-                        ? Charts.lollipop({
-                          title: 'By area',
-                          sub: 'Nyeri County coverage zones',
-                          items: analyticsData.areaItems,
-                        })
-                        : Charts.rankedBars({
-                          title: 'By area',
-                          sub: 'Nyeri County coverage zones',
-                          items: analyticsData.areaItems,
-                        }),
-                    }}
-                  />
-                </section>
-
-                <section className="card">
-                  <div className="card-head">
-                    <div>
-                      <h2>Provider ratings</h2>
-                      <p className="sub">Distribution of confirmed customer ratings</p>
-                    </div>
-                    <span className="count">{analyticsData.ratingTotal}</span>
-                  </div>
-                  <div
-                    dangerouslySetInnerHTML={{
-                      __html: minimalCharts
-                        ? Charts.ratingRows({
-                          title: 'Rating distribution',
-                          sub: '5-star to 1-star across all providers',
-                          items: analyticsData.ratings,
-                          average: analyticsData.ratingAverage,
-                          total: analyticsData.ratingTotal,
-                        })
-                        : Charts.histogram({
-                          title: 'Rating distribution',
-                          sub: '5-star to 1-star across all providers',
-                          items: analyticsData.ratings,
-                          average: analyticsData.ratingAverage,
-                          total: analyticsData.ratingTotal,
-                        }),
-                    }}
-                  />
-                </section>
-
-                <section className="card">
-                  <div className="card-head">
-                    <div>
-                      <h2>Commission revenue</h2>
-                      <p className="sub">Weekly commission accrued · last 8 weeks</p>
-                    </div>
-                    <span className="count">KES</span>
-                  </div>
-                  <div
-                    dangerouslySetInnerHTML={{
-                      __html: minimalCharts
-                        ? Charts.columns({
-                          title: 'Commission by week',
-                          sub: 'Accrued platform commission',
-                          rows: analyticsData.commissionRows,
-                          unit: 'KES',
-                          formatter: (v) => fmt.kes(v),
-                        })
-                        : Charts.area({
-                          title: 'Commission by week',
-                          sub: 'Accrued platform commission',
-                          rows: analyticsData.commissionRows,
-                          unit: 'KES',
-                          formatter: (v) => fmt.kes(v),
-                        }),
-                    }}
-                  />
-                  <div className="visual-foot">
-                    <span>
-                      Collected <b>{fmt.kes(totalCommissionCollected)}</b>
-                    </span>
-                    <span>
-                      Outstanding now <b>{fmt.kes(totalCommissionOwed)}</b>
-                    </span>
-                    <span>
-                      Average week{' '}
-                      <b>
-                        {fmt.kes(
-                          analyticsData.commissionRows.length
-                            ? Math.round(accrued8w / analyticsData.commissionRows.length)
-                            : 0,
-                        )}
-                      </b>
-                    </span>
-                  </div>
-                </section>
-              </>
-            ) : (
-              <>
-                {/* Triage */}
-                <section className="card" aria-labelledby="h-triage">
-                  <div className="card-head">
-                    <div>
-                      <h2 id="h-triage">Needs attention</h2>
-                      <p className="sub">Blocking issues across the marketplace</p>
-                    </div>
-                    <span className="count">{triage.length}</span>
-                  </div>
-                  {triage.length > 0 ? (
-                    <ul className="triage-list">
-                      {triage.map((item) => (
-                        <li key={item.id} className="triage-row">
-                          <span className={`triage-icon ${item.tone}`}>
-                            <Icon name={item.icon} />
-                          </span>
-                          <div className="triage-copy">
-                            <div>
-                              <span
-                                className={`chip ${item.tone === 'danger' ? 'c-danger' : item.tone === 'warn' ? 'c-warn' : 'c-info'}`}
-                              >
-                                {item.priority}
-                              </span>
-                              <strong>{item.title}</strong>
+            {/* Provider health */}
+            <section className="card" aria-labelledby="h-health">
+              <div className="card-head">
+                <div>
+                  <h2 id="h-health">Provider health</h2>
+                  <p className="sub">Availability, verification and commission</p>
+                </div>
+                <button type="button" className="link" onClick={() => navigate('/admin/users')}>
+                  All providers <Icon name="arrow" />
+                </button>
+              </div>
+              {healthSlice.length > 0 ? (
+                <div className="table-wrap">
+                  <table className="table ops-table provider-mini-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Provider</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Rating</th>
+                        <th scope="col">Commission</th>
+                        <th scope="col" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {healthSlice.map((p) => (
+                        <tr key={p.id}>
+                          <td>
+                            <b>{p.name}</b>
+                            <div className="sub">
+                              {p.service} · {p.area}
                             </div>
-                            <p>{item.detail}</p>
-                          </div>
-                          <span className="triage-age">{item.age}</span>
-                          <button type="button" className="btn btn-sm" onClick={item.onClick}>
-                            {item.action}
-                          </button>
-                        </li>
+                          </td>
+                          <td>
+                            <div
+                              style={{
+                                display: 'grid',
+                                gridTemplateColumns: '136px auto',
+                                gap: 4,
+                                alignItems: 'center',
+                                justifyItems: 'start',
+                              }}
+                            >
+                              {p.verified ? (
+                                <span className="chip c-ok">
+                                  <Icon name="shield" />
+                                  Admin approved
+                                </span>
+                              ) : p.verificationPending ? (
+                                <span className="chip c-warn">
+                                  <Icon name="clock" />
+                                  Review pending
+                                </span>
+                              ) : p.expressEligible ? (
+                                <span className="chip c-express">
+                                  <Icon name="bolt" />
+                                  Express merit
+                                </span>
+                              ) : (
+                                <span className="chip c-muted">
+                                  <Icon name="shield" />
+                                  Standard
+                                </span>
+                              )}
+                              {p.userStatus === 'suspended' ? (
+                                <span className="chip c-danger">
+                                  <Icon name="x" />
+                                  Suspended
+                                </span>
+                              ) : p.isBlocked ? (
+                                <span className="chip c-danger">
+                                  <Icon name="clock" />
+                                  Paused
+                                </span>
+                              ) : p.online ? (
+                                <span className="chip c-ok">
+                                  <Icon name="check" />
+                                  Online
+                                </span>
+                              ) : (
+                                <span className="chip c-muted">
+                                  <Icon name="clock" />
+                                  Offline
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td>
+                            {p.ratingCount ? (
+                              <>
+                                {p.rating.toFixed(1)}★{' '}
+                                <span className="note">({p.ratingCount})</span>
+                              </>
+                            ) : (
+                              <span className="note">-</span>
+                            )}
+                          </td>
+                          <td>
+                            <span className="num amount">{fmt.kes(p.owedKes)}</span>
+                            <div className="sub">
+                              <LevelChipEl isBlocked={p.isBlocked} owedKes={p.owedKes} />
+                            </div>
+                          </td>
+                          <td>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() => navigate(`/admin/providers/${p.id}`)}
+                            >
+                              View
+                            </button>
+                          </td>
+                        </tr>
                       ))}
-                    </ul>
-                  ) : (
-                    <div className="state">
-                      <span className="state-icon">
-                        <Icon name="check" />
-                      </span>
-                      <div>
-                        <strong>The queue is clear</strong>
-                        <p>No blocked providers, open incident reports or pending verifications.</p>
-                      </div>
-                    </div>
-                  )}
-                </section>
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <EmptyNote>No providers registered yet.</EmptyNote>
+              )}
+            </section>
 
-                {/* Live errands */}
-                <section className="card" aria-labelledby="h-live">
-                  <div className="card-head">
-                    <div>
-                      <h2 id="h-live">Live errands</h2>
-                      <p className="sub">Open work across the marketplace</p>
-                    </div>
-                    <button
-                      type="button"
-                      className="link"
-                      onClick={() => navigate('/admin/errands')}
-                    >
-                      All errands <Icon name="arrow" />
-                    </button>
-                  </div>
-                  {liveErrandSlice.length > 0 ? (
-                    <div className="table-wrap">
-                      <table className="table ops-table">
-                        <thead>
-                          <tr>
-                            <th scope="col">Errand</th>
-                            <th scope="col">Customer</th>
-                            <th scope="col">Provider</th>
-                            <th scope="col">Status</th>
-                            <th scope="col">Age</th>
-                            <th scope="col">Fee</th>
-                            <th scope="col" />
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {liveErrandSlice.map((e) => {
-                            const flag = errandFlagOf(e);
-                            return (
-                              <tr key={e.id}>
-                                <td>
-                                  <b>{e.description.slice(0, 46)}</b>
-                                  <div className="sub">
-                                    {e.id.slice(0, 8).toUpperCase()} · {e.serviceType} · {e.area}
-                                    {e.urgency === 'express' ? ' · Express' : ''}
-                                  </div>
-                                </td>
-                                <td>
-                                  {getCustomerName(e)}
-                                  <div className="sub">{getCustomerPhone(e)}</div>
-                                </td>
-                                <td>{getProviderName(e)}</td>
-                                <td>
-                                  <StatusChipEl status={e.status} />
-                                  {flag && (
-                                    <div className="sub" style={{ marginTop: 4 }}>
-                                      {flag}
-                                    </div>
-                                  )}
-                                </td>
-                                <td>{ageOf(e)}</td>
-                                <td className="num amount">{fmt.kes(e.serviceFee)}</td>
-                                <td>
-                                  <button
-                                    type="button"
-                                    className="btn btn-sm"
-                                    onClick={() => navigate(`/admin/errands/${e.id}`)}
-                                  >
-                                    View
-                                  </button>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <div className="page-empty">
-                      <div className="state">
-                        <span className="state-icon">
-                          <Icon name="inbox" />
-                        </span>
-                        <div>
-                          <strong>No live errands</strong>
-                          <p>The marketplace is quiet. New requests will appear here.</p>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </section>
-
-                {/* Provider health */}
-                <section className="card" aria-labelledby="h-health">
-                  <div className="card-head">
-                    <div>
-                      <h2 id="h-health">Provider health</h2>
-                      <p className="sub">Availability, verification and commission</p>
-                    </div>
-                    <button
-                      type="button"
-                      className="link"
-                      onClick={() => navigate('/admin/users')}
-                    >
-                      All providers <Icon name="arrow" />
-                    </button>
-                  </div>
-                  {healthSlice.length > 0 ? (
-                    <div className="table-wrap">
-                      <table className="table ops-table provider-mini-table">
-                        <thead>
-                          <tr>
-                            <th scope="col">Provider</th>
-                            <th scope="col">Status</th>
-                            <th scope="col">Rating</th>
-                            <th scope="col">Commission</th>
-                            <th scope="col" />
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {healthSlice.map((p) => (
-                            <tr key={p.id}>
-                              <td>
-                                <b>{p.name}</b>
-                                <div className="sub">
-                                  {p.service} · {p.area}
-                                </div>
-                              </td>
-                              <td>
-                                <div style={{ display: 'grid', gridTemplateColumns: '136px auto', gap: 4, alignItems: 'center', justifyItems: 'start' }}>
-                                  {p.verified ? (
-                                    <span className="chip c-ok">
-                                      <Icon name="shield" />
-                                      Admin approved
-                                    </span>
-                                  ) : p.verificationPending ? (
-                                    <span className="chip c-warn">
-                                      <Icon name="clock" />
-                                      Review pending
-                                    </span>
-                                  ) : p.expressEligible ? (
-                                    <span className="chip c-express">
-                                      <Icon name="bolt" />
-                                      Express merit
-                                    </span>
-                                  ) : (
-                                    <span className="chip c-muted">
-                                      <Icon name="shield" />
-                                      Standard
-                                    </span>
-                                  )}
-                                  {p.userStatus === 'suspended' ? (
-                                    <span className="chip c-danger">
-                                      <Icon name="x" />
-                                      Suspended
-                                    </span>
-                                  ) : p.isBlocked ? (
-                                    <span className="chip c-danger">
-                                      <Icon name="clock" />
-                                      Paused
-                                    </span>
-                                  ) : p.online ? (
-                                    <span className="chip c-ok">
-                                      <Icon name="check" />
-                                      Online
-                                    </span>
-                                  ) : (
-                                    <span className="chip c-muted">
-                                      <Icon name="clock" />
-                                      Offline
-                                    </span>
-                                  )}
-                                </div>
-                              </td>
-                              <td>
-                                {p.ratingCount ? (
-                                  <>
-                                    {p.rating.toFixed(1)}★{' '}
-                                    <span className="note">({p.ratingCount})</span>
-                                  </>
-                                ) : (
-                                  <span className="note">-</span>
-                                )}
-                              </td>
-                              <td>
-                                <span className="num amount">{fmt.kes(p.owedKes)}</span>
-                                <div className="sub">
-                                  <LevelChipEl isBlocked={p.isBlocked} owedKes={p.owedKes} />
-                                </div>
-                              </td>
-                              <td>
-                                <button
-                                  type="button"
-                                  className="btn btn-sm"
-                                  onClick={() => navigate(`/admin/providers/${p.id}`)}
-                                >
-                                  View
-                                </button>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <p className="desk-empty">No providers registered yet.</p>
-                  )}
-                </section>
-
-                {/* Recent operations */}
-                <section className="card" aria-labelledby="h-audit">
-                  <div className="card-head">
-                    <div>
-                      <h2 id="h-audit">Recent operations</h2>
-                      <p className="sub">Live marketplace audit trail</p>
-                    </div>
-                    <span className="count">{recentAudit.length}</span>
-                  </div>
-                  {recentAudit.length > 0 ? (
-                    <ul className="ops-log">
-                      {recentAudit.map((a, idx) => (
-                        <li key={idx}>
-                          <time dateTime={a.at}>{fmt.when(a.at)}</time>
-                          <span>{a.text}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="desk-empty">No operations recorded yet.</p>
-                  )}
-                </section>
-              </>
-            )}
+            {/* Recent operations */}
+            <section className="card" aria-labelledby="h-audit">
+              <div className="card-head">
+                <div>
+                  <h2 id="h-audit">Recent operations</h2>
+                  <p className="sub">Live marketplace audit trail</p>
+                </div>
+                <span className="count">{recentAudit.length}</span>
+              </div>
+              {recentAudit.length > 0 ? (
+                <ul className="ops-log">
+                  {recentAudit.map((a, idx) => (
+                    <li key={idx}>
+                      <time dateTime={a.at}>{fmt.when(a.at)}</time>
+                      <span>{a.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <EmptyNote>No operations recorded yet.</EmptyNote>
+              )}
+            </section>
           </div>
         </div>
       );
@@ -2337,7 +2147,13 @@ export const AdminWorkspace: React.FC = () => {
                       {customerUsers.map((u) => (
                         <tr key={u.id}>
                           <td>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 10,
+                              }}
+                            >
                               <span className="avatar" aria-hidden="true">
                                 <AvatarContent name={u.name} avatarUrl={u.avatarUrl} />
                               </span>
@@ -2371,7 +2187,7 @@ export const AdminWorkspace: React.FC = () => {
                   </table>
                 </div>
               ) : (
-                <p className="desk-empty">No customer accounts match your search.</p>
+                <EmptyNote>No customer accounts match your search.</EmptyNote>
               )}
             </section>
           ) : (
@@ -2847,7 +2663,7 @@ export const AdminWorkspace: React.FC = () => {
                   </table>
                 </div>
               ) : (
-                <p className="desk-empty">No errands assigned to this provider yet.</p>
+                <EmptyNote>No errands assigned to this provider yet.</EmptyNote>
               )}
             </section>
           </div>
@@ -2905,7 +2721,7 @@ export const AdminWorkspace: React.FC = () => {
                     <Icon name="clock" />
                   </span>
                 </div>
-                <div className="kpi-value">{pendingVerifications.length}</div>
+                <div className="kpi-value"><CountUp text={String(pendingVerifications.length)} /></div>
                 <div className="kpi-foot">
                   <span className="kpi-note">
                     {pendingVerifications.length
@@ -2925,7 +2741,7 @@ export const AdminWorkspace: React.FC = () => {
                     <Icon name="shield" />
                   </span>
                 </div>
-                <div className="kpi-value">{verifiedTotal}</div>
+                <div className="kpi-value"><CountUp text={String(verifiedTotal)} /></div>
                 <div className="kpi-foot">
                   <span className="kpi-note">of {providerRows.length} in the book</span>
                 </div>
@@ -2939,9 +2755,7 @@ export const AdminWorkspace: React.FC = () => {
                     <Icon name="bolt" />
                   </span>
                 </div>
-                <div className="kpi-value">
-                  {providerRows.filter((p) => p.expressEligible).length}
-                </div>
+                <div className="kpi-value"><CountUp text={String(providerRows.filter((p) => p.expressEligible).length)} /></div>
                 <div className="kpi-foot">
                   <span className="kpi-note">4.0★+ merit or admin approved</span>
                 </div>
@@ -2955,7 +2769,7 @@ export const AdminWorkspace: React.FC = () => {
                     <Icon name="alert" />
                   </span>
                 </div>
-                <div className="kpi-value">{openReports.length}</div>
+                <div className="kpi-value"><CountUp text={String(openReports.length)} /></div>
                 <div className="kpi-foot">
                   <span className="kpi-note">Upheld reports revoke Express</span>
                 </div>
@@ -3110,10 +2924,8 @@ export const AdminWorkspace: React.FC = () => {
                     <Icon name="money" />
                   </span>
                 </div>
-                <div className="kpi-value">
-                  <span className="cur">KES</span>
-                  {fmt.n.format(totalCommissionOwed)}
-                </div>
+                <div className="kpi-value"><span className="cur">KES</span>
+<CountUp text={fmt.n.format(totalCommissionOwed)} /></div>
                 <div className="kpi-foot">
                   <span className="kpi-note">{owingList.length} providers owing</span>
                 </div>
@@ -3127,10 +2939,8 @@ export const AdminWorkspace: React.FC = () => {
                     <Icon name="receipt" />
                   </span>
                 </div>
-                <div className="kpi-value">
-                  <span className="cur">KES</span>
-                  {fmt.n.format(totalCommissionCollected)}
-                </div>
+                <div className="kpi-value"><span className="cur">KES</span>
+<CountUp text={fmt.n.format(totalCommissionCollected)} /></div>
                 <div className="kpi-foot">
                   <span className="kpi-note">Confirmed M-Pesa settlements</span>
                 </div>
@@ -3144,7 +2954,7 @@ export const AdminWorkspace: React.FC = () => {
                     <Icon name="alert" />
                   </span>
                 </div>
-                <div className="kpi-value">{blockedCount}</div>
+                <div className="kpi-value"><CountUp text={String(blockedCount)} /></div>
                 <div className="kpi-foot">
                   <span className="kpi-note">{warnCount} near the KES 500 limit</span>
                 </div>
@@ -3158,7 +2968,7 @@ export const AdminWorkspace: React.FC = () => {
                     <Icon name="check" />
                   </span>
                 </div>
-                <div className="kpi-value">{weekSettlements}</div>
+                <div className="kpi-value"><CountUp text={String(weekSettlements)} /></div>
                 <div className="kpi-foot">
                   <span className="kpi-note">STK Push attempts</span>
                 </div>
@@ -3224,30 +3034,24 @@ export const AdminWorkspace: React.FC = () => {
                 </table>
               </div>
             ) : (
-              <p className="desk-empty">No providers registered yet.</p>
+              <EmptyNote>No providers registered yet.</EmptyNote>
             )}
           </section>
 
-          <section className="card" aria-labelledby="h-ledger" style={{ marginTop: 16 }}>
-            <div className="card-head">
-              <div>
-                <h2 id="h-ledger">Weekly ledger</h2>
-                <p className="sub">Accrued 10% commission over the last 8 weeks</p>
-              </div>
-              <span className="count">{analyticsData.commissionRows.length}</span>
-            </div>
-            <div
-              dangerouslySetInnerHTML={{
-                __html: barChartHtml(
-                  'Commission by week',
-                  analyticsData.commissionRows,
-                  'KES',
-                  (v) => fmt.kes(v),
-                  { h: 190 },
-                ),
-              }}
+          <div style={{ marginTop: 16 }}>
+            <LazyCommissionTrendChart
+              title="Weekly ledger"
+              subtitle="10% commission accrued on confirmed errands vs. M-Pesa settlements · last 8 weeks"
+              data={
+                stats?.weeklyCommission?.length
+                  ? stats.weeklyCommission
+                  : analyticsData.commissionRows.map((r) => ({
+                      weekLabel: r.label,
+                      amount: r.value,
+                    }))
+              }
             />
-          </section>
+          </div>
 
           <section className="card" aria-labelledby="h-settlements" style={{ marginTop: 16 }}>
             <div className="card-head">
@@ -3299,7 +3103,7 @@ export const AdminWorkspace: React.FC = () => {
                 </table>
               </div>
             ) : (
-              <p className="desk-empty">No settlement attempts recorded yet.</p>
+              <EmptyNote>No settlement attempts recorded yet.</EmptyNote>
             )}
           </section>
         </>
@@ -3358,7 +3162,7 @@ export const AdminWorkspace: React.FC = () => {
                     <Icon name="support" />
                   </span>
                 </div>
-                <div className="kpi-value">{openSupportTotal}</div>
+                <div className="kpi-value"><CountUp text={String(openSupportTotal)} /></div>
                 <div className="kpi-foot">
                   <span className="kpi-note">
                     {openSupportTickets.length} tickets · {openReports.length} reports
@@ -3374,7 +3178,7 @@ export const AdminWorkspace: React.FC = () => {
                     <Icon name="chat" />
                   </span>
                 </div>
-                <div className="kpi-value">{supportTickets.length}</div>
+                <div className="kpi-value"><CountUp text={String(supportTickets.length)} /></div>
                 <div className="kpi-foot">
                   <span className="kpi-note">
                     {resolvedTicketCount} resolved · {openSupportTickets.length} active
@@ -3390,7 +3194,7 @@ export const AdminWorkspace: React.FC = () => {
                     <Icon name="alert" />
                   </span>
                 </div>
-                <div className="kpi-value">{upheldCount}</div>
+                <div className="kpi-value"><CountUp text={String(upheldCount)} /></div>
                 <div className="kpi-foot">
                   <span className="kpi-note">{dismissedCount} reports dismissed</span>
                 </div>
@@ -3404,7 +3208,7 @@ export const AdminWorkspace: React.FC = () => {
                     <Icon name="inbox" />
                   </span>
                 </div>
-                <div className="kpi-value">{reports.length}</div>
+                <div className="kpi-value"><CountUp text={String(reports.length)} /></div>
                 <div className="kpi-foot">
                   <span className="kpi-note">Formal compliance filings</span>
                 </div>

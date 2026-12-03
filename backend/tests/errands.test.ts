@@ -513,6 +513,34 @@ describe.skipIf(!hasDb)('Phase 4: Errands endpoints (T-4.1 to T-4.5 DB integrati
     const resizedMeta = await sharp(stored!.buffer).metadata();
     expect(resizedMeta.width).toBe(1000);
 
+    // WebP is accepted too (same formats as profile photos) and stored as a resized JPEG
+    const testWebp = await sharp({
+      create: { width: 1400, height: 800, channels: 3, background: { r: 200, g: 60, b: 40 } },
+    })
+      .webp()
+      .toBuffer();
+    const proofWebp = await request(app)
+      .post(`/api/errands/${activeErrandId}/proof`)
+      .set('Authorization', `Bearer ${provider2Id}`)
+      .attach('file', testWebp, { filename: 'proof.webp', contentType: 'image/webp' });
+    expect(proofWebp.status).toBe(200);
+    expect(proofWebp.body.proofUrl).toContain(`${activeErrandId}/proof.jpg`);
+    const storedWebp = uploadedFiles.get(`${activeErrandId}/proof.jpg`);
+    expect(storedWebp).toBeDefined();
+    const webpMeta = await sharp(storedWebp!.buffer).metadata();
+    expect(webpMeta.format).toBe('jpeg');
+    expect(webpMeta.width).toBe(1000);
+
+    // A file that claims to be WebP but isn't an image is still rejected
+    const fakeWebp = await request(app)
+      .post(`/api/errands/${activeErrandId}/proof`)
+      .set('Authorization', `Bearer ${provider2Id}`)
+      .attach('file', Buffer.from('not really an image'), {
+        filename: 'x.webp',
+        contentType: 'image/webp',
+      });
+    expect(fakeWebp.status).toBe(400);
+
     // Provider2 completes -> status = 'completed', completedAt set
     const completeRes = await request(app)
       .post(`/api/errands/${activeErrandId}/status`)

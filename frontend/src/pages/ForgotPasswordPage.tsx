@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router';
 import { AlertCircle, MailCheck, RefreshCw } from 'lucide-react';
 import { AuthPageShell } from '../components/public/AuthPageShell';
 import { FormField } from '../components/common/FormField';

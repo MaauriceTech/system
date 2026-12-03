@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { BrowserRouter, MemoryRouter } from 'react-router-dom';
+import { BrowserRouter, MemoryRouter, Route, Routes } from 'react-router';
 import { LoginPage } from './LoginPage';
 import { useAppStore } from '../store';
 import { mockApi } from '../services/mockApi';
@@ -162,5 +162,37 @@ describe('LoginPage (T-2.4)', () => {
     const forgotLink = screen.getByRole('link', { name: /Forgot password\?/i });
     expect(forgotLink).toHaveAttribute('href', '/forgot-password?email=grace%40example.com');
     unmount();
+  });
+  describe('post-login ?next= redirect', () => {
+    const loginAs = async (next: string) => {
+      vi.spyOn(mockApi, 'login').mockResolvedValueOnce({
+        user: createTestUser({ email: 'next.user@example.com', role: 'customer' }),
+        token: 'jwt_next',
+      });
+      render(
+        <MemoryRouter initialEntries={[`/login?next=${encodeURIComponent(next)}`]}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/home" element={<p>HOME PAGE</p>} />
+            <Route path="/messages/:id" element={<p>MESSAGES PAGE</p>} />
+          </Routes>
+        </MemoryRouter>,
+      );
+      fireEvent.change(screen.getByLabelText(/Email Address/i), {
+        target: { value: 'next.user@example.com' },
+      });
+      fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'Secret@123' } });
+      fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
+    };
+
+    it('returns the user to the in-app page they were trying to open', async () => {
+      await loginAs('/messages/err_1');
+      await waitFor(() => expect(screen.getByText('MESSAGES PAGE')).toBeInTheDocument());
+    });
+
+    it('ignores ?next= values that point to another site and goes to the dashboard', async () => {
+      await loginAs('/\\evil.example.com'); // browsers read "/\" as "//" (another site)
+      await waitFor(() => expect(screen.getByText('HOME PAGE')).toBeInTheDocument());
+    });
   });
 });

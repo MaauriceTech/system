@@ -1,24 +1,66 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom';
+import { createBrowserRouter, Navigate, Outlet } from 'react-router';
 import { RoleGuard } from './guards/RoleGuard';
 import { GuestGuard } from './guards/GuestGuard';
 import { ScrollManager } from './ScrollManager';
+import { lazy, Suspense, type ComponentType } from 'react';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { NotAllowedPage } from '../pages/NotAllowedPage';
-import { LandingPage } from '../pages/LandingPage';
-import { ServicesPage } from '../pages/ServicesPage';
-import { HowItWorksPage } from '../pages/HowItWorksPage';
-import { ProvidersInfoPage } from '../pages/ProvidersInfoPage';
-import { AboutPage } from '../pages/AboutPage';
-import { RegisterPage } from '../pages/RegisterPage';
-import { LoginPage } from '../pages/LoginPage';
-import { ForgotPasswordPage } from '../pages/ForgotPasswordPage';
-import { ResetPasswordPage } from '../pages/ResetPasswordPage';
 import { ErrorPage } from '../pages/ErrorPage';
 import { useAppStore } from '../store';
-import { CustomerWorkspace } from '../workspaces/CustomerWorkspace';
-import { ProviderWorkspace } from '../workspaces/ProviderWorkspace';
-import { AdminWorkspace } from '../workspaces/AdminWorkspace';
+
+/**
+ * Code splitting: each workspace and public page is its own chunk, downloaded only when that
+ * route is opened (a landing-page visitor never downloads the admin console, and so on).
+ */
+function lazyNamed<M extends Record<string, unknown>, K extends keyof M>(
+  load: () => Promise<M>,
+  name: K,
+) {
+  return lazy(async () => ({ default: (await load())[name] as ComponentType }));
+}
+
+const LandingPage = lazyNamed(() => import('../pages/LandingPage'), 'LandingPage');
+const ServicesPage = lazyNamed(() => import('../pages/ServicesPage'), 'ServicesPage');
+const HowItWorksPage = lazyNamed(() => import('../pages/HowItWorksPage'), 'HowItWorksPage');
+const ProvidersInfoPage = lazyNamed(
+  () => import('../pages/ProvidersInfoPage'),
+  'ProvidersInfoPage',
+);
+const AboutPage = lazyNamed(() => import('../pages/AboutPage'), 'AboutPage');
+const RegisterPage = lazyNamed(() => import('../pages/RegisterPage'), 'RegisterPage');
+const LoginPage = lazyNamed(() => import('../pages/LoginPage'), 'LoginPage');
+const ForgotPasswordPage = lazyNamed(
+  () => import('../pages/ForgotPasswordPage'),
+  'ForgotPasswordPage',
+);
+const ResetPasswordPage = lazyNamed(
+  () => import('../pages/ResetPasswordPage'),
+  'ResetPasswordPage',
+);
+const CustomerWorkspace = lazyNamed(
+  () => import('../workspaces/CustomerWorkspace'),
+  'CustomerWorkspace',
+);
+const ProviderWorkspace = lazyNamed(
+  () => import('../workspaces/ProviderWorkspace'),
+  'ProviderWorkspace',
+);
+const AdminWorkspace = lazyNamed(() => import('../workspaces/AdminWorkspace'), 'AdminWorkspace');
+
+/** Shown for the moment a route's chunk is downloading. */
+function RouteLoading() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+      style={{ minHeight: '60vh', display: 'grid', placeItems: 'center', opacity: 0.7 }}
+    >
+      Loading…
+    </div>
+  );
+}
 
 function SharedWorkspaceRoute() {
   const role = useAppStore((s) => s.currentSession?.user.role);
@@ -30,7 +72,9 @@ function SharedWorkspaceRoute() {
 function RootLayout() {
   return (
     <>
-      <Outlet />
+      <Suspense fallback={<RouteLoading />}>
+        <Outlet />
+      </Suspense>
       <ScrollManager />
     </>
   );
@@ -348,6 +392,14 @@ export const router = createBrowserRouter([
     },
     {
       path: '/admin/errands/:id',
+      element: (
+        <RoleGuard allowedRoles={['admin']}>
+          <SharedWorkspaceRoute />
+        </RoleGuard>
+      ),
+    },
+    {
+      path: '/admin/insights',
       element: (
         <RoleGuard allowedRoles={['admin']}>
           <SharedWorkspaceRoute />

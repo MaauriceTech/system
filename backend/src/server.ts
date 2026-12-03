@@ -3,10 +3,11 @@ import { createApp } from './app.js';
 import { loadEnv } from './config/env.js';
 import { createPool } from './db/pool.js';
 import { logger } from './lib/logger.js';
+import { parseTrustProxy } from './middleware/rateLimits.js';
 import { createSupabaseAdmin, createSupabaseAnon } from './lib/supabase.js';
 import { createAdminUserRouter } from './routes/adminUsers.js';
 import { createAuthRouter } from './routes/auth.js';
-import { createCommissionRouter } from './routes/commissions.js';
+import { createCommissionRouter, createDarajaCallbackRootRouter } from './routes/commissions.js';
 import { createErrandRouter } from './routes/errands.js';
 import { createNotificationRouter } from './routes/notifications.js';
 import { createProviderRouter } from './routes/providers.js';
@@ -52,7 +53,7 @@ const darajaService = createDarajaService({
 
 const app = createApp({
   clientOrigin: env.CLIENT_ORIGIN,
-  trustProxy: 1,
+  trustProxy: parseTrustProxy(env.TRUST_PROXY),
   mountRoutes(a) {
     a.use('/api', createAuthRouter(authServiceDeps, authDeps, avatarStorage));
     a.use('/api', createAdminUserRouter(pool, authDeps));
@@ -61,9 +62,9 @@ const app = createApp({
     a.use('/api', createNotificationRouter(pool, authDeps));
     a.use('/api', createSupportRouter(pool, authDeps));
     a.use('/api', createTrustRouter(pool, authDeps));
-    const commissionRouter = createCommissionRouter(pool, authDeps, darajaService, env.DARAJA_CALLBACK_TOKEN);
-    a.use('/api', commissionRouter);
-    a.use('/', commissionRouter);
+    a.use('/api', createCommissionRouter(pool, authDeps, darajaService, env.DARAJA_CALLBACK_TOKEN));
+    // Root mount serves only the Daraja callback (see createDarajaCallbackRootRouter).
+    a.use('/', createDarajaCallbackRootRouter(pool, darajaService, env.DARAJA_CALLBACK_TOKEN));
     a.use('/api', createStatsRouter(pool, authDeps, proofStorage));
   },
 });

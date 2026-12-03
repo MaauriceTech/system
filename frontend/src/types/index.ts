@@ -250,7 +250,8 @@ export type ErrorCode =
   | 'DUPLICATE_REQUEST'
   | 'PROVIDER_NO_LONGER_AVAILABLE'
   | 'NOT_ELIGIBLE_FOR_EXPRESS'
-  | 'PAYMENT_EXCEEDS_BALANCE';
+  | 'PAYMENT_EXCEEDS_BALANCE'
+  | 'RATE_LIMITED';
 
 export interface AppError {
   code: ErrorCode;
@@ -279,6 +280,78 @@ export interface ProviderStats {
   weeklyErrands: { weekLabel: string; count: number; weekStart?: string }[];
   ratingDistribution: { score: number; count: number }[];
   weeklyEarnings: { weekLabel: string; earnings: number; weekStart?: string }[];
+  /** Trend window the weekly series cover. */
+  range?: StatsRange;
+  /** All-time count of this provider's errands per lifecycle status. */
+  errandsByStatus?: { status: ErrandStatus; count: number }[];
+  /** All-time count of this provider's errands per area, split by outcome group. */
+  errandsByArea?: GroupedVolume<{ area: Area }>[];
+  /** All-time count of this provider's errands per service type, split by outcome group. */
+  errandsByService?: GroupedVolume<{ serviceType: ServiceType }>[];
+  /** Gross fee, commission and net kept per confirmation week. */
+  weeklyEarningsBreakdown?: WeeklyEarningsPoint[];
+  /** Commission accrued vs settled per week. */
+  weeklyCommission?: WeeklyCommissionPoint[];
+  weeklyRatings?: WeeklyRatingPoint[];
+}
+
+/** Outcome groups used by the dashboards: still moving / confirmed / rejected-or-cancelled. */
+export type StatusGroup = 'open' | 'done' | 'closed';
+
+export interface StatsRange {
+  weeks: number;
+  from: string;
+  to: string;
+}
+
+export type GroupedVolume<K> = K & {
+  count: number;
+  open?: number;
+  done?: number;
+  closed?: number;
+};
+
+export interface WeeklyVolumePoint {
+  weekLabel: string;
+  weekStart?: string;
+  count: number;
+  open: number;
+  done: number;
+  closed: number;
+}
+
+export interface WeeklyCommissionPoint {
+  weekLabel: string;
+  weekStart?: string;
+  /** Commission accrued on errands confirmed that week. */
+  amount: number;
+  /** Commission settled through M-Pesa that week. */
+  settled?: number;
+}
+
+export interface WeeklyRatingPoint {
+  weekLabel: string;
+  weekStart?: string;
+  average: number | null;
+  count: number;
+}
+
+export interface WeeklyEarningsPoint {
+  weekLabel: string;
+  weekStart?: string;
+  gross: number;
+  commission: number;
+  net: number;
+}
+
+export interface ProviderRatingRow {
+  userId: string;
+  name: string;
+  rating: number;
+  ratingCount: number;
+  completedCount?: number;
+  serviceType?: ServiceType;
+  area?: Area;
 }
 
 export interface AdminStats {
@@ -288,10 +361,23 @@ export interface AdminStats {
   commissionCollected: number;
   commissionOwed: number;
   errandsByStatus: { status: ErrandStatus; count: number }[];
-  errandsByService: { serviceType: ServiceType; count: number }[];
-  errandsByArea: { area: Area; count: number }[];
+  errandsByService: GroupedVolume<{ serviceType: ServiceType }>[];
+  errandsByArea: GroupedVolume<{ area: Area }>[];
   providerRatingDistribution: { score: number; count: number }[];
-  weeklyCommission: { weekLabel: string; amount: number }[];
+  weeklyCommission: WeeklyCommissionPoint[];
+  /** Trend window the weekly series cover. */
+  range?: StatsRange;
+  /** Providers with at least one rating, best first. */
+  providerRatings?: ProviderRatingRow[];
+  /** Errands created per week, split by current outcome group. */
+  weeklyErrands?: WeeklyVolumePoint[];
+  /** Platform-wide average rating per week. */
+  weeklyRatings?: WeeklyRatingPoint[];
+}
+
+export interface StatsQuery {
+  /** Trend window in weeks: 4, 8, 12, 26 or 52 (default 8). */
+  weeks?: number;
 }
 
 export type ErrandLifecycleAction =

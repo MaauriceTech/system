@@ -1,5 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import {
+  LazyProviderAnalyticsDashboard,
+  LazyProviderEarningsOverviewChart,
+} from '../components/analytics/LazyDashboards';
 import { BrandLogo } from '../components/common/BrandLogo';
 import { mockApi } from '../services/mockApi';
 import { realtime } from '../services/realtime';
@@ -19,10 +23,8 @@ import {
   User,
 } from '../types';
 import {
-  areaChartHtml,
   AUTO_CONFIRM_HOURS,
   AvatarContent,
-  barChartHtml,
   byLocalDate,
   CHART_WEEKS,
   CHAT_MESSAGE_LIMIT,
@@ -49,7 +51,6 @@ import {
   PROFILE_PHOTO_MAX_BYTES,
   PROFILE_PHOTO_TYPES,
   ProfilePhotoEditor,
-  ratingBarsHtml,
   REPLY_WINDOW_MIN,
   StarsView,
   SYSTEM_AREAS,
@@ -64,8 +65,11 @@ import {
   WorkspaceNoticeItem,
   WorkspaceSupportDesk,
   WorkspaceToastRegion,
+  EmptyNote,
+  PageSkeleton,
 } from './workspaceCore';
 import './workspace.css';
+import { CountUp } from '../components/common/CountUp';
 
 type ProviderRoute =
   | 'overview'
@@ -682,14 +686,6 @@ export const ProviderWorkspace: React.FC = () => {
       return { label: fmt.dm.format(new Date(start)), value: count };
     });
   }, [stats?.weeklyErrands, errands]);
-
-  const ratingDistRecord = useMemo(() => {
-    const base: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-    (stats?.ratingDistribution || []).forEach((r) => {
-      base[r.score] = r.count;
-    });
-    return base;
-  }, [stats?.ratingDistribution]);
 
   // Statement rows
   const statementRows = useMemo(() => {
@@ -1316,15 +1312,7 @@ export const ProviderWorkspace: React.FC = () => {
               <p className="masthead-sub">Loading your provider desk…</p>
             </div>
           </div>
-          <div className="stack">
-            <section className="card">
-              <div className="skel" style={{ height: 96 }} />
-            </section>
-            <section className="card">
-              <div className="skel" />
-              <div className="skel" />
-            </section>
-          </div>
+          <PageSkeleton />
         </>
       );
     }
@@ -1403,14 +1391,6 @@ export const ProviderWorkspace: React.FC = () => {
             ? 'Near limit'
             : 'Below limit';
 
-      const totalNet8w = weeklyNetSeries.reduce((s, r) => s + r.value, 0);
-      const bestWeek = weeklyNetSeries.reduce(
-        (best, r) => (r.value > best.value ? r : best),
-        weeklyNetSeries[0] || { label: 'Now', value: 0 },
-      );
-      const totalErr8w = weeklyErrandsSeries.reduce((s, r) => s + r.value, 0);
-      const avgNet = totalErr8w ? Math.round(totalNet8w / totalErr8w) : 0;
-
       return (
         <div className="provider-desk">
           <header className="desk-header">
@@ -1444,7 +1424,7 @@ export const ProviderWorkspace: React.FC = () => {
                     <Icon name="jobs" />
                   </span>
                 </div>
-                <div className="kpi-value num">{activeList.length}</div>
+                <div className="kpi-value num"><CountUp text={String(activeList.length)} /></div>
                 <div className="kpi-foot">
                   <div className="kpi-foot-left">
                     <span className={`chip ${pendingRequests.length ? 'c-info' : 'c-muted'}`}>
@@ -1470,10 +1450,8 @@ export const ProviderWorkspace: React.FC = () => {
                     <Icon name="money" />
                   </span>
                 </div>
-                <div className="kpi-value num">
-                  <span className="cur">KES</span>
-                  {fmt.n.format(owedKes)}
-                </div>
+                <div className="kpi-value num"><span className="cur">KES</span>
+<CountUp text={fmt.n.format(owedKes)} /></div>
                 <div className="kpi-foot">
                   <div className="kpi-foot-left">
                     <span className="kpi-note">{commStatusLabel}</span>
@@ -1504,10 +1482,8 @@ export const ProviderWorkspace: React.FC = () => {
                     <Icon name="trend" />
                   </span>
                 </div>
-                <div className="kpi-value num">
-                  <span className="cur">KES</span>
-                  {fmt.n.format(curWeekNet)}
-                </div>
+                <div className="kpi-value num"><span className="cur">KES</span>
+<CountUp text={fmt.n.format(curWeekNet)} /></div>
                 <div className="kpi-foot">
                   <div className="kpi-foot-left">
                     {netPct === null ? (
@@ -1543,7 +1519,7 @@ export const ProviderWorkspace: React.FC = () => {
                   </span>
                 </div>
                 <div className="kpi-value num">
-                  {profile?.ratingCount ? profile.rating.toFixed(1) : '–'}
+                  <CountUp text={profile?.ratingCount ? profile.rating.toFixed(1) : '–'} />
                   <span className="kpi-den">/ 5</span>
                 </div>
                 <div className="kpi-foot">
@@ -1615,7 +1591,7 @@ export const ProviderWorkspace: React.FC = () => {
               {pendingRequests.length > 0 ? (
                 <ul className="desk-list">{pendingRequests.map(renderDeskRow)}</ul>
               ) : (
-                <p className="desk-empty">No requests waiting for a reply.</p>
+                <EmptyNote>No requests waiting for a reply.</EmptyNote>
               )}
             </section>
 
@@ -1631,9 +1607,28 @@ export const ProviderWorkspace: React.FC = () => {
               {activeList.length > 0 ? (
                 <ul className="desk-list">{activeList.map(renderDeskRow)}</ul>
               ) : (
-                <p className="desk-empty">No errands in progress or ready to start.</p>
+                <EmptyNote>No errands in progress or ready to start.</EmptyNote>
               )}
             </section>
+
+            {/* Earnings: weekly bars + headline figures; full analytics on Performance */}
+            <LazyProviderEarningsOverviewChart
+              data={weeklyNetSeries.map((w, i) => ({
+                weekLabel: w.label,
+                weekStart: w.weekStart,
+                net: w.value,
+                errands: weeklyErrandsSeries[i]?.value ?? 0,
+              }))}
+              actions={
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => navigate('/provider/performance')}
+                >
+                  View performance <Icon name="arrow" />
+                </button>
+              }
+            />
 
             {/* Schedule */}
             <section className="card">
@@ -1708,7 +1703,7 @@ export const ProviderWorkspace: React.FC = () => {
                     ))}
                 </>
               ) : (
-                <p className="desk-empty">No upcoming appointments.</p>
+                <EmptyNote>No upcoming appointments.</EmptyNote>
               )}
             </section>
 
@@ -1820,50 +1815,10 @@ export const ProviderWorkspace: React.FC = () => {
                   ))}
                 </ul>
               ) : (
-                <p className="desk-empty">No finished errands yet.</p>
+                <EmptyNote>No finished errands yet.</EmptyNote>
               )}
             </section>
 
-            {/* Earnings trend */}
-            <section className="card">
-              <div className="card-head">
-                <div>
-                  <h2>Earnings</h2>
-                  <p className="sub">
-                    Net after {COMMISSION_RATE * 100}% commission · last {CHART_WEEKS} weeks
-                  </p>
-                </div>
-                <span className="chip c-muted">Weekly</span>
-              </div>
-              <div className="trend-grid">
-                <div
-                  className="trend-chart"
-                  dangerouslySetInnerHTML={{
-                    __html: areaChartHtml('', weeklyNetSeries, 'KES', (v) => fmt.kes(v), {
-                      w: 880,
-                      h: 230,
-                      title: false,
-                    }),
-                  }}
-                />
-                <div className="trend-stats">
-                  <div>
-                    <span>Total kept</span>
-                    <b className="num">{fmt.kes(totalNet8w)}</b>
-                  </div>
-                  <div>
-                    <span>Best week</span>
-                    <b className="num">{fmt.kes(bestWeek.value)}</b>
-                    <small>{bestWeek.label}</small>
-                  </div>
-                  <div>
-                    <span>Average errand</span>
-                    <b className="num">{fmt.kes(avgNet)}</b>
-                    <small>{totalErr8w} completed</small>
-                  </div>
-                </div>
-              </div>
-            </section>
           </div>
         </div>
       );
@@ -3013,14 +2968,6 @@ export const ProviderWorkspace: React.FC = () => {
 
     /* ==================== 6. PERFORMANCE ==================== */
     if (routeInfo.route === 'performance') {
-      const totalErrands8w = weeklyErrandsSeries.reduce((s, r) => s + r.value, 0);
-      const totalNet8w = weeklyNetSeries.reduce((s, r) => s + r.value, 0);
-      const avgPer = totalErrands8w ? Math.round(totalNet8w / totalErrands8w) : 0;
-      const bestWeek = weeklyNetSeries.reduce(
-        (b, r) => (r.value > b.value ? r : b),
-        weeklyNetSeries[0] || { label: 'Now', value: 0 },
-      );
-
       const stmtTotals = filteredStatementRows.reduce(
         (acc, r) => ({
           gross: acc.gross + r.gross,
@@ -3034,95 +2981,23 @@ export const ProviderWorkspace: React.FC = () => {
         <>
           <div className="page-head">
             <div>
-              <div className="eyebrow">Eight weeks</div>
+              <div className="eyebrow">Analytics</div>
               <h1 className="page-title" tabIndex={-1} id="page-h">
                 Performance
               </h1>
               <p className="masthead-sub">
-                An honest read of your craft, week by week. No vanity metrics.
+                Your errands, ratings, earnings and commission, week by week.
               </p>
             </div>
           </div>
 
-          <div className="grid g3" style={{ marginBottom: 18 }}>
-            <section className="card kpi">
-              <div className="kpi-label">Current rating</div>
-              <div className="kpi-value">
-                {profile?.ratingCount ? profile.rating.toFixed(1) : '–'}
-              </div>
-              <div className="kpi-sub">
-                {profile?.ratingCount ? (
-                  <>
-                    <StarsView rating={profile.rating} /> {profile.ratingCount} ratings
-                  </>
-                ) : (
-                  'No ratings yet'
-                )}
-              </div>
-            </section>
-            <section className="card kpi">
-              <div className="kpi-label">Errands in 8 weeks</div>
-              <div className="kpi-value">{totalErrands8w}</div>
-              <div className="kpi-sub">Across your book</div>
-            </section>
-            <section className="card kpi">
-              <div className="kpi-label">You kept</div>
-              <div className="kpi-value">
-                <span className="cur">KES</span>
-                {fmt.n.format(totalNet8w)}
-              </div>
-              <div className="kpi-sub">
-                Average <b>{fmt.kes(avgPer)}</b> per errand
-              </div>
-            </section>
-          </div>
+          <LazyProviderAnalyticsDashboard
+            rating={profile?.rating}
+            ratingCount={profile?.ratingCount}
+            commissionOwed={owedKes}
+          />
 
-          <div className="section-rule">
-            <h2>Eight weeks, quietly measured.</h2>
-            <span>Weeks start Monday · Africa/Nairobi</span>
-          </div>
-
-          <div className="perf-layout">
-            <section className="card" style={{ padding: 24 }}>
-              <div
-                dangerouslySetInnerHTML={{
-                  __html: areaChartHtml('What you kept per week', weeklyNetSeries, 'KES', (v) =>
-                    fmt.kes(v),
-                  ),
-                }}
-              />
-              <div className="chart-legend">
-                <span>
-                  <i />
-                  You keep after {COMMISSION_RATE * 100}% commission
-                </span>
-                <span>
-                  <i className="dashed" />
-                  Best week: {bestWeek.label} · {fmt.kes(bestWeek.value)}
-                </span>
-              </div>
-            </section>
-            <div className="col">
-              <section className="card" style={{ padding: 24 }}>
-                <div
-                  dangerouslySetInnerHTML={{
-                    __html: barChartHtml(
-                      'Errands per week',
-                      weeklyErrandsSeries,
-                      'Count',
-                      (v) => `${v} errand${v === 1 ? '' : 's'}`,
-                      { w: 360, h: 230, l: 26, r: 6, showLatestLabel: true },
-                    ),
-                  }}
-                />
-              </section>
-              <section className="card" style={{ padding: 24 }}>
-                <div
-                  dangerouslySetInnerHTML={{ __html: ratingBarsHtml(ratingDistRecord) }}
-                />
-              </section>
-            </div>
-          </div>
+          <div style={{ height: 18 }} />
 
           <section className="card statement" aria-labelledby="statement-heading">
             <div className="card-head">

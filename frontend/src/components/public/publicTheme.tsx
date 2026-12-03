@@ -1,42 +1,28 @@
 /* eslint-disable react-refresh/only-export-components */
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { syncThemeFavicon } from '../../utils/themeFavicon';
+import {
+  PUBLIC_DEFAULT_THEME,
+  THEME_CATALOG,
+  THEME_GROUPS,
+  resolveThemeId,
+  type ThemeGroup,
+  type ThemeId,
+} from '../../theme/themeCatalog';
 
 export const PUBLIC_THEME_KEY = 'nyeri-public-theme';
 const WORKSPACE_THEME_KEY = 'nyeri-workspace-theme';
 
-export type PublicThemeGroup = 'dusk' | 'light' | 'oled';
+export type PublicThemeGroup = ThemeGroup;
 
-export const PUBLIC_THEMES = [
-  // Dusk & Twilight · Soft Dim (9)
-  { id: 'mauve-dusk', name: 'Mauve Dusk', mode: 'Rose-slate · Coral', group: 'dusk' as PublicThemeGroup },
-  { id: 'velvet-plum', name: 'Velvet Plum', mode: 'Pink-orchid · Twilight dim', group: 'dusk' as PublicThemeGroup },
-  { id: 'plum-dusk', name: 'Plum Dusk', mode: 'Wine-plum · Orchid', group: 'dusk' as PublicThemeGroup },
-  { id: 'amethyst-dusk', name: 'Amethyst Dusk', mode: 'Violet-slate · Lavender', group: 'dusk' as PublicThemeGroup },
-  { id: 'berry-dusk', name: 'Berry Dusk', mode: 'Blackberry · Raspberry', group: 'dusk' as PublicThemeGroup },
-  { id: 'fig-dusk', name: 'Fig Dusk', mode: 'Burgundy · Rose gold', group: 'dusk' as PublicThemeGroup },
-  { id: 'sage-dusk', name: 'Sage Dusk', mode: 'Forest-slate · Mint', group: 'dusk' as PublicThemeGroup },
-  { id: 'slate-dusk', name: 'Slate Dusk', mode: 'Midnight-slate · Sky', group: 'dusk' as PublicThemeGroup },
-  { id: 'amber-dusk', name: 'Amber Dusk', mode: 'Espresso-slate · Gold', group: 'dusk' as PublicThemeGroup },
-  // Light Editorial · Pink & Purple (3)
-  { id: 'rosewater-silk', name: 'Rosewater Silk', mode: 'Blush rose · Light editorial', group: 'light' as PublicThemeGroup },
-  { id: 'blush-orchid', name: 'Blush Orchid', mode: 'Pink-lilac · Light editorial', group: 'light' as PublicThemeGroup },
-  { id: 'lavender-mist', name: 'Lavender Mist', mode: 'Soft violet · Light editorial', group: 'light' as PublicThemeGroup },
-  // Noir · OLED Black (8)
-  { id: 'flamingo-noir', name: 'Flamingo Noir', mode: 'Hot coral · OLED black', group: 'oled' as PublicThemeGroup },
-  { id: 'peach-noir', name: 'Peach Noir', mode: 'Silk apricot · OLED black', group: 'oled' as PublicThemeGroup },
-  { id: 'champagne-noir', name: 'Champagne Noir', mode: 'Warm gold · OLED black', group: 'oled' as PublicThemeGroup },
-  { id: 'mint-noir', name: 'Mint Noir', mode: 'Kenyan mint · OLED black', group: 'oled' as PublicThemeGroup },
-  { id: 'sky-noir', name: 'Sky Noir', mode: 'Electric sky · OLED black', group: 'oled' as PublicThemeGroup },
-  { id: 'lavender-noir', name: 'Lavender Noir', mode: 'Soft lavender · OLED black', group: 'oled' as PublicThemeGroup },
-  { id: 'orchid-noir', name: 'Orchid Noir', mode: 'Pastel orchid · OLED black', group: 'oled' as PublicThemeGroup },
-  { id: 'ruby-noir', name: 'Ruby Noir', mode: 'Soft ruby · OLED black', group: 'oled' as PublicThemeGroup },
-] as const;
+/** Same generated catalogue as the workspaces; `mode` is the short description shown in the picker. */
+export const PUBLIC_THEMES = THEME_CATALOG.map((t) => ({ ...t, mode: t.tone }));
 
-export type PublicThemeId = (typeof PUBLIC_THEMES)[number]['id'];
+export type PublicThemeId = ThemeId;
 
 function resolvePublicTheme(val?: string | null): (typeof PUBLIC_THEMES)[number] {
-  return PUBLIC_THEMES.find((t) => t.id === val) || PUBLIC_THEMES[0];
+  const id = resolveThemeId(val, PUBLIC_DEFAULT_THEME);
+  return PUBLIC_THEMES.find((t) => t.id === id) || PUBLIC_THEMES[0];
 }
 
 export function usePublicTheme(): {
@@ -54,7 +40,7 @@ export function usePublicTheme(): {
     } catch {
       // ignore storage errors
     }
-    return 'mauve-dusk';
+    return PUBLIC_DEFAULT_THEME;
   });
 
   const fadeTimerRef = useRef<number | null>(null);
@@ -143,11 +129,7 @@ export function useScrollReveals(deps: ReadonlyArray<unknown> = []): void {
   }, deps);
 }
 
-const GROUP_SECTIONS: ReadonlyArray<{ group: PublicThemeGroup; title: string; ariaLabel: string }> = [
-  { group: 'dusk', title: 'Dusk & Twilight · Soft Dim', ariaLabel: 'Dusk and twilight soft dim themes' },
-  { group: 'light', title: 'Light Editorial · Pink & Purple', ariaLabel: 'Light editorial pink and purple themes' },
-  { group: 'oled', title: 'Noir · OLED Black', ariaLabel: 'OLED Noir themes' },
-];
+const GROUP_SECTIONS = THEME_GROUPS;
 
 export const PublicThemePicker: React.FC<{
   themeId: PublicThemeId;
@@ -198,7 +180,7 @@ export const PublicThemePicker: React.FC<{
       <div className="pub-theme-panel" role="region" aria-labelledby="pub-theme-title">
         <h2 id="pub-theme-title">Color themes</h2>
         <p className="pub-theme-note">
-          Active: <strong>{current.name}</strong>. Switch across Soft Dim, Light Editorial, and OLED Noir palettes.
+          Active: <strong>{current.name}</strong>. Each theme is one colour family, with a matching accent.
         </p>
 
         {GROUP_SECTIONS.map((sec) => {

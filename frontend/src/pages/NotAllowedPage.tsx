@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { ShieldAlert, Home } from 'lucide-react';
 import { STRINGS } from '../data/strings';
 import { useAppStore } from '../store';

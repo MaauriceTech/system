@@ -6,7 +6,19 @@ import { createApp } from '../src/app.js';
 import { createPool } from '../src/db/pool.js';
 import type { AuthDeps, AuthUser, Role } from '../src/middleware/auth.js';
 import { createStatsRouter } from '../src/routes/stats.js';
-import { getLast8WeekStarts, getNairobiMondayDateString } from '../src/services/statsService.js';
+import {
+  countByStatus,
+  getLast8WeekStarts,
+  getLastNWeekStarts,
+  getNairobiMondayDateString,
+  groupedBreakdown,
+  parseStatsWeeks,
+  ratingDistributionOf,
+  ratingsByWeek,
+  statusGroup,
+  sumByWeek,
+  volumeByWeek,
+} from '../src/services/statsService.js';
 import { createTestUser, cleanupTestUsers } from './factories.js';
 
 describe('Phase 8 pure unit rules: Africa/Nairobi Monday week grouping', () => {
@@ -30,6 +42,115 @@ describe('Phase 8 pure unit rules: Africa/Nairobi Monday week grouping', () => {
       '2026-11-02',
       '2026-11-09',
       '2026-11-16',
+    ]);
+  });
+});
+
+describe('Dashboard analytics pure helpers (statsService)', () => {
+  const weeks = ['2026-11-02', '2026-11-09', '2026-11-16'];
+
+  it('parses the ?weeks= trend window, defaulting to 8 and rejecting unsupported values', () => {
+    expect(parseStatsWeeks({})).toBe(8);
+    expect(parseStatsWeeks(undefined)).toBe(8);
+    expect(parseStatsWeeks({ weeks: '12' })).toBe(12);
+    expect(parseStatsWeeks({ weeks: 52 })).toBe(52);
+    for (const bad of ['7', '0', '-8', 'abc', '8.5', '104']) {
+      expect(() => parseStatsWeeks({ weeks: bad })).toThrowError(
+        expect.objectContaining({ code: 'VALIDATION_FAILED' }),
+      );
+    }
+  });
+
+  it('builds N consecutive Mondays ending with the current Nairobi week', () => {
+    const now = new Date('2026-11-18T09:00:00.000Z');
+    const twelve = getLastNWeekStarts(now, 12);
+    expect(twelve).toHaveLength(12);
+    expect(twelve[11]).toBe('2026-11-16');
+    expect(twelve[0]).toBe('2026-08-31');
+    expect(getLastNWeekStarts(now, 8)).toEqual(getLast8WeekStarts(now));
+  });
+
+  it('collapses statuses into open / done / closed outcome groups', () => {
+    expect(statusGroup('pending')).toBe('open');
+    expect(statusGroup('accepted')).toBe('open');
+    expect(statusGroup('in_progress')).toBe('open');
+    expect(statusGroup('completed')).toBe('open');
+    expect(statusGroup('confirmed')).toBe('done');
+    expect(statusGroup('rejected')).toBe('closed');
+    expect(statusGroup('cancelled')).toBe('closed');
+  });
+
+  it('sums values per Nairobi week, zero-fills, and ignores rows outside the window', () => {
+    const totals = sumByWeek(weeks, [
+      { at: '2026-11-09T06:00:00.000Z', value: 35 },
+      { at: '2026-11-15T20:59:00.000Z', value: 23 }, // Sunday 23:59 EAT -> week of 11-09
+      { at: '2026-11-15T21:00:00.000Z', value: 10 }, // Monday 00:00 EAT -> week of 11-16
+      { at: '2026-10-01T00:00:00.000Z', value: 999 }, // before window
+    ]);
+    expect([...totals.entries()]).toEqual([
+      ['2026-11-02', 0],
+      ['2026-11-09', 58],
+      ['2026-11-16', 10],
+    ]);
+  });
+
+  it('splits weekly errand volume by outcome group', () => {
+    expect(
+      volumeByWeek(weeks, [
+        { at: '2026-11-03T08:00:00.000Z', status: 'pending' },
+        { at: '2026-11-03T09:00:00.000Z', status: 'confirmed' },
+        { at: '2026-11-04T09:00:00.000Z', status: 'cancelled' },
+        { at: '2026-11-17T09:00:00.000Z', status: 'in_progress' },
+      ]),
+    ).toEqual([
+      { weekStart: '2026-11-02', count: 3, open: 1, done: 1, closed: 1 },
+      { weekStart: '2026-11-09', count: 0, open: 0, done: 0, closed: 0 },
+      { weekStart: '2026-11-16', count: 1, open: 1, done: 0, closed: 0 },
+    ]);
+  });
+
+  it('averages ratings per week to one decimal and reports null for empty weeks', () => {
+    expect(
+      ratingsByWeek(weeks, [
+        { at: '2026-11-10T08:00:00.000Z', score: 5 },
+        { at: '2026-11-11T08:00:00.000Z', score: 4 },
+        { at: '2026-11-12T08:00:00.000Z', score: 4 },
+      ]),
+    ).toEqual([
+      { weekStart: '2026-11-02', average: null, count: 0 },
+      { weekStart: '2026-11-09', average: 4.3, count: 3 },
+      { weekStart: '2026-11-16', average: null, count: 0 },
+    ]);
+  });
+
+  it('zero-fills status, grouped and rating breakdowns in a stable order', () => {
+    expect(countByStatus([{ status: 'confirmed', count: 2 }])).toEqual([
+      { name: 'pending', count: 0 },
+      { name: 'accepted', count: 0 },
+      { name: 'in_progress', count: 0 },
+      { name: 'completed', count: 0 },
+      { name: 'confirmed', count: 2 },
+      { name: 'rejected', count: 0 },
+      { name: 'cancelled', count: 0 },
+    ]);
+
+    expect(
+      groupedBreakdown(['Karatina', 'Othaya'] as const, [
+        { key: 'Karatina', status: 'confirmed', count: 3 },
+        { key: 'Karatina', status: 'pending', count: 2 },
+        { key: 'Karatina', status: 'rejected', count: 1 },
+      ]),
+    ).toEqual([
+      { name: 'Karatina', count: 6, open: 2, done: 3, closed: 1 },
+      { name: 'Othaya', count: 0, open: 0, done: 0, closed: 0 },
+    ]);
+
+    expect(ratingDistributionOf([{ score: 4, count: 7 }])).toEqual([
+      { score: 1, count: 0 },
+      { score: 2, count: 0 },
+      { score: 3, count: 0 },
+      { score: 4, count: 7 },
+      { score: 5, count: 0 },
     ]);
   });
 });
@@ -227,6 +348,86 @@ describe.skipIf(!hasDb)(
         { score: 5, count: 1 },
       ]);
 
+      // Dashboard window metadata
+      expect(res.body.range.weeks).toBe(8);
+      expect(res.body.range.to).toBe(getNairobiMondayDateString(new Date()));
+
+      // All-time breakdowns for this provider (7 errands seeded)
+      const statusCounts = Object.fromEntries(
+        (res.body.errandsByStatus as { name: string; count: number }[]).map((s) => [
+          s.name,
+          s.count,
+        ]),
+      );
+      expect(statusCounts).toEqual({
+        pending: 1,
+        accepted: 3,
+        in_progress: 0,
+        completed: 0,
+        confirmed: 2, // 1 seeded + 1 auto-confirmed on read
+        rejected: 1,
+        cancelled: 0,
+      });
+      expect(res.body.errandsByArea).toHaveLength(6);
+      expect(
+        (res.body.errandsByArea as { name: string }[]).find((a) => a.name === 'Nyeri CBD'),
+      ).toEqual({ name: 'Nyeri CBD', count: 5, open: 2, done: 2, closed: 1 });
+      expect(
+        (res.body.errandsByArea as { name: string }[]).find((a) => a.name === 'Karatina'),
+      ).toEqual({ name: 'Karatina', count: 1, open: 1, done: 0, closed: 0 });
+      expect(res.body.errandsByServiceType).toHaveLength(4);
+      expect(
+        (res.body.errandsByServiceType as { name: string }[]).find((a) => a.name === 'Shopping'),
+      ).toEqual({ name: 'Shopping', count: 5, open: 2, done: 2, closed: 1 });
+
+      // Earnings split and commission accrued vs settled over the window
+      const earnTotals = (
+        res.body.earningsPerWeek as { gross: number; commission: number; net: number }[]
+      ).reduce(
+        (acc, w) => ({
+          gross: acc.gross + w.gross,
+          commission: acc.commission + w.commission,
+          net: acc.net + w.net,
+        }),
+        { gross: 0, commission: 0, net: 0 },
+      );
+      expect(earnTotals).toEqual({ gross: 575, commission: 58, net: 517 });
+      const commTotals = (
+        res.body.commissionPerWeek as { amount: number; settled: number }[]
+      ).reduce((acc, w) => ({ amount: acc.amount + w.amount, settled: acc.settled + w.settled }), {
+        amount: 0,
+        settled: 0,
+      });
+      expect(commTotals).toEqual({ amount: 58, settled: 150 });
+
+      // Rating trend: exactly one week with the single 5-star rating
+      const ratedWeeks = (
+        res.body.ratingsPerWeek as { average: number | null; count: number }[]
+      ).filter((w) => w.count > 0);
+      expect(res.body.ratingsPerWeek).toHaveLength(8);
+      expect(ratedWeeks).toEqual([
+        {
+          weekStart: getNairobiMondayDateString(new Date(Date.now() - 14 * 86_400_000)),
+          average: 5,
+          count: 1,
+        },
+      ]);
+
+      // Custom trend window and validation
+      const wide = await request(app)
+        .get('/api/provider/stats?weeks=26')
+        .set('Authorization', `Bearer ${provider1Id}`);
+      expect(wide.status).toBe(200);
+      expect(wide.body.range.weeks).toBe(26);
+      expect(wide.body.errandsPerWeek).toHaveLength(26);
+      expect(wide.body.earningsPerWeek).toHaveLength(26);
+
+      const bad = await request(app)
+        .get('/api/provider/stats?weeks=9')
+        .set('Authorization', `Bearer ${provider1Id}`);
+      expect(bad.status).toBe(400);
+      expect(bad.body.error.code).toBe('VALIDATION_FAILED');
+
       // Upcoming commitments: only the 2 future accepted scheduled errands, sorted ascending by scheduledFor
       expect(res.body.upcomingCommitments).toHaveLength(2);
       expect(res.body.upcomingCommitments[0].area).toBe('Karatina'); // 24h ahead comes before 48h ahead
@@ -286,7 +487,55 @@ describe.skipIf(!hasDb)(
         name: 'Name p8prov1',
         rating: 4.5,
         ratingCount: 2,
+        completedCount: 2, // 1 seeded + 1 from the auto-confirm triggered by the T-8.1 read
+        serviceType: 'Shopping',
+        area: 'Nyeri CBD',
       });
+
+      // Service type and area breakdowns are split into outcome groups that add up
+      for (const row of [...statsRes.body.errandsByServiceType, ...statsRes.body.errandsByArea] as {
+        count: number;
+        open: number;
+        done: number;
+        closed: number;
+      }[]) {
+        expect(row.open + row.done + row.closed).toBe(row.count);
+      }
+      const statusTotal = (statsRes.body.errandsByStatus as { count: number }[]).reduce(
+        (sum, s) => sum + s.count,
+        0,
+      );
+      expect(statusTotal).toBe(statsRes.body.totals.errands);
+
+      expect(statsRes.body.range.weeks).toBe(8);
+      expect(statsRes.body.providerRatingDistribution).toHaveLength(5);
+      expect(statsRes.body.errandsPerWeek).toHaveLength(8);
+      expect(statsRes.body.ratingsPerWeek).toHaveLength(8);
+      for (const w of statsRes.body.errandsPerWeek as {
+        count: number;
+        open: number;
+        done: number;
+        closed: number;
+      }[]) {
+        expect(w.open + w.done + w.closed).toBe(w.count);
+      }
+      const settledTotal = (statsRes.body.commissionPerWeek as { settled: number }[]).reduce(
+        (sum, w) => sum + w.settled,
+        0,
+      );
+      expect(settledTotal).toBeGreaterThanOrEqual(150);
+
+      const yearRes = await request(app)
+        .get('/api/admin/stats?weeks=52')
+        .set('Authorization', `Bearer ${adminId}`);
+      expect(yearRes.status).toBe(200);
+      expect(yearRes.body.commissionPerWeek).toHaveLength(52);
+      expect(yearRes.body.errandsPerWeek).toHaveLength(52);
+
+      const badRange = await request(app)
+        .get('/api/admin/stats?weeks=forever')
+        .set('Authorization', `Bearer ${adminId}`);
+      expect(badRange.status).toBe(400);
 
       expect(statsRes.body.commissionPerWeek).toHaveLength(8);
       const totalWeeklyComm = (

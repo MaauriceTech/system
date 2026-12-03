@@ -1,24 +1,18 @@
 import 'dotenv/config';
-import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 
 /**
- * Applies the SQL files in supabase/migrations in name order.
- * Each file runs once, inside a transaction, and is recorded in schema_migrations.
+ * Applies the SQL files in the repo-root supabase/migrations folder (the single source of truth)
+ * in name order. Each file runs once, inside a transaction, and is recorded in schema_migrations.
  * Usage (PowerShell, in backend/): npm run migrate
  */
-const localDir = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '../../supabase/migrations',
-);
-const rootDir = path.resolve(
+const dir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../../../supabase/migrations',
 );
-const dir = existsSync(localDir) ? localDir : rootDir;
 
 async function main(): Promise<void> {
   const url = process.env.DATABASE_URL;

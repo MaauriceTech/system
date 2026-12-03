@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { BrowserRouter } from 'react-router-dom';
+import { BrowserRouter } from 'react-router';
 import { LandingPage } from './LandingPage';
 import { ServicesPage } from './ServicesPage';
 import { HowItWorksPage } from './HowItWorksPage';

@@ -14,12 +14,12 @@ export function createStatsController(pool: pg.Pool, storage?: ProofStorageAdapt
   return {
     getProviderStats: async (req, res) => {
       if (!req.user) throw new AppError('UNAUTHENTICATED', 'Please sign in.');
-      const stats = await getProviderStats(pool, req.user);
+      const stats = await getProviderStats(pool, req.user, req.query);
       res.status(200).json(stats);
     },
     getAdminStats: async (req, res) => {
       if (!req.user) throw new AppError('UNAUTHENTICATED', 'Please sign in.');
-      const stats = await getAdminStats(pool, req.user);
+      const stats = await getAdminStats(pool, req.user, req.query);
       res.status(200).json(stats);
     },
     listAllErrands: async (req, res) => {

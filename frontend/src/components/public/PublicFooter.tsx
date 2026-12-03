@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { BrandLogo } from '../common/BrandLogo';
 
 export const PublicFooter: React.FC<{ solidBlack?: boolean }> = () => {

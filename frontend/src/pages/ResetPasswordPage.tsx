@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { AlertCircle } from 'lucide-react';
 import { AuthPageShell } from '../components/public/AuthPageShell';
 import { FormField } from '../components/common/FormField';
