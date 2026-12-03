@@ -882,10 +882,12 @@ export async function attachProof(
     });
   }
 
-  const allowedMime = ['image/jpeg', 'image/jpg', 'image/png'];
+  // Same formats as profile photos. WebP is accepted and stored as JPEG (below), so the proofs
+  // bucket and every proof viewer keep dealing with JPG/PNG only.
+  const allowedMime = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
   if (!allowedMime.includes(file.mimetype.toLowerCase())) {
-    throw new AppError('VALIDATION_FAILED', 'Proof photo must be a JPG or PNG image.', {
-      file: 'Only JPG and PNG images are allowed.',
+    throw new AppError('VALIDATION_FAILED', 'Proof photo must be a JPG, PNG or WebP image.', {
+      file: 'Only JPG, PNG and WebP images are allowed.',
     });
   }
 
@@ -898,18 +900,22 @@ export async function attachProof(
     });
   }
 
-  if (metadata.format !== 'jpeg' && metadata.format !== 'png') {
-    throw new AppError('VALIDATION_FAILED', 'Proof photo must be a JPG or PNG image.', {
-      file: 'Only JPG and PNG images are allowed.',
+  // Check the real decoded format, not just the declared MIME type.
+  if (metadata.format !== 'jpeg' && metadata.format !== 'png' && metadata.format !== 'webp') {
+    throw new AppError('VALIDATION_FAILED', 'Proof photo must be a JPG, PNG or WebP image.', {
+      file: 'Only JPG, PNG and WebP images are allowed.',
     });
   }
 
-  const ext = metadata.format === 'png' ? 'png' : 'jpg';
-  const contentType = metadata.format === 'png' ? 'image/png' : 'image/jpeg';
+  const isPng = metadata.format === 'png';
+  const ext = isPng ? 'png' : 'jpg';
+  const contentType = isPng ? 'image/png' : 'image/jpeg';
 
-  const resizedBuffer = await sharp(file.buffer)
-    .resize({ width: MAX_PROOF_WIDTH, withoutEnlargement: true })
-    .toBuffer();
+  const resized = sharp(file.buffer).resize({ width: MAX_PROOF_WIDTH, withoutEnlargement: true });
+  const resizedBuffer =
+    metadata.format === 'webp'
+      ? await resized.flatten({ background: '#ffffff' }).jpeg({ quality: 85 }).toBuffer()
+      : await resized.toBuffer();
 
   const proofPath = `${errandId}/proof.${ext}`;
   await storage.uploadProof(proofPath, resizedBuffer, contentType);

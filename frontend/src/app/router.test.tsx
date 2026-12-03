@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { MemoryRouter, Routes, Route, Link } from 'react-router-dom';
+import { MemoryRouter, Routes, Route, Link } from 'react-router';
 import { RoleGuard } from './guards/RoleGuard';
 import { GuestGuard } from './guards/GuestGuard';
 import { ScrollManager } from './ScrollManager';

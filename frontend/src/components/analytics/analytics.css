@@ -1,0 +1,527 @@
+/* ============================================================
+   NYERI ERRANDS - ROLE DASHBOARDS (Recharts)
+   Scoped to the workspace shell; every colour is a theme token
+   from workspaces/workspace.css so all workspace themes apply.
+   ============================================================ */
+
+html[data-nec-workspace="true"] .an-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+html[data-nec-workspace="true"] .an-dashboard[aria-busy="true"] .an-chart {
+  opacity: .72;
+  transition: opacity .2s var(--ease);
+}
+
+/* Toolbar */
+html[data-nec-workspace="true"] .an-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+html[data-nec-workspace="true"] .an-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+html[data-nec-workspace="true"] .an-range-label {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+html[data-nec-workspace="true"] .an-toolbar-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+html[data-nec-workspace="true"] .an-updating::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--chart);
+  animation: an-pulse 1s ease-in-out infinite;
+}
+
+@keyframes an-pulse {
+  50% { opacity: .25; }
+}
+
+html[data-nec-workspace="true"] .an-inline-error {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* KPI tiles reuse the workspace .kpi-strip / .kpi-card styles; only the change badge lives here. */
+html[data-nec-workspace="true"] .an-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-nec-workspace="true"] .an-delta-up { background: var(--ok-soft); color: var(--ok); }
+html[data-nec-workspace="true"] .an-delta-down { background: var(--danger-soft); color: var(--danger); }
+html[data-nec-workspace="true"] .an-delta-flat { background: var(--line-soft); color: var(--muted); }
+
+/* Sections */
+html[data-nec-workspace="true"] .an-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  margin-top: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+html[data-nec-workspace="true"] .an-section-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+html[data-nec-workspace="true"] .an-badge {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+html[data-nec-workspace="true"] .an-section-extra { margin-left: auto; }
+
+html[data-nec-workspace="true"] .an-grid {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+html[data-nec-workspace="true"] .an-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* Chart cards */
+html[data-nec-workspace="true"] .an-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+html[data-nec-workspace="true"] .an-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+html[data-nec-workspace="true"] .an-card-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+  line-height: 1.35;
+}
+
+html[data-nec-workspace="true"] .an-card-sub {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+html[data-nec-workspace="true"] .an-card-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+html[data-nec-workspace="true"] .an-card-aside {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+html[data-nec-workspace="true"] .an-view-toggle button {
+  min-height: 24px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+
+html[data-nec-workspace="true"] .an-chart {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Recharts text/legend inherit the workspace font */
+html[data-nec-workspace="true"] .an-chart .recharts-wrapper,
+html[data-nec-workspace="true"] .an-chart .recharts-text {
+  font-family: var(--font-body);
+}
+
+html[data-nec-workspace="true"] .an-chart .recharts-legend-item-text {
+  color: var(--muted) !important;
+}
+
+html[data-nec-workspace="true"] .an-chart .recharts-surface:focus,
+html[data-nec-workspace="true"] .an-chart .recharts-wrapper:focus {
+  outline: none;
+}
+
+html[data-nec-workspace="true"] .an-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+html[data-nec-workspace="true"] .an-card-foot b {
+  color: var(--ink);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Empty state */
+/* Empty chart: same look as the workspace empty states (.state) — tinted icon circle + text. */
+html[data-nec-workspace="true"] .an-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px 12px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+html[data-nec-workspace="true"] .an-empty p { margin: 0; max-width: 38ch; }
+
+html[data-nec-workspace="true"] .an-empty-icon {
+  box-sizing: border-box;
+  width: 46px;
+  height: 46px;
+  padding: 12px;
+  border-radius: 50%;
+  background: var(--lime-soft);
+  fill: none;
+  stroke: var(--forest-mid);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+/* Table view */
+html[data-nec-workspace="true"] .an-table-wrap {
+  overflow-x: auto;
+}
+
+html[data-nec-workspace="true"] .an-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-nec-workspace="true"] .an-table th,
+html[data-nec-workspace="true"] .an-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: right;
+  white-space: nowrap;
+  color: var(--ink-soft);
+}
+
+html[data-nec-workspace="true"] .an-table thead th {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+
+html[data-nec-workspace="true"] .an-table th:first-child,
+html[data-nec-workspace="true"] .an-table td:first-child {
+  text-align: left;
+}
+
+html[data-nec-workspace="true"] .an-table tbody th {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* Donut */
+html[data-nec-workspace="true"] .an-donut-layout {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px 20px;
+  height: 100%;
+}
+
+html[data-nec-workspace="true"] .an-donut { min-width: 0; height: 240px; }
+
+html[data-nec-workspace="true"] .an-donut-total {
+  fill: var(--ink);
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-nec-workspace="true"] .an-donut-caption {
+  fill: var(--muted);
+  font-size: 11px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+html[data-nec-workspace="true"] .an-legend-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 12.5px;
+}
+
+html[data-nec-workspace="true"] .an-legend-list li {
+  display: grid;
+  grid-template-columns: 10px 1fr auto 38px;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-soft);
+}
+
+html[data-nec-workspace="true"] .an-legend-list li[data-zero] { opacity: .5; }
+
+html[data-nec-workspace="true"] .an-legend-list i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+html[data-nec-workspace="true"] .an-legend-list b {
+  font-weight: 650;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-nec-workspace="true"] .an-legend-list small {
+  text-align: right;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tooltip */
+html[data-nec-workspace="true"] .an-tip {
+  min-width: 140px;
+  max-width: 280px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--surface-raised);
+  font: 500 12px/1.4 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--shadow-float);
+}
+
+html[data-nec-workspace="true"] .an-tip-label {
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+html[data-nec-workspace="true"] .an-tip ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+html[data-nec-workspace="true"] .an-tip li {
+  display: grid;
+  grid-template-columns: 8px 1fr auto;
+  align-items: center;
+  gap: 7px;
+}
+
+html[data-nec-workspace="true"] .an-tip i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+html[data-nec-workspace="true"] .an-tip b { font-weight: 700; }
+
+/* Loading + error */
+html[data-nec-workspace="true"] .an-skeleton {
+  background: linear-gradient(90deg, var(--surface) 0%, var(--line-soft) 50%, var(--surface) 100%);
+  background-size: 200% 100%;
+  animation: an-shimmer 1.4s linear infinite;
+  border-color: var(--line-soft);
+}
+
+@keyframes an-shimmer {
+  to { background-position: -200% 0; }
+}
+
+html[data-nec-workspace="true"] .an-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+html[data-nec-workspace="true"] .an-error p { margin: 0; }
+
+/* ---------- Live overview → Insights teaser ---------- */
+html[data-nec-workspace="true"] .an-teaser {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 18px;
+  margin: 16px 0 0;
+}
+html[data-nec-workspace="true"] .one-col > .an-teaser { margin: 0; }
+html[data-nec-workspace="true"] .an-teaser-copy {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+html[data-nec-workspace="true"] .an-teaser-copy h2 { margin: 0; font-size: 14px; }
+html[data-nec-workspace="true"] .an-teaser-copy .sub {
+  margin: 2px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--ink-soft);
+}
+html[data-nec-workspace="true"] .an-teaser-copy .sub strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+html[data-nec-workspace="true"] .an-teaser-dim { color: var(--muted); }
+html[data-nec-workspace="true"] .an-teaser-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--chart) 14%, transparent);
+  color: var(--chart);
+}
+html[data-nec-workspace="true"] .an-teaser-icon svg { width: 18px; height: 18px; }
+html[data-nec-workspace="true"] .an-teaser .btn { flex: none; }
+html[data-nec-workspace="true"] .an-sparkline { flex: none; overflow: visible; }
+html[data-nec-workspace="true"] .an-sparkline-line { fill: none; stroke: var(--chart); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+html[data-nec-workspace="true"] .an-sparkline-area { fill: color-mix(in srgb, var(--chart) 16%, transparent); stroke: none; }
+html[data-nec-workspace="true"] .an-sparkline-dot { fill: var(--chart); stroke: var(--surface); stroke-width: 2; }
+@media (max-width: 640px) {
+  html[data-nec-workspace="true"] .an-teaser { flex-wrap: wrap; }
+  html[data-nec-workspace="true"] .an-teaser-copy { flex-basis: 100%; }
+  html[data-nec-workspace="true"] .an-sparkline { flex: 1; }
+}
+
+/* ---------- Provider overview earnings card ---------- */
+html[data-nec-workspace="true"] .an-earnings-overview .trend-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 260px);
+  align-items: center;
+}
+/* 2 × 2 figures so the column never outgrows the chart */
+html[data-nec-workspace="true"] .an-earnings-overview .trend-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 16px;
+  align-content: center;
+}
+html[data-nec-workspace="true"] .an-earnings-overview .trend-stats > div { min-width: 0; }
+html[data-nec-workspace="true"] .an-earnings-overview .trend-stats b {
+  font-size: 17px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 820px) {
+  html[data-nec-workspace="true"] .an-earnings-overview .trend-grid { grid-template-columns: minmax(0, 1fr); }
+  html[data-nec-workspace="true"] .an-earnings-overview .trend-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-left: 0;
+    border-top: 1px solid var(--line-soft);
+    padding: 14px 0 0;
+  }
+}
+@media (max-width: 520px) {
+  html[data-nec-workspace="true"] .an-earnings-overview .trend-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+html[data-nec-workspace="true"] .an-earnings-overview .trend-stats b { font-variant-numeric: tabular-nums; }
+html[data-nec-workspace="true"] .an-earnings-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0 46px;
+  font-size: 11px;
+  color: var(--muted);
+}
+html[data-nec-workspace="true"] .an-earnings-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--chart);
+}
+html[data-nec-workspace="true"] .an-earnings-legend i.partial {
+  margin-left: 10px;
+  background: color-mix(in srgb, var(--chart) 38%, transparent);
+  outline: 1px dashed var(--chart);
+  outline-offset: -1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-nec-workspace="true"] .an-skeleton,
+  html[data-nec-workspace="true"] .an-updating::before {
+    animation: none;
+  }
+}
+
+@media (max-width: 1100px) {
+}
+
+@media (max-width: 860px) {
+  html[data-nec-workspace="true"] .an-grid-2 { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 520px) {
+  html[data-nec-workspace="true"] .an-donut-layout { grid-template-columns: minmax(0, 1fr); }
+  html[data-nec-workspace="true"] .an-card-head { flex-direction: column; }
+  html[data-nec-workspace="true"] .an-card-tools { justify-content: flex-start; }
+}

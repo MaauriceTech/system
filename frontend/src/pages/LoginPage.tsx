@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { mockApi } from '../services/mockApi';
 import { STRINGS } from '../data/strings';
 import { FormField } from '../components/common/FormField';
@@ -8,12 +8,14 @@ import { ImageSlot } from '../components/common/ImageSlot';
 import { PublicHeader } from '../components/layout/PublicHeader';
 import { AlertCircle, ArrowLeft, Check, CheckCircle2, RefreshCw } from 'lucide-react';
 import { useAppStore } from '../store';
+import { safeNextPath } from '../utils/safeNextPath';
 
 export const LoginPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const nextPath = searchParams.get('next');
+  // searchParams already decodes the value once; validate it so login can only go to in-app pages.
+  const nextPath = safeNextPath(searchParams.get('next'));
   const verifiedParam = searchParams.get('verified');
   const resetParam = searchParams.get('reset');
   const activationErrorParam = searchParams.get('activationError');
@@ -86,9 +88,7 @@ export const LoginPage: React.FC = () => {
 
       if (hasListing) {
         const target =
-          nextPath && decodeURIComponent(nextPath) !== '/provider/listing'
-            ? decodeURIComponent(nextPath)
-            : '/provider/dashboard';
+          nextPath && nextPath !== '/provider/listing' ? nextPath : '/provider/dashboard';
         navigate(target, { replace: true });
       } else {
         navigate('/provider/listing', { replace: true });
@@ -97,7 +97,7 @@ export const LoginPage: React.FC = () => {
     }
 
     if (nextPath) {
-      navigate(decodeURIComponent(nextPath), { replace: true });
+      navigate(nextPath, { replace: true });
       return;
     }
 

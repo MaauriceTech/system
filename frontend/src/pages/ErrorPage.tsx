@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link, useRouteError } from 'react-router-dom';
+import { Link, useRouteError } from 'react-router';
 import { AlertTriangle, Home, RotateCcw } from 'lucide-react';
 import { useAppStore } from '../store';
 

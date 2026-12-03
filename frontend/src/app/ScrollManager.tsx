@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 
 const ANCHOR_HASH_RE = /^#[A-Za-z][A-Za-z0-9_-]*$/;
 

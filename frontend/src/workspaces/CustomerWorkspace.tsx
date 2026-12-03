@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { BrandLogo } from '../components/common/BrandLogo';
 import { mockApi } from '../services/mockApi';
 import { realtime } from '../services/realtime';
@@ -52,8 +52,12 @@ import {
   WorkspaceNoticeItem,
   WorkspaceSupportDesk,
   WorkspaceToastRegion,
+  EmptyNote,
+  PageSkeleton,
 } from './workspaceCore';
 import './workspace.css';
+import { CountUp } from '../components/common/CountUp';
+import { ProvidersDirectory } from './ProvidersDirectory';
 
 type CustomerRoute =
   | 'overview'
@@ -68,7 +72,6 @@ type CustomerRoute =
   | 'support_thread';
 
 type ErrandFilter = 'active' | 'confirm' | 'done' | 'cancelled' | 'all';
-type ProviderCatFilter = 'all' | 'saved' | ServiceType;
 type MatchSortMode = 'ranked' | 'fee_asc' | 'completed' | 'new_first';
 type MatchFilterMode = 'all' | 'rated' | 'new' | 'express' | 'saved';
 
@@ -178,7 +181,6 @@ export const CustomerWorkspace: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const [filter, setFilter] = useState<ErrandFilter>('active');
-  const [pFilter, setPFilter] = useState<ProviderCatFilter>('all');
   const [prefill, setPrefill] = useState<PrefillDraft | null>(null);
   const [confirmModal, setConfirmModal] = useState<ConfirmModalState | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -1356,15 +1358,7 @@ export const CustomerWorkspace: React.FC = () => {
               <p className="masthead-sub">Loading your workspace…</p>
             </div>
           </div>
-          <div className="stack">
-            <section className="card">
-              <div className="skel" style={{ height: 96 }} />
-            </section>
-            <section className="card">
-              <div className="skel" />
-              <div className="skel" />
-            </section>
-          </div>
+          <PageSkeleton />
         </>
       );
     }
@@ -1533,7 +1527,7 @@ export const CustomerWorkspace: React.FC = () => {
                     <Icon name="jobs" />
                   </span>
                 </div>
-                <div className="kpi-value">{activeErrands.length}</div>
+                <div className="kpi-value"><CountUp text={String(activeErrands.length)} /></div>
                 <div className="kpi-foot">
                   <div className="kpi-foot-left">
                     <span className="kpi-note">{pendingErrands.length} awaiting a provider</span>
@@ -1550,7 +1544,7 @@ export const CustomerWorkspace: React.FC = () => {
                     <Icon name="clock" />
                   </span>
                 </div>
-                <div className="kpi-value">{confirmErrands.length}</div>
+                <div className="kpi-value"><CountUp text={String(confirmErrands.length)} /></div>
                 <div className="kpi-foot">
                   <div className="kpi-foot-left">
                     <span className="kpi-note">
@@ -1569,10 +1563,8 @@ export const CustomerWorkspace: React.FC = () => {
                     <Icon name="money" />
                   </span>
                 </div>
-                <div className="kpi-value">
-                  <span className="cur">KES</span>
-                  {fmt.n.format(monthCommitted)}
-                </div>
+                <div className="kpi-value"><span className="cur">KES</span>
+<CountUp text={fmt.n.format(monthCommitted)} /></div>
                 <div className="kpi-foot">
                   <div className="kpi-foot-left">
                     <span className="kpi-note">{nonCancelledCount} errands</span>
@@ -1589,7 +1581,7 @@ export const CustomerWorkspace: React.FC = () => {
                     <Icon name="shield" />
                   </span>
                 </div>
-                <div className="kpi-value">{savedIds.length}</div>
+                <div className="kpi-value"><CountUp text={String(savedIds.length)} /></div>
                 <div className="kpi-foot">
                   <div className="kpi-foot-left">
                     <span className="kpi-note">
@@ -1719,7 +1711,7 @@ export const CustomerWorkspace: React.FC = () => {
                   })}
                 </ul>
               ) : (
-                <p className="desk-empty">No upcoming appointments.</p>
+                <EmptyNote>No upcoming appointments.</EmptyNote>
               )}
             </section>
 
@@ -1825,7 +1817,7 @@ export const CustomerWorkspace: React.FC = () => {
                   })}
                 </ul>
               ) : (
-                <p className="desk-empty">No finished errands yet.</p>
+                <EmptyNote>No finished errands yet.</EmptyNote>
               )}
             </section>
           </div>
@@ -3272,161 +3264,13 @@ export const CustomerWorkspace: React.FC = () => {
 
     /* ==================== 6. PROVIDERS DIRECTORY ==================== */
     if (routeInfo.route === 'providers') {
-      const cats: Array<[ProviderCatFilter, string]> = [
-        ['all', 'All'],
-        ['saved', 'Saved'],
-        ['Shopping', 'Shopping'],
-        ['Delivery', 'Delivery'],
-        ['Document collection', 'Documents'],
-        ['Queueing', 'Queueing'],
-      ];
-      const rows = providers
-        .filter((p) => {
-          if (pFilter === 'all') return true;
-          if (pFilter === 'saved') return savedIds.includes(p.userId);
-          return p.serviceType === pFilter;
-        })
-        .sort(
-          (a, b) =>
-            Number(b.isAvailable) - Number(a.isAvailable) ||
-            (b.rating || 0) - (a.rating || 0),
-        );
-
       return (
-        <>
-          <div className="page-head">
-            <div>
-              <div className="eyebrow">Marketplace</div>
-              <h1 className="page-title" tabIndex={-1} id="page-h">
-                Providers
-              </h1>
-              <p className="masthead-sub">Saved runners and active service providers across Nyeri.</p>
-            </div>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => navigate('/errands/new')}
-            >
-              Post an errand <Icon name="arrow" />
-            </button>
-          </div>
-
-          <div className="seg" role="group" aria-label="Filter providers" style={{ marginBottom: 18 }}>
-            {cats.map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={key === pFilter}
-                onClick={() => setPFilter(key)}
-              >
-                {label}
-                <span className="seg-count">
-                  {key === 'all'
-                    ? providers.length
-                    : key === 'saved'
-                      ? providers.filter((p) => savedIds.includes(p.userId)).length
-                      : providers.filter((p) => p.serviceType === key).length}
-                </span>
-              </button>
-            ))}
-          </div>
-
-          <section aria-labelledby="h-providers">
-            <div className="pv-head">
-              <h2 id="h-providers">
-                {pFilter === 'all' ? 'All' : pFilter === 'saved' ? 'Saved' : pFilter} providers
-              </h2>
-              <span className="count">{rows.length}</span>
-            </div>
-
-            {rows.length > 0 ? (
-              <ul className="pv-grid">
-                {rows.map((p) => {
-                  const isSaved = savedIds.includes(p.userId);
-                  const serviceLabel =
-                    p.serviceType === 'Document collection' ? 'Documents' : p.serviceType;
-
-                  return (
-                    <li
-                      key={p.userId}
-                      className={`pv-card${p.isAvailable ? '' : ' is-off'}`}
-                    >
-                      <button
-                        type="button"
-                        className="pv-save"
-                        aria-pressed={isSaved}
-                        aria-label={isSaved ? `Unsave ${p.name}` : `Save ${p.name}`}
-                        onClick={() => void handleToggleSaveProvider(p.userId, p.name)}
-                      >
-                        <Icon name="bookmark" />
-                      </button>
-
-                      <span className="pv-ava" aria-hidden="true">
-                        <AvatarContent name={p.name} avatarUrl={p.avatarUrl} />
-                        {p.isAvailable && <span className="pv-on" />}
-                      </span>
-
-                      <div className="pv-name">
-                        {p.name}
-                        {p.expressEligible && p.acceptsExpress && (
-                          <span className="pv-express">
-                            <Icon name="bolt" />
-                            Express
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="pv-sub">
-                        {serviceLabel} · {p.area}
-                      </div>
-
-                      <div className="pv-meta">
-                        {p.rating ? (
-                          <>
-                            <span className="pv-star" aria-hidden="true">
-                              ★
-                            </span>{' '}
-                            {p.rating.toFixed(1)}
-                          </>
-                        ) : (
-                          'New'
-                        )}
-                        {p.isAvailable ? '' : ' · Offline'} · from{' '}
-                        <b className="num">{fmt.kes(p.price)}</b>
-                      </div>
-
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        onClick={() => handleRequestProvider(p)}
-                      >
-                        Request
-                      </button>
-
-                      <button
-                        type="button"
-                        className="pv-profile-link"
-                        onClick={() => navigate(`/providers/${p.userId}`)}
-                      >
-                        View profile
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <div className="state">
-                <span className="state-icon">
-                  <Icon name="inbox" />
-                </span>
-                <div>
-                  <strong>No providers in this view</strong>
-                  <p>Try another service filter, or post an errand to match automatically.</p>
-                </div>
-              </div>
-            )}
-          </section>
-        </>
+        <ProvidersDirectory
+          providers={providers}
+          savedIds={savedIds}
+          onToggleSave={handleToggleSaveProvider}
+          onRequest={handleRequestProvider}
+        />
       );
     }
 
@@ -3531,7 +3375,9 @@ export const CustomerWorkspace: React.FC = () => {
                     </span>
                   )}
                   <span className="chip c-muted">{fmt.kes(pPrice)} standard</span>
-                  {pExpressFee != null && (
+                  {pExpressFee != null &&
+                    (pProfile?.expressEligible ?? fallbackCard?.expressEligible) &&
+                    (pProfile?.acceptsExpress ?? fallbackCard?.acceptsExpress) && (
                     <span className="chip c-express">
                       <Icon name="bolt" />
                       {fmt.kes(pExpressFee)} Express
@@ -3638,7 +3484,7 @@ export const CustomerWorkspace: React.FC = () => {
                 ))}
               </ul>
             ) : (
-              <p className="desk-empty">No written reviews yet.</p>
+              <EmptyNote>No written reviews yet.</EmptyNote>
             )}
           </section>
 

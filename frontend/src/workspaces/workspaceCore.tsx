@@ -1,5 +1,13 @@
 /* eslint-disable react-refresh/only-export-components */
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  THEME_CATALOG,
+  THEME_GROUPS,
+  WORKSPACE_DEFAULT_THEME,
+  resolveThemeId,
+  type ThemeGroup as CatalogThemeGroup,
+  type ThemeId,
+} from '../theme/themeCatalog';
 import { mockApi } from '../services/mockApi';
 import { syncThemeFavicon } from '../utils/themeFavicon';
 import {
@@ -11,6 +19,7 @@ import {
   SupportTicketCategory,
   SupportTicketStatus,
 } from '../types';
+import { CountUp } from '../components/common/CountUp';
 
 export const TIME_ZONE = 'Africa/Nairobi';
 export const MS_MIN = 60_000;
@@ -342,6 +351,39 @@ export const Icon: React.FC<{ name: keyof typeof I; className?: string }> = ({
   );
 };
 
+/**
+ * Small "nothing here yet" note for panels and side cards. Same look as the full-page empty
+ * state and the chart empty state: tinted icon circle + short text.
+ */
+export const EmptyNote: React.FC<{ children: React.ReactNode; icon?: keyof typeof I }> = ({
+  children,
+  icon = 'inbox',
+}) => (
+  <div className="desk-empty state state-compact">
+    <span className="state-icon">
+      <Icon name={icon} />
+    </span>
+    <p>{children}</p>
+  </div>
+);
+
+/**
+ * Loading placeholder shaped like a workspace page (KPI strip + a content card), matching the
+ * Insights / Performance loading look. Shimmer style comes from .skel-card.
+ */
+export const PageSkeleton: React.FC = () => (
+  <div className="stack" aria-hidden="true">
+    <div className="kpi-strip">
+      {[0, 1, 2, 3].map((i) => (
+        <div data-w="" key={i}>
+          <section className="card skel-card" style={{ height: 104 }} />
+        </div>
+      ))}
+    </div>
+    <section className="card skel-card" style={{ height: 300 }} />
+  </div>
+);
+
 export const StarsView: React.FC<{ rating?: number | null }> = ({ rating }) => {
   const rounded = Math.round(Number(rating) || 0);
   return (
@@ -358,43 +400,19 @@ export const StarsView: React.FC<{ rating?: number | null }> = ({ rating }) => {
   );
 };
 
-/* ===================== 20 WORKSPACE THEMES (DUSK, LIGHT, NOIR) ===================== */
+/* ===================== WORKSPACE THEMES (generated: src/theme/themeCatalog.ts) ===================== */
 export const THEME_KEY = 'nyeri-workspace-theme';
 export const PUBLIC_THEME_STORAGE_KEY = 'nyeri-public-theme';
-export type ThemeGroup = 'dusk' | 'light' | 'oled';
+export type ThemeGroup = CatalogThemeGroup;
 
-export const THEMES = [
-  // Dusk & Twilight · Soft Dim (9)
-  { id: 'mauve-dusk', name: 'Mauve Dusk', tone: 'Rose-slate & coral', group: 'dusk' as ThemeGroup },
-  { id: 'velvet-plum', name: 'Velvet Plum', tone: 'Pink-orchid & twilight dim', group: 'dusk' as ThemeGroup },
-  { id: 'plum-dusk', name: 'Plum Dusk', tone: 'Wine-plum & orchid', group: 'dusk' as ThemeGroup },
-  { id: 'amethyst-dusk', name: 'Amethyst Dusk', tone: 'Violet-slate & lavender', group: 'dusk' as ThemeGroup },
-  { id: 'berry-dusk', name: 'Berry Dusk', tone: 'Blackberry & raspberry', group: 'dusk' as ThemeGroup },
-  { id: 'fig-dusk', name: 'Fig Dusk', tone: 'Burgundy & rose gold', group: 'dusk' as ThemeGroup },
-  { id: 'sage-dusk', name: 'Sage Dusk', tone: 'Forest-slate & mint', group: 'dusk' as ThemeGroup },
-  { id: 'slate-dusk', name: 'Slate Dusk', tone: 'Midnight-slate & sky', group: 'dusk' as ThemeGroup },
-  { id: 'amber-dusk', name: 'Amber Dusk', tone: 'Espresso-slate & gold', group: 'dusk' as ThemeGroup },
-  // Light Editorial · Pink & Purple (3)
-  { id: 'rosewater-silk', name: 'Rosewater Silk', tone: 'Blush rose & light editorial', group: 'light' as ThemeGroup },
-  { id: 'blush-orchid', name: 'Blush Orchid', tone: 'Pink-lilac & light editorial', group: 'light' as ThemeGroup },
-  { id: 'lavender-mist', name: 'Lavender Mist', tone: 'Soft violet & light editorial', group: 'light' as ThemeGroup },
-  // Noir · OLED Black (8)
-  { id: 'flamingo-noir', name: 'Flamingo Noir', tone: 'True black & hot coral', group: 'oled' as ThemeGroup },
-  { id: 'peach-noir', name: 'Peach Noir', tone: 'True black & silk apricot', group: 'oled' as ThemeGroup },
-  { id: 'champagne-noir', name: 'Champagne Noir', tone: 'True black & warm gold', group: 'oled' as ThemeGroup },
-  { id: 'mint-noir', name: 'Mint Noir', tone: 'True black & Kenyan mint', group: 'oled' as ThemeGroup },
-  { id: 'sky-noir', name: 'Sky Noir', tone: 'True black & electric sky', group: 'oled' as ThemeGroup },
-  { id: 'lavender-noir', name: 'Lavender Noir', tone: 'True black & soft lavender', group: 'oled' as ThemeGroup },
-  { id: 'orchid-noir', name: 'Orchid Noir', tone: 'True black & pastel orchid', group: 'oled' as ThemeGroup },
-  { id: 'ruby-noir', name: 'Ruby Noir', tone: 'True black & soft ruby', group: 'oled' as ThemeGroup },
-] as const;
+/** One matching colour family per theme (primary + analogous accent). */
+export const THEMES = THEME_CATALOG;
 
-export type WorkspaceThemeId = (typeof THEMES)[number]['id'];
-
-const DEFAULT_WORKSPACE_THEME = THEMES.find((t) => t.id === 'flamingo-noir') || THEMES[0];
+export type WorkspaceThemeId = ThemeId;
 
 function resolveTheme(val?: string | null): (typeof THEMES)[number] {
-  return THEMES.find((t) => t.id === val) || DEFAULT_WORKSPACE_THEME;
+  const id = resolveThemeId(val, WORKSPACE_DEFAULT_THEME);
+  return THEMES.find((t) => t.id === id) || THEMES[0];
 }
 
 export function useWorkspaceTheme(): {
@@ -414,7 +432,7 @@ export function useWorkspaceTheme(): {
     } catch {
       // ignore storage access issues
     }
-    return 'flamingo-noir';
+    return WORKSPACE_DEFAULT_THEME;
   });
 
   useLayoutEffect(() => {
@@ -1168,11 +1186,7 @@ export const WorkspaceConfirmDialog: React.FC<{
 };
 
 /* ===================== THEME PICKER & NOTIFICATIONS DROPDOWNS ===================== */
-const WORKSPACE_THEME_GROUPS: ReadonlyArray<{ group: ThemeGroup; title: string; ariaLabel: string }> = [
-  { group: 'dusk', title: 'Dusk & Twilight · Soft Dim', ariaLabel: 'Dusk and twilight soft dim themes' },
-  { group: 'light', title: 'Light Editorial · Pink & Purple', ariaLabel: 'Light editorial pink and purple themes' },
-  { group: 'oled', title: 'Noir · OLED Black', ariaLabel: 'OLED Noir themes' },
-];
+const WORKSPACE_THEME_GROUPS = THEME_GROUPS;
 
 export const ThemePickerDropdown: React.FC<{
   themeId: WorkspaceThemeId;
@@ -1226,7 +1240,7 @@ export const ThemePickerDropdown: React.FC<{
       {isOpen && (
         <div className="theme-panel" role="region" aria-labelledby="theme-title">
           <h2 id="theme-title">Color themes</h2>
-          <p className="note">Active: {current.name}. Pick across Soft Dim, Light Editorial, or OLED Noir palettes.</p>
+          <p className="note">Active: {current.name}. Each theme is one colour family, with a matching accent.</p>
           {WORKSPACE_THEME_GROUPS.map((sec) => {
             const items = THEMES.filter((t) => t.group === sec.group);
             return (
@@ -1881,7 +1895,7 @@ export const WorkspaceSupportDesk: React.FC<WorkspaceSupportDeskProps> = ({
                 <Icon name="support" />
               </span>
             </div>
-            <div className="kpi-value">{openCount}</div>
+            <div className="kpi-value"><CountUp text={String(openCount)} /></div>
             <div className="kpi-foot">
               <span className="kpi-note">Awaiting operations pickup</span>
             </div>
@@ -1895,7 +1909,7 @@ export const WorkspaceSupportDesk: React.FC<WorkspaceSupportDeskProps> = ({
                 <Icon name="pulse" />
               </span>
             </div>
-            <div className="kpi-value">{reviewCount}</div>
+            <div className="kpi-value"><CountUp text={String(reviewCount)} /></div>
             <div className="kpi-foot">
               <span className="kpi-note">Active with admin desk</span>
             </div>
@@ -1909,7 +1923,7 @@ export const WorkspaceSupportDesk: React.FC<WorkspaceSupportDeskProps> = ({
                 <Icon name="check" />
               </span>
             </div>
-            <div className="kpi-value">{resolvedCount}</div>
+            <div className="kpi-value"><CountUp text={String(resolvedCount)} /></div>
             <div className="kpi-foot">
               <span className="kpi-note">Closed issues</span>
             </div>
@@ -1925,9 +1939,7 @@ export const WorkspaceSupportDesk: React.FC<WorkspaceSupportDeskProps> = ({
                 <Icon name={role === 'customer' ? 'alert' : 'inbox'} />
               </span>
             </div>
-            <div className="kpi-value">
-              {role === 'customer' ? reports.length : tickets.length}
-            </div>
+            <div className="kpi-value"><CountUp text={String(role === 'customer' ? reports.length : tickets.length)} /></div>
             <div className="kpi-foot">
               <span className="kpi-note">
                 {role === 'customer' ? 'Formal errand strikes filed' : 'All submitted issues'}

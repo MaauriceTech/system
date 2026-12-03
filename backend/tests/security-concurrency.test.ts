@@ -54,7 +54,7 @@ describe('Phase 10 security unit checks: URL token sanitization & global rate li
     // 4th request exceeds rateLimitMax = 3 -> 429
     const r4 = await request(app).get('/api/health');
     expect(r4.status).toBe(429);
-    expect(r4.body.error.code).toBe('VALIDATION_FAILED');
+    expect(r4.body.error.code).toBe('RATE_LIMITED');
   });
 });
 

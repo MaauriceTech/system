@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
-import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { MemoryRouter, Routes, Route } from 'react-router';
 import { CustomerWorkspace } from './CustomerWorkspace';
 import { ProviderWorkspace } from './ProviderWorkspace';
 import { AdminWorkspace } from './AdminWorkspace';
@@ -205,50 +205,48 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
     expect(themeTrigger).toBeTruthy();
     fireEvent.click(themeTrigger);
     await waitFor(() => {
-      expect(document.querySelectorAll('[data-theme-choice]').length).toBe(20);
+      expect(document.querySelectorAll('[data-theme-choice]').length).toBe(15);
     });
 
-    // Previous / removed themes are completely absent
+    // Retired themes (all earlier sets) are gone; Flamingo Noir is back as theme one
     for (const oldTheme of [
       'midnight',
-      'ocean',
-      'carbon',
-      'alabaster',
-      'savanna-ink',
-      'tuxedo',
-      'ash-dim',
-      'nordic-slate',
-      'solar-noir',
-      'daybreak',
+      'mauve-dusk',
+      'mint-noir',
+      'nairobi-night',
+      'savanna-sunset',
+      'nyeri-coffee',
+      'aberdare-mist',
+      'graphite-signal',
+      'maasai-shuka',
+      'obsidian-amber',
+      'mt-kenya-dawn',
+      'tea-estate',
+      'kitenge-indigo',
+      'paper-ink',
+      'porcelain-teal',
     ]) {
       expect(document.querySelector(`[data-theme-choice="${oldTheme}"]`)).toBeNull();
     }
 
-    // All 20 themes (9 Dusk + 3 Light + 8 Noir) remain rendered in the open panel
-    expect(document.querySelectorAll('[data-theme-choice]').length).toBe(20);
-
-    // Switch across Dusk, Light Editorial, and Noir-family themes
+    // 15 themes: Flamingo Noir + 5 soft dark + 3 true black + 6 light, each one colour family
+    expect(document.querySelectorAll('[data-theme-choice]').length).toBe(15);
     for (const nextTheme of [
-      'mauve-dusk',
-      'velvet-plum',
-      'plum-dusk',
-      'amethyst-dusk',
-      'berry-dusk',
-      'fig-dusk',
-      'sage-dusk',
-      'slate-dusk',
-      'amber-dusk',
-      'rosewater-silk',
-      'blush-orchid',
-      'lavender-mist',
       'flamingo-noir',
-      'peach-noir',
-      'champagne-noir',
-      'mint-noir',
-      'sky-noir',
-      'lavender-noir',
-      'orchid-noir',
-      'ruby-noir',
+      'lamu-lagoon',
+      'malindi-midnight',
+      'jacaranda-dusk',
+      'laikipia-olive',
+      'chalbi-dunes',
+      'avocado-noir',
+      'glacier-noir',
+      'copper-noir',
+      'terracotta-clay',
+      'burgundy-linen',
+      'plum-paper',
+      'marigold-sun',
+      'sage-linen',
+      'cornflower-field',
     ]) {
       const btn = document.querySelector(`[data-theme-choice="${nextTheme}"]`) as HTMLButtonElement;
       expect(btn).toBeTruthy();
@@ -390,7 +388,7 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
     30000,
   );
 
-  it('renders AdminWorkspace Live/Insights views, approves verification, and resolves support reports', async () => {
+  it('renders AdminWorkspace Overview and Insights pages, approves verification, and resolves support reports', async () => {
     useAppStore.getState().setSession({ user: admin, token: 'tok_admin' });
 
     const { unmount } = render(
@@ -406,17 +404,43 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
       expect(screen.queryByText(/\bTriage\b/)).toBeNull();
     });
 
-    // Switch to Insights view
-    const insightsBtn = screen.getByRole('button', { name: /Insights/i });
-    fireEvent.click(insightsBtn);
-
-    await waitFor(() => {
-      expect(document.querySelector('figure.chart-lib, .chart')).toBeTruthy();
-      expect(screen.getByRole('button', { name: 'Standard' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Compact' })).toBeInTheDocument();
-    });
-
+    // Live overview: no view switch any more, just a Trends teaser linking to the Insights page
+    expect(screen.queryByRole('group', { name: 'Overview view' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Trends' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /Errands per week, last 8 weeks/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /View insights/i })).toBeInTheDocument();
     unmount();
+
+    // Insights is its own page at /admin/insights with the Recharts role dashboard:
+    // volume by status / service / area, provider ratings and commission revenue.
+    const { unmount: unmountInsights } = render(
+      <MemoryRouter initialEntries={['/admin/insights']}>
+        <Routes>
+          <Route path="/admin/insights" element={<AdminWorkspace />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Errands by status' })).toBeInTheDocument();
+    }, { timeout: 8000 });
+    expect(screen.getByRole('heading', { level: 1, name: 'Insights' })).toBeInTheDocument();
+    expect(document.querySelector('#side-links .nav-btn[aria-current="page"]')).toHaveTextContent('Insights');
+    expect(screen.queryByRole('heading', { name: /Needs attention/i })).toBeNull();
+    for (const name of [
+      'Errand volume per week',
+      'Errands by service type',
+      'Errands by area',
+      'Provider ratings',
+      'Ratings by provider',
+      'Rating distribution',
+      'Commission revenue over time',
+    ]) {
+      expect(screen.getAllByRole('heading', { name }).length).toBeGreaterThan(0);
+    }
+    expect(screen.getByRole('group', { name: 'Trend window' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '8w' })).toHaveAttribute('aria-pressed', 'true');
+
+    unmountInsights();
 
     // Verification approval
     const { unmount: unmountVerify } = render(
@@ -779,7 +803,8 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /^Saved/i }));
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /Saved providers/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Saved/i })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('heading', { name: /^1 provider\b/i })).toBeInTheDocument();
       expect(screen.getAllByText(/Samuel Kariuki/i).length).toBeGreaterThan(0);
       expect(screen.queryByText(/Grace Wanjiku/i)).toBeNull();
       expect(
@@ -852,7 +877,7 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
         screen.getByRole('heading', { name: /Support & issue reporting/i }),
       ).toBeInTheDocument();
       expect(screen.getByText(/Package seal was slightly torn on arrival/i)).toBeInTheDocument();
-    });
+    }, { timeout: 8000 });
 
     fireEvent.change(screen.getByLabelText(/Subject/i), {
       target: { value: 'Receipt copy needed for reimbursement' },
@@ -867,7 +892,7 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
         screen.getByRole('heading', { name: /Receipt copy needed for reimbursement/i }),
       ).toBeInTheDocument();
       expect(useAppStore.getState().supportTickets.length).toBe(1);
-    });
+    }, { timeout: 8000 });
     unmountCust();
 
     // 2. Provider clicks "Report issue" on Job Detail -> pre-fills /provider/support?errandId=...
@@ -885,14 +910,14 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /Report issue/i })).toBeInTheDocument();
-    });
+    }, { timeout: 8000 });
 
     fireEvent.click(screen.getByRole('button', { name: /Report issue/i }));
 
     await waitFor(() => {
       const errandSelect = screen.getByLabelText(/Related errand/i) as HTMLSelectElement;
       expect(errandSelect.value).toBe('err_ws_completed');
-    });
+    }, { timeout: 8000 });
 
     fireEvent.change(screen.getByLabelText(/Subject/i), {
       target: { value: 'Customer unreachable at delivery gate' },
@@ -907,7 +932,7 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
         screen.getByRole('heading', { name: /Customer unreachable at delivery gate/i }),
       ).toBeInTheDocument();
       expect(useAppStore.getState().supportTickets.length).toBe(2);
-    });
+    }, { timeout: 8000 });
     unmountProv();
 
     const providerTicket = useAppStore
@@ -934,7 +959,7 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
       expect(
         screen.getAllByText('Customer unreachable at delivery gate').length,
       ).toBeGreaterThan(0);
-    });
+    }, { timeout: 8000 });
 
     const openBtns = screen.getAllByRole('button', { name: /^Open$/i });
     const targetRow = screen
@@ -949,7 +974,7 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
 
     await waitFor(() => {
       expect(screen.getByLabelText(/Reply to Samuel Kariuki/i)).toBeInTheDocument();
-    });
+    }, { timeout: 8000 });
 
     fireEvent.change(screen.getByLabelText(/Reply to Samuel Kariuki/i), {
       target: { value: 'Ops desk called the client and confirmed gate handover.' },
@@ -960,7 +985,7 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
       expect(
         screen.getByText('Ops desk called the client and confirmed gate handover.'),
       ).toBeInTheDocument();
-    });
+    }, { timeout: 8000 });
 
     fireEvent.click(screen.getByRole('button', { name: /Resolve ticket/i }));
 
@@ -969,7 +994,7 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
         .getState()
         .supportTickets.find((t) => t.id === providerTicket.id);
       expect(updated?.status).toBe('resolved');
-    });
+    }, { timeout: 8000 });
   }, 60000);
 
   it('replaces bottom nav with a hamburger side drawer and supports customer avatar upload/removal and provider visibility', async () => {

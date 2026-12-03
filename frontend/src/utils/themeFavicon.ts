@@ -1,28 +1,9 @@
-export const THEME_FAVICON_COLORS: Record<string, { bg: string; fg: string }> = {
-  // Dusk & Twilight · Soft Dim
-  'mauve-dusk': { bg: '#FB7185', fg: '#23060E' },
-  'velvet-plum': { bg: '#F472B6', fg: '#24071B' },
-  'plum-dusk': { bg: '#F472B6', fg: '#24071B' },
-  'amethyst-dusk': { bg: '#C4B5FD', fg: '#160B2E' },
-  'berry-dusk': { bg: '#F980A0', fg: '#260613' },
-  'fig-dusk': { bg: '#F5A3B7', fg: '#240910' },
-  'sage-dusk': { bg: '#6EE7B7', fg: '#042117' },
-  'slate-dusk': { bg: '#7DD3FC', fg: '#051B29' },
-  'amber-dusk': { bg: '#FCD34D', fg: '#1C1302' },
-  // Light Editorial
-  'rosewater-silk': { bg: '#E11D48', fg: '#FFFFFF' },
-  'blush-orchid': { bg: '#C026D3', fg: '#FFFFFF' },
-  'lavender-mist': { bg: '#7C3AED', fg: '#FFFFFF' },
-  // Noir · OLED Black
-  'flamingo-noir': { bg: '#FB7185', fg: '#21040B' },
-  'peach-noir': { bg: '#FDBA74', fg: '#241003' },
-  'champagne-noir': { bg: '#FCD34D', fg: '#1C1302' },
-  'mint-noir': { bg: '#6EE7B7', fg: '#042117' },
-  'sky-noir': { bg: '#7DD3FC', fg: '#051B29' },
-  'lavender-noir': { bg: '#C4B5FD', fg: '#160B2E' },
-  'orchid-noir': { bg: '#F0ABFC', fg: '#24062A' },
-  'ruby-noir': { bg: '#F87171', fg: '#240507' },
-};
+import { LEGACY_THEME_IDS, THEME_CATALOG, WORKSPACE_DEFAULT_THEME } from '../theme/themeCatalog';
+
+/** Tab icon colours (primary tile + readable ink), from the generated theme catalogue. */
+export const THEME_FAVICON_COLORS: Record<string, { bg: string; fg: string }> = Object.fromEntries(
+  THEME_CATALOG.map((t) => [t.id, { bg: t.primary, fg: t.primaryInk }]),
+);
 
 function buildFaviconDataUri(bg: string, fg: string): string {
   const svg =
@@ -40,7 +21,10 @@ function buildFaviconDataUri(bg: string, fg: string): string {
 
 export function syncThemeFavicon(themeId: string): void {
   if (typeof document === 'undefined' || !document.head) return;
-  const palette = THEME_FAVICON_COLORS[themeId] || THEME_FAVICON_COLORS['mauve-dusk'];
+  const palette =
+    THEME_FAVICON_COLORS[themeId] ||
+    THEME_FAVICON_COLORS[LEGACY_THEME_IDS[themeId] ?? ''] ||
+    THEME_FAVICON_COLORS[WORKSPACE_DEFAULT_THEME];
   let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
   if (!link) {
     link = document.createElement('link');

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { ArrowLeft, Check } from 'lucide-react';
 import { BrandLogo } from '../common/BrandLogo';
 import { ImageSlot } from '../common/ImageSlot';

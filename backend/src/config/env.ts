@@ -15,6 +15,8 @@ const schema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
   DATABASE_URL: z.string().min(1),
   DEV_TOOLS: flag,
+  /** Reverse proxies in front of the API (Express 'trust proxy'). Default 1; 'false' if none. */
+  TRUST_PROXY: z.string().optional(),
   DARAJA_MODE: z.enum(['sandbox', 'mock']).optional(),
   DARAJA_ENV: z.string().optional(),
   DARAJA_CONSUMER_KEY: z.string().optional(),

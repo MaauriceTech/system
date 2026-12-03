@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { BrowserRouter } from 'react-router-dom';
+import { BrowserRouter } from 'react-router';
 import { RegisterPage } from './RegisterPage';
 import { useAppStore } from '../store';
 import { mockApi, setMockDelay } from '../services/mockApi';

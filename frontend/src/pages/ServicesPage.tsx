@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 import { Banknote, ShieldCheck, ShoppingBag } from 'lucide-react';
 import { PublicHeader } from '../components/layout/PublicHeader';
 import { PublicSubHero } from '../components/public/PublicSubHero';

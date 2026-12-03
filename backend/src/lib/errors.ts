@@ -14,6 +14,7 @@ export const ERROR_STATUS = {
   DUPLICATE_REQUEST: 409,
   PROVIDER_NO_LONGER_AVAILABLE: 409,
   NOT_ELIGIBLE_FOR_EXPRESS: 409,
+  RATE_LIMITED: 429,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;

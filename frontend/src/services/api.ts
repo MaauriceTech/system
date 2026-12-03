@@ -14,9 +14,11 @@ import {
   ProviderProfile,
   ProviderStats,
   Rating,
+  ProviderRatingRow,
   Report,
   Role,
   ServiceType,
+  StatsQuery,
   SupportMessage,
   SupportTicket,
   SupportTicketCategory,
@@ -28,7 +30,9 @@ import {
 import { useAppStore } from '../store';
 import { matchAndRankProviders, MatchingRequirements } from './rules/matching';
 import { calculateCommission } from './rules/commission';
+import * as analytics from './rules/analytics';
 import { clock } from './clock';
+import { DEFAULT_API_BASE_URL } from './apiBaseUrl';
 
 const isTestEnv =
   typeof process !== 'undefined' &&
@@ -66,7 +70,7 @@ function syncUserToStore(updatedUser: User): void {
 const API_BASE_URL =
   (typeof import.meta !== 'undefined' &&
     (import.meta as unknown as { env?: { VITE_API_BASE_URL?: string } }).env?.VITE_API_BASE_URL) ||
-  'http://localhost:3000/api';
+  DEFAULT_API_BASE_URL;
 
 function getStoredToken(): string | null {
   const session = useAppStore.getState().currentSession;
@@ -122,7 +126,9 @@ async function handleResponse<T>(res: Response, path = ''): Promise<T> {
           ? 'FORBIDDEN'
           : res.status === 404
             ? 'NOT_FOUND'
-            : 'VALIDATION_FAILED');
+            : res.status === 429
+              ? 'RATE_LIMITED'
+              : 'VALIDATION_FAILED');
     if (
       res.status === 401 &&
       !path.startsWith('/auth/login') &&
@@ -133,7 +139,11 @@ async function handleResponse<T>(res: Response, path = ''): Promise<T> {
     ) {
       useAppStore.getState().setSession(null);
     }
-    const message = errObj?.error?.message || `Request failed with status ${res.status}`;
+    const message =
+      errObj?.error?.message ||
+      (res.status === 429
+        ? 'Too many requests. Please wait a moment and try again.'
+        : `Request failed with status ${res.status}`);
     const fieldErrors = errObj?.error?.fields;
     throw createError(code, message, fieldErrors);
   }
@@ -896,7 +906,7 @@ const testApi = {
     return updated;
   },
 
-  async getProviderStats(): Promise<ProviderStats> {
+  async getProviderStats(query: StatsQuery = {}): Promise<ProviderStats> {
     const store = useAppStore.getState();
     const session = store.currentSession;
     const profile = store.profiles.find((p) => p.userId === session?.user.id) || {
@@ -922,9 +932,8 @@ const testApi = {
       acceptsExpress: profile.acceptsExpress,
       adminVerified: profile.adminVerified,
       verificationRequested: profile.verificationRequested,
-      weeklyErrands: [{ weekLabel: 'This Week', count: 5 }],
       ratingDistribution: [{ score: 5, count: 8 }, { score: 4, count: 2 }],
-      weeklyEarnings: [{ weekLabel: 'This Week', earnings: 1500 }],
+      ...buildProviderAnalytics(session?.user.id, query.weeks),
     };
   },
 
@@ -1147,7 +1156,7 @@ const testApi = {
     return { totalCollected, totalOwed, blockedCount, payments, providersOwing };
   },
 
-  async getAdminStats(): Promise<AdminStats> {
+  async getAdminStats(query: StatsQuery = {}): Promise<AdminStats> {
     const store = useAppStore.getState();
     const paidCommission = store.commissionPayments.reduce(
       (sum, p) => sum + (p.status === 'success' ? p.amount : 0),
@@ -1167,14 +1176,76 @@ const testApi = {
       totalCustomers: store.users.filter((u) => u.role === 'customer').length,
       commissionCollected,
       commissionOwed,
-      errandsByStatus: [],
-      errandsByService: [],
-      errandsByArea: [],
-      providerRatingDistribution: [],
-      weeklyCommission: [],
+      ...buildAdminAnalytics(query.weeks),
     };
   },
 };
+
+/** In-browser equivalent of GET /api/admin/stats breakdowns and trends, computed from the store. */
+function buildAdminAnalytics(weeks = analytics.DEFAULT_STATS_WEEKS) {
+  const store = useAppStore.getState();
+  const weekStarts = analytics.lastNWeekStarts(clock.now(), weeks);
+  const confirmed = store.errands.filter((e) => e.status === 'confirmed');
+  const nameOf = (id: string) => store.users.find((u) => u.id === id)?.name || 'Provider';
+  const providerRatings: ProviderRatingRow[] = store.profiles
+    .filter((p) => p.ratingCount > 0)
+    .map((p) => ({
+      userId: p.userId,
+      name: nameOf(p.userId),
+      rating: p.rating,
+      ratingCount: p.ratingCount,
+      completedCount: p.completedCount,
+      serviceType: p.serviceType,
+      area: p.area,
+    }));
+  return {
+    range: analytics.rangeOf(weekStarts),
+    errandsByStatus: analytics.countByStatus(store.errands),
+    errandsByService: analytics.errandsByService(store.errands),
+    errandsByArea: analytics.errandsByArea(store.errands),
+    providerRatingDistribution: analytics.ratingDistribution(store.ratings),
+    providerRatings: analytics.rankProviders(providerRatings, Number.MAX_SAFE_INTEGER),
+    weeklyCommission: analytics.weeklyCommission(weekStarts, {
+      transactions: store.transactions,
+      confirmedErrands: confirmed,
+      payments: store.commissionPayments,
+    }),
+    weeklyErrands: analytics.weeklyVolume(weekStarts, store.errands),
+    weeklyRatings: analytics.weeklyRatings(weekStarts, store.ratings),
+  };
+}
+
+/** In-browser equivalent of the GET /api/provider/stats breakdowns and trends for one provider. */
+function buildProviderAnalytics(providerId: string | undefined, weeks = analytics.DEFAULT_STATS_WEEKS) {
+  const store = useAppStore.getState();
+  const weekStarts = analytics.lastNWeekStarts(clock.now(), weeks);
+  const mine = store.errands.filter((e) => e.providerId === providerId);
+  const confirmed = mine.filter((e) => e.status === 'confirmed');
+  const myErrandIds = new Set(mine.map((e) => e.id));
+  const earnings = analytics.weeklyEarnings(weekStarts, confirmed);
+  const taken = mine.filter((e) => ['accepted', 'in_progress', 'completed', 'confirmed'].includes(e.status));
+  return {
+    range: analytics.rangeOf(weekStarts),
+    // Same weekly series the backend returns, so Overview and Performance always agree.
+    weeklyErrands: analytics
+      .weeklyVolume(weekStarts, taken)
+      .map((w) => ({ weekLabel: w.weekLabel, weekStart: w.weekStart, count: w.count })),
+    weeklyEarnings: earnings.map((w) => ({ weekLabel: w.weekLabel, weekStart: w.weekStart, earnings: w.net })),
+    errandsByStatus: analytics.countByStatus(mine),
+    errandsByArea: analytics.errandsByArea(mine),
+    errandsByService: analytics.errandsByService(mine),
+    weeklyEarningsBreakdown: earnings,
+    weeklyCommission: analytics.weeklyCommission(weekStarts, {
+      transactions: store.transactions.filter((t) => myErrandIds.has(t.errandId)),
+      confirmedErrands: confirmed,
+      payments: store.commissionPayments.filter((p) => p.providerId === providerId),
+    }),
+    weeklyRatings: analytics.weeklyRatings(
+      weekStarts,
+      store.ratings.filter((r) => r.providerId === providerId),
+    ),
+  };
+}
 
 // ==========================================
 // Production Live HTTP Client
@@ -1188,6 +1259,49 @@ function formatWeekStartLabel(weekStart?: string, fallback = ''): string {
     day: 'numeric',
     month: 'short',
   }).format(d);
+}
+
+type RawStatusCount = { name?: ErrandStatus; status?: ErrandStatus; count: number };
+type RawGrouped<N extends string> = { name: N; count: number; open?: number; done?: number; closed?: number };
+type RawWeeklyCommission = { weekStart: string; amount: number; settled?: number };
+type RawWeeklyRating = { weekStart: string; average: number | null; count: number };
+
+function statsQueryString(query: StatsQuery): string {
+  return query.weeks ? `?weeks=${encodeURIComponent(String(query.weeks))}` : '';
+}
+
+function groupCounts(item: { count: number; open?: number; done?: number; closed?: number }) {
+  return {
+    count: item.count,
+    ...(typeof item.open === 'number' ? { open: item.open } : {}),
+    ...(typeof item.done === 'number' ? { done: item.done } : {}),
+    ...(typeof item.closed === 'number' ? { closed: item.closed } : {}),
+  };
+}
+
+function mapStatusCounts(rows: RawStatusCount[]): { status: ErrandStatus; count: number }[] {
+  return rows.map((item) => ({
+    status: (item.status || item.name || 'pending') as ErrandStatus,
+    count: item.count,
+  }));
+}
+
+function mapWeeklyCommission(rows: RawWeeklyCommission[]) {
+  return rows.map((w, idx) => ({
+    weekStart: w.weekStart,
+    weekLabel: formatWeekStartLabel(w.weekStart, `W${idx + 1}`),
+    amount: w.amount,
+    ...(typeof w.settled === 'number' ? { settled: w.settled } : {}),
+  }));
+}
+
+function mapWeeklyRatings(rows: RawWeeklyRating[]) {
+  return rows.map((w, idx) => ({
+    weekStart: w.weekStart,
+    weekLabel: formatWeekStartLabel(w.weekStart, `W${idx + 1}`),
+    average: w.average,
+    count: w.count,
+  }));
 }
 
 function syncProfileToStore(profile: ProviderProfile): void {
@@ -1764,7 +1878,7 @@ const liveApi = {
     });
   },
 
-  async getProviderStats(): Promise<ProviderStats> {
+  async getProviderStats(query: StatsQuery = {}): Promise<ProviderStats> {
     const raw = await request<{
       rating?: number;
       ratingCount?: number;
@@ -1781,7 +1895,14 @@ const liveApi = {
       ratingDistribution?: Array<{ score: number; count: number }>;
       netEarningsPerWeek?: Array<{ weekStart: string; amount: number }>;
       weeklyEarnings?: Array<{ weekLabel: string; earnings: number }>;
-    }>('/provider/stats');
+      range?: { weeks: number; from: string; to: string };
+      errandsByStatus?: RawStatusCount[];
+      errandsByArea?: RawGrouped<Area>[];
+      errandsByServiceType?: RawGrouped<ServiceType>[];
+      earningsPerWeek?: Array<{ weekStart: string; gross: number; commission: number; net: number }>;
+      commissionPerWeek?: RawWeeklyCommission[];
+      ratingsPerWeek?: RawWeeklyRating[];
+    }>(`/provider/stats${statsQueryString(query)}`);
 
     let profile = useAppStore.getState().profiles.find((p) => p.userId === useAppStore.getState().currentSession?.user.id);
     if (!profile) {
@@ -1831,6 +1952,19 @@ const liveApi = {
       weeklyErrands,
       ratingDistribution,
       weeklyEarnings,
+      range: raw.range,
+      errandsByStatus: raw.errandsByStatus ? mapStatusCounts(raw.errandsByStatus) : undefined,
+      errandsByArea: raw.errandsByArea?.map((g) => ({ area: g.name, ...groupCounts(g) })),
+      errandsByService: raw.errandsByServiceType?.map((g) => ({ serviceType: g.name, ...groupCounts(g) })),
+      weeklyEarningsBreakdown: raw.earningsPerWeek?.map((w, idx) => ({
+        weekStart: w.weekStart,
+        weekLabel: formatWeekStartLabel(w.weekStart, `W${idx + 1}`),
+        gross: w.gross,
+        commission: w.commission,
+        net: w.net,
+      })),
+      weeklyCommission: raw.commissionPerWeek ? mapWeeklyCommission(raw.commissionPerWeek) : undefined,
+      weeklyRatings: raw.ratingsPerWeek ? mapWeeklyRatings(raw.ratingsPerWeek) : undefined,
     };
   },
 
@@ -2158,7 +2292,7 @@ const liveApi = {
     return { totalCollected, totalOwed, blockedCount, payments, providersOwing };
   },
 
-  async getAdminStats(): Promise<AdminStats> {
+  async getAdminStats(query: StatsQuery = {}): Promise<AdminStats> {
     const raw = await request<{
       totals?: {
         errands: number;
@@ -2173,14 +2307,17 @@ const liveApi = {
       commissionCollected?: number;
       commissionOwed?: number;
       errandsByStatus?: Array<{ name?: ErrandStatus; status?: ErrandStatus; count: number }>;
-      errandsByServiceType?: Array<{ name: ServiceType; count: number }>;
+      errandsByServiceType?: RawGrouped<ServiceType>[];
       errandsByService?: Array<{ serviceType: ServiceType; count: number }>;
-      errandsByArea?: Array<{ name?: Area; area?: Area; count: number }>;
-      providerRatings?: Array<{ userId: string; name: string; rating: number; ratingCount: number }>;
+      errandsByArea?: Array<Partial<RawGrouped<Area>> & { area?: Area; count: number }>;
+      providerRatings?: ProviderRatingRow[];
       providerRatingDistribution?: Array<{ score: number; count: number }>;
-      commissionPerWeek?: Array<{ weekStart: string; amount: number }>;
+      commissionPerWeek?: RawWeeklyCommission[];
       weeklyCommission?: Array<{ weekLabel: string; amount: number }>;
-    }>('/admin/stats');
+      range?: { weeks: number; from: string; to: string };
+      errandsPerWeek?: Array<{ weekStart: string; count: number; open: number; done: number; closed: number }>;
+      ratingsPerWeek?: RawWeeklyRating[];
+    }>(`/admin/stats${statsQueryString(query)}`);
 
     const totalErrands = raw.totals?.errands ?? raw.totalErrands ?? 0;
     const totalProviders = raw.totals?.providers ?? raw.totalProviders ?? 0;
@@ -2188,19 +2325,16 @@ const liveApi = {
     const commissionCollected = raw.totals?.commissionCollected ?? raw.commissionCollected ?? 0;
     const commissionOwed = raw.totals?.commissionOwed ?? raw.commissionOwed ?? 0;
 
-    const errandsByStatus = (raw.errandsByStatus || []).map((item) => ({
-      status: (item.status || item.name || 'pending') as ErrandStatus,
-      count: item.count,
-    }));
+    const errandsByStatus = mapStatusCounts(raw.errandsByStatus || []);
 
     const errandsByService = (raw.errandsByService || raw.errandsByServiceType || []).map((item) => ({
       serviceType: ((item as { serviceType?: ServiceType }).serviceType || (item as { name?: ServiceType }).name || 'Delivery') as ServiceType,
-      count: item.count,
+      ...groupCounts(item),
     }));
 
     const errandsByArea = (raw.errandsByArea || []).map((item) => ({
       area: ((item as { area?: Area }).area || (item as { name?: Area }).name || 'Nyeri CBD') as Area,
-      count: item.count,
+      ...groupCounts(item),
     }));
 
     let providerRatingDistribution = raw.providerRatingDistribution;
@@ -2219,13 +2353,9 @@ const liveApi = {
       }));
     }
 
-    const weeklyCommission = (raw.weeklyCommission || raw.commissionPerWeek || []).map((w, idx) => {
-      const ws = (w as { weekStart?: string }).weekStart;
-      return {
-        weekLabel: (w as { weekLabel?: string }).weekLabel || formatWeekStartLabel(ws, `W${idx + 1}`),
-        amount: w.amount,
-      };
-    });
+    const weeklyCommission = raw.commissionPerWeek
+      ? mapWeeklyCommission(raw.commissionPerWeek)
+      : (raw.weeklyCommission || []).map((w) => ({ weekLabel: w.weekLabel, amount: w.amount }));
 
     return {
       totalErrands,
@@ -2238,6 +2368,17 @@ const liveApi = {
       errandsByArea,
       providerRatingDistribution,
       weeklyCommission,
+      range: raw.range,
+      providerRatings: raw.providerRatings?.map((r) => ({ ...r, rating: Number(r.rating) || 0 })),
+      weeklyErrands: raw.errandsPerWeek?.map((w, idx) => ({
+        weekStart: w.weekStart,
+        weekLabel: formatWeekStartLabel(w.weekStart, `W${idx + 1}`),
+        count: w.count,
+        open: w.open,
+        done: w.done,
+        closed: w.closed,
+      })),
+      weeklyRatings: raw.ratingsPerWeek ? mapWeeklyRatings(raw.ratingsPerWeek) : undefined,
     };
   },
 };

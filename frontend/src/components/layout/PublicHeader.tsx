@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router';
 import { Menu, X } from 'lucide-react';
 import { BrandLogo } from '../common/BrandLogo';
 import { PublicThemePicker, usePublicTheme } from '../public/publicTheme';
