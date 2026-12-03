@@ -744,10 +744,11 @@ export const RatingTrendChart: React.FC<{
 }> = ({
   data,
   title = 'Rating trend',
-  subtitle = 'Average score of ratings received each week (bars show how many)',
+  subtitle = 'Average stars customers gave each week, and how many ratings came in',
 }) => {
   const total = data.reduce((s, d) => s + d.count, 0);
   const maxCount = Math.max(1, ...data.map((d) => d.count));
+  const latest = [...data].reverse().find((d) => d.count > 0 && d.average != null);
   return (
     <ChartCard
       title={title}
@@ -757,12 +758,33 @@ export const RatingTrendChart: React.FC<{
       emptyMessage="No ratings were submitted in this window."
       height={230}
       table={{
-        columns: ['Week starting', 'Average', 'Ratings'],
+        columns: ['Week starting', 'Average stars (out of 5)', 'Number of ratings'],
         rows: data.map((d) => [d.weekLabel, formatRating(d.average), formatInt(d.count)]),
       }}
+      footer={
+        <>
+          <p className="an-rating-key">
+            <span>
+              <i aria-hidden="true" className="line" /> <b>Line</b> = average stars that week
+              (scale on the left)
+            </span>
+            <span>
+              <i aria-hidden="true" className="bar" /> <b>Grey bar</b> = how many ratings came in
+              (number above the bar)
+            </span>
+          </p>
+          {latest && (
+            <p className="an-rating-latest">
+              Latest week with ratings ({latest.weekLabel}):{' '}
+              <b>{formatRating(latest.average)} out of 5</b> from{' '}
+              {plural(latest.count, 'rating')}
+            </p>
+          )}
+        </>
+      }
     >
       <ResponsiveContainer width="100%" height={230}>
-        <ComposedChart data={data} margin={{ top: 8, right: 0, left: -18, bottom: 0 }}>
+        <ComposedChart data={data} margin={{ top: 22, right: 4, left: -12, bottom: 0 }}>
           {GRID}
           <XAxis
             dataKey="weekLabel"
@@ -776,6 +798,7 @@ export const RatingTrendChart: React.FC<{
             yAxisId="avg"
             domain={[0, 5]}
             ticks={[1, 2, 3, 4, 5]}
+            tickFormatter={(v: number) => `${v}★`}
             axisLine={false}
             tickLine={false}
             tick={AXIS_TICK}
@@ -785,7 +808,7 @@ export const RatingTrendChart: React.FC<{
             content={
               <ChartTooltip
                 formatter={(v, name) =>
-                  name === 'Ratings' ? formatInt(v) : `${formatRating(v)} / 5`
+                  name === 'Number of ratings' ? formatInt(v) : `${formatRating(v)} out of 5`
                 }
                 labelFormatter={(l) => `Week of ${l}`}
               />
@@ -794,23 +817,38 @@ export const RatingTrendChart: React.FC<{
           <Bar
             yAxisId="n"
             dataKey="count"
-            name="Ratings"
+            name="Number of ratings"
             fill="var(--line)"
             maxBarSize={26}
             radius={[3, 3, 0, 0]}
             {...SERIES_MOTION}
-          />
+          >
+            <LabelList
+              dataKey="count"
+              position="top"
+              formatter={(v: number) => (v > 0 ? formatInt(v) : '')}
+              style={{ fontSize: 10.5, fontWeight: 600, fill: 'var(--muted)' }}
+            />
+          </Bar>
           <Line
             yAxisId="avg"
             type="monotone"
             dataKey="average"
-            name="Average"
+            name="Average stars"
             stroke={CHART_COLORS.accent}
             strokeWidth={2.25}
             connectNulls
             dot={{ r: 3, fill: CHART_COLORS.accent, strokeWidth: 0 }}
             {...SERIES_MOTION}
-          />
+          >
+            <LabelList
+              dataKey="average"
+              position="top"
+              offset={9}
+              formatter={(v: number | null) => (v == null ? '' : `${formatRating(v)}★`)}
+              style={{ fontSize: 11, fontWeight: 700, fill: 'var(--ink)' }}
+            />
+          </Line>
         </ComposedChart>
       </ResponsiveContainer>
     </ChartCard>

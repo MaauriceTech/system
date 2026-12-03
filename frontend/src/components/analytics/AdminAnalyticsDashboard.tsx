@@ -263,7 +263,7 @@ export const AdminAnalyticsDashboard: React.FC<AdminAnalyticsDashboardProps> = (
       {view.weeklyRatings.length > 0 && (
         <RatingTrendChart
           data={view.weeklyRatings}
-          subtitle={`Platform-wide average rating per week · ${badge.toLowerCase()}`}
+          subtitle={`Average stars customers gave each week, across all providers · ${badge.toLowerCase()}`}
         />
       )}
 
