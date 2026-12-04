@@ -545,8 +545,35 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
       serviceFee: 300,
       commissionAmount: 30,
     });
+    const declinedRecent = createTestErrand({
+      id: 'err_ws_declined',
+      customerId: customer.id,
+      providerId: provider.id,
+      serviceType: 'Delivery',
+      area: 'Nyeri CBD',
+      urgency: 'standard',
+      description: 'Deliver spare tyre to Ruringu',
+      status: 'rejected',
+      serviceFee: 260,
+      commissionAmount: 26,
+      createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+    });
+    const declinedOld = createTestErrand({
+      id: 'err_ws_declined_old',
+      customerId: customer.id,
+      providerId: provider.id,
+      serviceType: 'Shopping',
+      area: 'Nyeri CBD',
+      urgency: 'standard',
+      description: 'Old declined shopping run',
+      status: 'rejected',
+      serviceFee: 200,
+      commissionAmount: 20,
+      createdAt: new Date(Date.now() - 9 * 24 * 60 * 60 * 1000).toISOString(),
+    });
+    localStorage.removeItem(`nec_needs_dismissed:${customer.id}`);
     useAppStore.setState((s) => ({
-      errands: [expiredExpress, scheduledSoon, confirmedUnrated, ...s.errands],
+      errands: [expiredExpress, scheduledSoon, confirmedUnrated, declinedRecent, declinedOld, ...s.errands],
       currentSession: { user: customer, token: 'tok_cust' },
     }));
 
@@ -561,18 +588,39 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
       </MemoryRouter>,
     );
 
-    // Needs your attention shows handover, upcoming scheduled (<24h), and open pending match -
-    // and excludes rating nudges and expired reply-window items; "Re-match" lives on the row.
+    // "Needs you" holds only what the customer must act on: the handover (with its
+    // auto-confirm time), a recent decline, and the expired reply window (with Re-match).
+    // Errands waiting on the runner stay in "On the go"; bookings sit in "Coming up";
+    // rating nudges and declines older than 7 days stay out.
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /Re-match/i })).toBeInTheDocument();
     });
-    const attnSection = document.querySelector('[aria-labelledby="h-attn"]') as HTMLElement;
-    expect(attnSection).toBeTruthy();
-    expect(within(attnSection).getByText(/Confirm the handover for Pick up prescription/i)).toBeInTheDocument();
-    expect(within(attnSection).getByText(/Scheduled medicine pickup is scheduled for/i)).toBeInTheDocument();
-    expect(within(attnSection).getByText(/Looking for a provider for Buy groceries/i)).toBeInTheDocument();
-    expect(within(attnSection).queryByText(/Rate /i)).toBeNull();
-    expect(within(attnSection).queryByText(/No reply yet on/i)).toBeNull();
+    const needsSection = document.querySelector('[aria-labelledby="ow-needs"]') as HTMLElement;
+    expect(needsSection).toBeTruthy();
+    expect(within(needsSection).getByText(/Pick up prescription/i)).toBeInTheDocument();
+    expect(within(needsSection).getByRole('button', { name: /Confirm handover/i })).toBeInTheDocument();
+    expect(within(needsSection).getByText(/Confirms automatically in/i)).toBeInTheDocument();
+    expect(within(needsSection).getByText(/Urgent baby formula/i)).toBeInTheDocument();
+    expect(within(needsSection).getByRole('button', { name: /Re-match/i })).toBeInTheDocument();
+    expect(within(needsSection).getByText(/Deliver spare tyre to Ruringu/i)).toBeInTheDocument();
+    expect(within(needsSection).getByRole('button', { name: /Find another runner/i })).toBeInTheDocument();
+    expect(within(needsSection).queryByText(/Old declined shopping run/i)).toBeNull();
+    expect(within(needsSection).queryByText(/Buy groceries/i)).toBeNull();
+    expect(within(needsSection).queryByText(/Scheduled medicine pickup/i)).toBeNull();
+    expect(within(needsSection).queryByText(/Rate /i)).toBeNull();
+    const comingSection = document.querySelector('[aria-labelledby="ow-coming"]') as HTMLElement;
+    expect(comingSection).toBeTruthy();
+    expect(within(comingSection).getByText(/Scheduled medicine pickup/i)).toBeInTheDocument();
+    const goSection = document.querySelector('[aria-labelledby="ow-go"]') as HTMLElement;
+    expect(within(goSection).getByText(/Buy groceries/i)).toBeInTheDocument();
+    expect(within(goSection).queryByText(/Urgent baby formula/i)).toBeNull();
+
+    // "Not needed" clears the decline from Needs you and remembers it.
+    fireEvent.click(within(needsSection).getByRole('button', { name: /Not needed/i }));
+    await waitFor(() => {
+      expect(within(needsSection).queryByText(/Deliver spare tyre to Ruringu/i)).toBeNull();
+    });
+    expect(localStorage.getItem(`nec_needs_dismissed:${customer.id}`)).toContain('err_ws_declined');
 
     // Clicking "Re-match" navigates to /errands/new with prefilled fields
     fireEvent.click(screen.getByRole('button', { name: /Re-match/i }));
@@ -915,8 +963,8 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Report issue/i }));
 
     await waitFor(() => {
-      const errandSelect = screen.getByLabelText(/Related errand/i) as HTMLSelectElement;
-      expect(errandSelect.value).toBe('err_ws_completed');
+      const errandPicker = screen.getByLabelText(/Related errand/i);
+      expect(errandPicker.getAttribute('data-value')).toBe('err_ws_completed');
     }, { timeout: 8000 });
 
     fireEvent.change(screen.getByLabelText(/Subject/i), {
@@ -1009,8 +1057,8 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /Karibu tena, John/i })).toBeInTheDocument();
-      expect(screen.getByText(/Nyeri County · Customer · Overview/i)).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /Habari ya \w+, John/i })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /Needs you/i })).toBeInTheDocument();
     });
 
     // Bottom nav is removed; hamburger menu controls slide-out side drawer
@@ -1076,7 +1124,7 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /Karibu tena, Samuel/i })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /Habari ya (asubuhi|mchana|jioni),\s*Samuel/i })).toBeInTheDocument();
       expect(document.querySelector('#bottom-links, .bnav')).toBeNull();
       expect(screen.getByRole('button', { name: /Open navigation menu/i })).toBeInTheDocument();
       expect(

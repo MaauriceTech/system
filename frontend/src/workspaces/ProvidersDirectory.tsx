@@ -7,7 +7,6 @@ import { useNavigate } from 'react-router';
 import { AREAS } from '../data/constants';
 import type { ProviderCardItem } from '../types';
 import { AvatarContent, Icon, fmt } from './workspaceCore';
-import { CountUp } from '../components/common/CountUp';
 
 type Cat = 'all' | 'saved' | 'Shopping' | 'Delivery' | 'Document collection' | 'Queueing';
 type Sort = 'recommended' | 'rating' | 'fee' | 'errands';
@@ -28,6 +27,18 @@ const SORTS: Array<[Sort, string]> = [
 ];
 
 const serviceLabel = (s: string) => (s === 'Document collection' ? 'Documents' : s);
+
+/** Most common value: the "standard" price, so cards only mention fees that differ from it. */
+const modeOf = (values: number[]) => {
+  const counts = new Map<number, number>();
+  let best: number | null = null;
+  for (const v of values) {
+    const c = (counts.get(v) ?? 0) + 1;
+    counts.set(v, c);
+    if (best === null || c > (counts.get(best) ?? 0)) best = v;
+  }
+  return best;
+};
 
 /** Rating that trusts many reviews more than one or two (so a single 5★ doesn't top the list). */
 const trustScore = (p: ProviderCardItem) =>
@@ -86,9 +97,10 @@ export const ProvidersDirectory: React.FC<Props> = ({
 
   const online = all.filter((p) => p.isAvailable);
   const express = all.filter((p) => p.expressEligible && p.acceptsExpress);
-  const rated = all.filter((p) => p.ratingCount > 0);
-  const avgRating = rated.length ? rated.reduce((s, p) => s + p.rating, 0) / rated.length : 0;
-  const minFee = all.length ? Math.min(...all.map((p) => p.price)) : 0;
+  const stdFee = modeOf(all.map((p) => p.price));
+  const stdExpressFee = modeOf(
+    express.map((p) => p.expressFee).filter((f): f is number => typeof f === 'number'),
+  );
   const saved = all.filter((p) => savedIds.includes(p.userId));
   const filtersOn = cat !== 'all' || area !== 'all' || onlineOnly || query.trim() !== '';
 
@@ -110,59 +122,30 @@ export const ProvidersDirectory: React.FC<Props> = ({
           <p className="masthead-sub">
             Find a trusted runner in Nyeri — compare ratings, fees and who is online right now.
           </p>
+          {all.length > 0 && (
+            <p className="pv-pulse">
+              <span className="pv-pulse-item">
+                <i className="pv-live" aria-hidden="true" />
+                <b>{online.length}</b>&nbsp;of {all.length} online now
+              </span>
+              {express.length > 0 && (
+                <span className="pv-pulse-item">
+                  <Icon name="bolt" />
+                  <b>{express.length}</b>&nbsp;Express-ready
+                  {stdExpressFee != null ? ` · from ${fmt.kes(stdExpressFee)}` : ''}
+                </span>
+              )}
+              {stdFee != null && (
+                <span className="pv-pulse-item">
+                  Standard fee&nbsp;<b>{fmt.kes(stdFee)}</b>
+                </span>
+              )}
+            </p>
+          )}
         </div>
         <button type="button" className="btn btn-primary" onClick={() => navigate('/errands/new')}>
           Post an errand <Icon name="arrow" />
         </button>
-      </div>
-
-      {/* KPI strip — same tiles as every other page */}
-      <div className="kpi-strip" role="group" aria-label="Marketplace at a glance">
-        {[
-          {
-            label: 'Online now',
-            value: String(online.length),
-            note: `of ${all.length} providers`,
-            icon: 'pulse' as const,
-          },
-          {
-            label: 'Express-ready',
-            value: String(express.length),
-            note: '30-minute response',
-            icon: 'bolt' as const,
-          },
-          {
-            label: 'Average rating',
-            value: avgRating ? avgRating.toFixed(1) : '–',
-            note: `${rated.length} rated runners`,
-            icon: 'star' as const,
-          },
-          {
-            label: 'Fees from',
-            value: fmt.n.format(minFee),
-            note: 'standard errand fee',
-            icon: 'money' as const,
-            kes: true,
-          },
-        ].map((k) => (
-          <div data-w="" key={k.label}>
-            <section className="card kpi-card">
-              <div className="kpi-head">
-                <span className="kpi-label">{k.label}</span>
-                <span className="kpi-icon">
-                  <Icon name={k.icon} />
-                </span>
-              </div>
-              <div className="kpi-value">
-                {k.kes && <span className="cur">KES</span>}
-                <CountUp text={k.value} />
-              </div>
-              <div className="kpi-foot">
-                <span className="kpi-note">{k.note}</span>
-              </div>
-            </section>
-          </div>
-        ))}
       </div>
 
       {/* Find bar */}
@@ -330,7 +313,6 @@ export const ProvidersDirectory: React.FC<Props> = ({
                   <div className="pv-card-top">
                     <span className="pv-ava" aria-hidden="true">
                       <AvatarContent name={p.name} avatarUrl={p.avatarUrl} />
-                      {p.isAvailable && <span className="pv-dot" />}
                     </span>
                     <div className="pv-who">
                       <div className="pv-name">
@@ -351,63 +333,73 @@ export const ProvidersDirectory: React.FC<Props> = ({
                       className="pv-save"
                       aria-pressed={isSaved}
                       aria-label={isSaved ? `Unsave ${p.name}` : `Save ${p.name}`}
+                      title={isSaved ? 'Saved' : 'Save runner'}
                       onClick={() => toggleSave(p)}
                     >
                       <Icon name="bookmark" />
                     </button>
                   </div>
 
-                  <dl className="pv-stats">
-                    <div>
-                      <dt>Rating</dt>
-                      <dd>
-                        {p.ratingCount ? (
-                          <>
-                            <span className="pv-star" aria-hidden="true">
-                              ★
-                            </span>
-                            {p.rating.toFixed(1)}
-                            <small>({p.ratingCount})</small>
-                          </>
-                        ) : (
-                          <span className="pv-new">New</span>
-                        )}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Errands</dt>
-                      <dd>{p.completedCount}</dd>
-                    </div>
-                    <div>
-                      <dt>From</dt>
-                      <dd className="num">{fmt.kes(p.price)}</dd>
-                    </div>
-                  </dl>
-
-                  <div className="pv-tags">
-                    <span className={`pv-status${p.isAvailable ? ' on' : ''}`}>
-                      <i aria-hidden="true" />
-                      {p.isAvailable ? 'Online now' : 'Offline'}
-                    </span>
-                    {isExpress && (
-                      <span className="pv-tag">
-                        <Icon name="bolt" />
-                        Express
-                        {p.expressFee != null ? ` · ${fmt.kes(p.expressFee)}` : ''}
+                  <div className="pv-facts">
+                    <div className="pv-fact-line">
+                      {p.ratingCount ? (
+                        <span className="pv-rate">
+                          <span className="pv-star" aria-hidden="true">
+                            ★
+                          </span>
+                          <b>{p.rating.toFixed(1)}</b>
+                          <small>
+                            ({p.ratingCount}
+                            <span className="sr-only"> ratings</span>)
+                          </small>
+                        </span>
+                      ) : (
+                        <span className="pv-new">New runner</span>
+                      )}
+                      <span className="pv-sep" aria-hidden="true">
+                        ·
                       </span>
-                    )}
+                      <span>
+                        {p.completedCount} errand{p.completedCount === 1 ? '' : 's'}
+                      </span>
+                      {p.price !== stdFee && (
+                        <>
+                          <span className="pv-sep" aria-hidden="true">
+                            ·
+                          </span>
+                          <span className="pv-fee num">{fmt.kes(p.price)}</span>
+                        </>
+                      )}
+                    </div>
+                    <div className="pv-fact-line pv-flags">
+                      <span className={`pv-status${p.isAvailable ? ' on' : ''}`}>
+                        <i aria-hidden="true" />
+                        {p.isAvailable ? 'Online now' : 'Offline'}
+                      </span>
+                      {isExpress && (
+                        <span className="pv-tag" title="Express: 30-minute response">
+                          <Icon name="bolt" />
+                          Express
+                          {p.expressFee != null && p.expressFee !== stdExpressFee
+                            ? ` · ${fmt.kes(p.expressFee)}`
+                            : ''}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="pv-actions">
-                    <button type="button" className="btn btn-primary" onClick={() => request(p)}>
+                    <button type="button" className="btn pv-req" onClick={() => request(p)}>
                       Request
                     </button>
                     <button
                       type="button"
-                      className="btn"
+                      className="pv-profile"
                       onClick={() => navigate(`/providers/${p.userId}`)}
                     >
                       Profile
+                      <span className="sr-only"> of {p.name}</span>
+                      <Icon name="arrow" />
                     </button>
                   </div>
                 </li>

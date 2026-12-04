@@ -25,7 +25,6 @@ import {
 import {
   AUTO_CONFIRM_HOURS,
   AvatarContent,
-  byLocalDate,
   CHART_WEEKS,
   CHAT_MESSAGE_LIMIT,
   COMMISSION_BLOCK_LIMIT_KES,
@@ -42,7 +41,6 @@ import {
   I,
   Icon,
   maskPhone,
-  miniSparkHtml,
   MS_DAY,
   MS_HOUR,
   MS_MIN,
@@ -52,11 +50,10 @@ import {
   PROFILE_PHOTO_TYPES,
   ProfilePhotoEditor,
   REPLY_WINDOW_MIN,
-  StarsView,
   SYSTEM_AREAS,
   SYSTEM_SERVICES,
   ThemePickerDropdown,
-  TIME_ZONE,
+  FontPickerDropdown,
   useChartTooltip,
   useMobileDrawer,
   useWorkspaceTheme,
@@ -65,11 +62,10 @@ import {
   WorkspaceNoticeItem,
   WorkspaceSupportDesk,
   WorkspaceToastRegion,
-  EmptyNote,
   PageSkeleton,
 } from './workspaceCore';
 import './workspace.css';
-import { CountUp } from '../components/common/CountUp';
+import { ProviderOverview } from './ProviderOverview';
 
 type ProviderRoute =
   | 'overview'
@@ -592,9 +588,6 @@ export const ProviderWorkspace: React.FC = () => {
 
   const isUpcomingAppointment = (e: Errand): boolean =>
     e.status === 'accepted' && Boolean(e.scheduledFor) && Date.parse(e.scheduledFor!) > Date.now();
-
-  const isActiveOverviewErrand = (e: Errand): boolean =>
-    e.status === 'in_progress' || (e.status === 'accepted' && !isUpcomingAppointment(e));
 
   const workIsOpen = (e: Errand): boolean =>
     ['pending', 'accepted', 'in_progress', 'completed'].includes(effectiveStatus(e));
@@ -1198,109 +1191,6 @@ export const ProviderWorkspace: React.FC = () => {
     support_thread: 'Support ticket',
   };
 
-  const renderDeskRow = (e: Errand) => {
-    const pending = isRequestOpen(e);
-    const st = effectiveStatus(e);
-    const cName = customerNameOf(e);
-    return (
-      <li key={e.id} className="desk-row">
-        <div className="desk-person">
-          <span className="request-avatar" aria-hidden="true">
-            <AvatarContent name={cName} avatarUrl={customerAvatarOf(e)} />
-          </span>
-          <div>
-            <strong>
-              <a
-                className="job-link"
-                href={`/errands/${e.id}`}
-                onClick={(ev) => {
-                  ev.preventDefault();
-                  navigate(`/errands/${e.id}`);
-                }}
-              >
-                <span>{cName}</span>
-              </a>
-            </strong>
-            <p>{e.description}</p>
-          </div>
-        </div>
-        <div className="desk-state">
-          {pending && e.urgency === 'express' ? <ExpressChipEl /> : <StatusChipEl status={st} />}
-          {pending ? (
-            <small>{replyDeadlineBadge(e)}</small>
-          ) : e.status === 'completed' ? (
-            <small>{autoConfirmNote(e)}</small>
-          ) : e.scheduledFor && e.status === 'accepted' ? (
-            <small>Scheduled {fmt.when(e.scheduledFor)}</small>
-          ) : null}
-        </div>
-        <span className="desk-fee num">{fmt.kes(e.serviceFee)}</span>
-        <div className="desk-actions">
-          <button
-            type="button"
-            className="btn"
-            onClick={() => navigate(`/errands/${e.id}`)}
-          >
-            <Icon name="eye" />
-            Brief
-          </button>
-          {pending ? (
-            <button
-              type="button"
-              className="btn btn-ghost-danger"
-              disabled={busyKey === `reject-${e.id}`}
-              onClick={() => handleJobAction(e, 'reject')}
-            >
-              Decline
-            </button>
-          ) : isChatThreadStatus(e.status) ? (
-            <button
-              type="button"
-              className="btn"
-              onClick={() => navigate(`/messages/${e.id}`)}
-            >
-              <Icon name="chat" />
-              Chat
-            </button>
-          ) : null}
-          {pending && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={busyKey === `accept-${e.id}`}
-              onClick={() => handleJobAction(e, 'accept')}
-            >
-              Accept
-            </button>
-          )}
-          {st === 'accepted' && !isUpcomingAppointment(e) && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={busyKey === `start-${e.id}`}
-              onClick={() => handleJobAction(e, 'start')}
-            >
-              Start errand
-            </button>
-          )}
-          {st === 'in_progress' && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                setCompleteErrandId(e.id);
-                setProofFile(null);
-                setProofPreviewUrl(null);
-              }}
-            >
-              Mark complete
-            </button>
-          )}
-        </div>
-      </li>
-    );
-  };
-
   const renderMain = () => {
     if (loading) {
       return (
@@ -1358,260 +1248,25 @@ export const ProviderWorkspace: React.FC = () => {
 
     /* ==================== 1. OVERVIEW ==================== */
     if (routeInfo.route === 'overview') {
-      const activeList = errands
-        .filter(isActiveOverviewErrand)
-        .sort((a, b) => Number(b.status === 'in_progress') - Number(a.status === 'in_progress'));
-      const upcomingList = errands
-        .filter(isUpcomingAppointment)
-        .sort((a, b) => Date.parse(a.scheduledFor!) - Date.parse(b.scheduledFor!));
-      const todayStr = byLocalDate(new Date());
-      const todaySched = upcomingList.filter((e) => byLocalDate(e.scheduledFor!) === todayStr);
-      const futureSched = upcomingList.filter((e) => byLocalDate(e.scheduledFor!) !== todayStr);
-
-      const recentFinished = errands
-        .filter((e) => ['completed', 'confirmed', 'rejected', 'cancelled'].includes(e.status))
-        .sort(
-          (a, b) =>
-            Date.parse(b.completedAt || b.createdAt) - Date.parse(a.completedAt || a.createdAt),
-        )
-        .slice(0, 4);
-
-      const curWeekNet = weeklyNetSeries[weeklyNetSeries.length - 1]?.value || 0;
-      const prevWeekNet = weeklyNetSeries[weeklyNetSeries.length - 2]?.value || 0;
-      const netPct = prevWeekNet
-        ? Math.round(((curWeekNet - prevWeekNet) / prevWeekNet) * 100)
-        : null;
-
-      const commPct = Math.min(100, Math.round((owedKes / COMMISSION_BLOCK_LIMIT_KES) * 100));
-      const commStatusLabel = isBlocked
-        ? 'Listing paused'
-        : owedKes === 0
-          ? 'Nothing due'
-          : commLevel === 'warn'
-            ? 'Near limit'
-            : 'Below limit';
-
       return (
-        <div className="provider-desk">
-          <header className="desk-header">
-            <div>
-              <div className="desk-context">
-                {profile?.serviceType || 'Provider'} · {profile?.area || 'Nyeri CBD'} · Overview
-              </div>
-              <h1 tabIndex={-1} id="page-h">
-                Karibu tena, {(user?.name || 'Runner').split(' ')[0]}
-              </h1>
-              <p className="desk-sub">Here is how your desk is doing today.</p>
-            </div>
-            <div className="desk-header-actions">
-              <span className="desk-date">{fmt.long.format(new Date())}</span>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => navigate('/provider/requests')}
-              >
-                View jobs <Icon name="arrow" />
-              </button>
-            </div>
-          </header>
-
-          <div className="kpi-strip" role="group" aria-label="Key figures">
-            <div data-w="queueCount">
-              <section className="card kpi-card">
-                <div className="kpi-head">
-                  <span className="kpi-label">Active errands</span>
-                  <span className="kpi-icon">
-                    <Icon name="jobs" />
-                  </span>
-                </div>
-                <div className="kpi-value num"><CountUp text={String(activeList.length)} /></div>
-                <div className="kpi-foot">
-                  <div className="kpi-foot-left">
-                    <span className={`chip ${pendingRequests.length ? 'c-info' : 'c-muted'}`}>
-                      {pendingRequests.length} new request{pendingRequests.length === 1 ? '' : 's'}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className="link"
-                    onClick={() => navigate('/provider/requests')}
-                  >
-                    View <Icon name="arrow" />
-                  </button>
-                </div>
-              </section>
-            </div>
-
-            <div data-w="money">
-              <section className="card kpi-card">
-                <div className="kpi-head">
-                  <span className="kpi-label">Commission due</span>
-                  <span className="kpi-icon">
-                    <Icon name="money" />
-                  </span>
-                </div>
-                <div className="kpi-value num"><span className="cur">KES</span>
-<CountUp text={fmt.n.format(owedKes)} /></div>
-                <div className="kpi-foot">
-                  <div className="kpi-foot-left">
-                    <span className="kpi-note">{commStatusLabel}</span>
-                    <span
-                      className={`kpi-meter ${commLevel === 'ok' ? '' : commLevel}`}
-                      role="img"
-                      aria-label={`${fmt.kes(owedKes)} of ${fmt.kes(COMMISSION_BLOCK_LIMIT_KES)} limit`}
-                    >
-                      <span style={{ width: `${commPct}%` }} />
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className="link"
-                    onClick={() => navigate('/provider/commission')}
-                  >
-                    Details <Icon name="arrow" />
-                  </button>
-                </div>
-              </section>
-            </div>
-
-            <div data-w="snapshot">
-              <section className="card kpi-card">
-                <div className="kpi-head">
-                  <span className="kpi-label">Net this week</span>
-                  <span className="kpi-icon">
-                    <Icon name="trend" />
-                  </span>
-                </div>
-                <div className="kpi-value num"><span className="cur">KES</span>
-<CountUp text={fmt.n.format(curWeekNet)} /></div>
-                <div className="kpi-foot">
-                  <div className="kpi-foot-left">
-                    {netPct === null ? (
-                      <span className="kpi-note">No prior week</span>
-                    ) : netPct === 0 ? (
-                      <span className="kpi-note">No change vs last week</span>
-                    ) : (
-                      <>
-                        <span className={`delta${netPct < 0 ? ' down' : ''}`}>
-                          <Icon name={netPct < 0 ? 'down' : 'up'} />
-                          {Math.abs(netPct)}%
-                        </span>
-                        <span className="kpi-note">vs last week</span>
-                      </>
-                    )}
-                  </div>
-                  {miniSparkHtml(weeklyNetSeries) ? (
-                    <span
-                      style={{ display: 'contents' }}
-                      dangerouslySetInnerHTML={{ __html: miniSparkHtml(weeklyNetSeries) }}
-                    />
-                  ) : null}
-                </div>
-              </section>
-            </div>
-
-            <div data-w="rating">
-              <section className="card kpi-card">
-                <div className="kpi-head">
-                  <span className="kpi-label">Customer rating</span>
-                  <span className="kpi-icon">
-                    <Icon name="star" />
-                  </span>
-                </div>
-                <div className="kpi-value num">
-                  <CountUp text={profile?.ratingCount ? profile.rating.toFixed(1) : '–'} />
-                  <span className="kpi-den">/ 5</span>
-                </div>
-                <div className="kpi-foot">
-                  <StarsView rating={profile?.rating || 0} />
-                  <span className="kpi-note">
-                    {profile?.ratingCount || 0} review{profile?.ratingCount === 1 ? '' : 's'} ·{' '}
-                    {profile?.completedCount || 0} done
-                  </span>
-                </div>
-              </section>
-            </div>
-          </div>
-
-          <div className="one-col">
-            {/* Requests to review */}
-            <section className="card">
-              <div className="card-head">
-                <div>
-                  <h2>Requests to review</h2>
-                  <p className="sub">New errands waiting for your reply</p>
-                </div>
-                <span className="count">{pendingRequests.length}</span>
-              </div>
-              {isBlocked ? (
-                <div className="notice danger" role="alert">
-                  <span className="notice-icon">
-                    <Icon name="alert" />
-                  </span>
-                  <div className="notice-body">
-                    <strong>You are hidden from customers until you pay {fmt.kes(owedKes)}.</strong>
-                    <p>
-                      Your availability setting has not changed. Customers can find you again as soon as the balance is settled.
-                    </p>
-                    <button
-                      type="button"
-                      className="btn btn-danger btn-sm"
-                      onClick={() => {
-                        setPayStatusMsg('');
-                        setPayOpen(true);
-                      }}
-                    >
-                      Pay {fmt.kes(owedKes)} with M-Pesa
-                    </button>
-                  </div>
-                </div>
-              ) : commLevel === 'warn' ? (
-                <div className="notice warn" role="alert">
-                  <span className="notice-icon">
-                    <Icon name="alert" />
-                  </span>
-                  <div className="notice-body">
-                    <strong>You owe {fmt.kes(owedKes)} in commission.</strong>
-                    <p>
-                      At {fmt.kes(COMMISSION_BLOCK_LIMIT_KES)} you will be hidden from customers. Settling now keeps your listing visible.
-                    </p>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => {
-                        setPayStatusMsg('');
-                        setPayOpen(true);
-                      }}
-                    >
-                      Pay now <Icon name="arrow" />
-                    </button>
-                  </div>
-                </div>
-              ) : null}
-              {pendingRequests.length > 0 ? (
-                <ul className="desk-list">{pendingRequests.map(renderDeskRow)}</ul>
-              ) : (
-                <EmptyNote>No requests waiting for a reply.</EmptyNote>
-              )}
-            </section>
-
-            {/* Active errands */}
-            <section className="card">
-              <div className="card-head">
-                <div>
-                  <h2>Active errands</h2>
-                  <p className="sub">In progress or ready to start</p>
-                </div>
-                <span className="count">{activeList.length}</span>
-              </div>
-              {activeList.length > 0 ? (
-                <ul className="desk-list">{activeList.map(renderDeskRow)}</ul>
-              ) : (
-                <EmptyNote>No errands in progress or ready to start.</EmptyNote>
-              )}
-            </section>
-
-            {/* Earnings: weekly bars + headline figures; full analytics on Performance */}
+        <ProviderOverview
+          userName={user?.name || 'Runner'}
+          serviceType={profile?.serviceType}
+          area={profile?.area}
+          rating={profile?.rating || 0}
+          ratingCount={profile?.ratingCount || 0}
+          completedCount={profile?.completedCount || 0}
+          errands={errands}
+          requests={pendingRequests}
+          requestLeftMs={(e) => requestExpiresMs(e) - Date.now()}
+          isUpcoming={isUpcomingAppointment}
+          owedKes={owedKes}
+          commLevel={commLevel}
+          blockLimitKes={COMMISSION_BLOCK_LIMIT_KES}
+          busyKey={busyKey}
+          customerName={customerNameOf}
+          customerAvatar={customerAvatarOf}
+          earnings={
             <LazyProviderEarningsOverviewChart
               data={weeklyNetSeries.map((w, i) => ({
                 weekLabel: w.label,
@@ -1620,207 +1275,35 @@ export const ProviderWorkspace: React.FC = () => {
                 errands: weeklyErrandsSeries[i]?.value ?? 0,
               }))}
               actions={
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => navigate('/provider/performance')}
-                >
+                <button type="button" className="btn btn-sm" onClick={() => navigate('/provider/performance')}>
                   View performance <Icon name="arrow" />
                 </button>
               }
             />
-
-            {/* Schedule */}
-            <section className="card">
-              <div className="card-head">
-                <div>
-                  <h2>Schedule</h2>
-                  <p className="sub">Today and upcoming · Nairobi time</p>
-                </div>
-                <span className="count">{upcomingList.length}</span>
-              </div>
-              {upcomingList.length > 0 ? (
-                <>
-                  {[
-                    ['Today', todaySched],
-                    ['Upcoming', futureSched],
-                  ]
-                    .filter(([, rows]) => (rows as Errand[]).length > 0)
-                    .map(([groupTitle, rows]) => (
-                      <section key={groupTitle as string} className="schedule-group">
-                        <h3>{groupTitle as string}</h3>
-                        <ul className="schedule-list">
-                          {(rows as Errand[]).map((e) => {
-                            const d = new Date(e.scheduledFor!);
-                            const day = new Intl.DateTimeFormat('en-GB', {
-                              timeZone: TIME_ZONE,
-                              day: 'numeric',
-                            }).format(d);
-                            const mon = new Intl.DateTimeFormat('en-GB', {
-                              timeZone: TIME_ZONE,
-                              month: 'short',
-                            }).format(d);
-                            const isNext = e.id === upcomingList[0].id;
-                            return (
-                              <li
-                                key={e.id}
-                                className={`schedule-row${isNext ? ' is-next' : ''}`}
-                              >
-                                <span className="sched-date" aria-hidden="true">
-                                  <b>{day}</b>
-                                  <span>{mon}</span>
-                                </span>
-                                <div className="sched-copy">
-                                  <strong>
-                                    <a
-                                      className="job-link"
-                                      href={`/errands/${e.id}`}
-                                      onClick={(ev) => {
-                                        ev.preventDefault();
-                                        navigate(`/errands/${e.id}`);
-                                      }}
-                                    >
-                                      <span>{customerNameOf(e)}</span>
-                                      <span className="job-link-label">
-                                        View details <Icon name="arrow" />
-                                      </span>
-                                    </a>
-                                  </strong>
-                                  <p>
-                                    {e.description} · {fmt.when(e.scheduledFor)}
-                                  </p>
-                                </div>
-                                {isNext ? (
-                                  <span className="schedule-next">Next appointment</span>
-                                ) : (
-                                  <StatusChipEl status={e.status} />
-                                )}
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </section>
-                    ))}
-                </>
-              ) : (
-                <EmptyNote>No upcoming appointments.</EmptyNote>
-              )}
-            </section>
-
-            {/* Commission card */}
-            <section className="card">
-              <div className="card-head">
-                <div>
-                  <h2>Commission</h2>
-                  <p className="sub">Settle your running balance</p>
-                </div>
-                {isBlocked ? (
-                  <span className="chip c-danger">Listing paused</span>
-                ) : owedKes > 0 ? (
-                  <span className="chip c-warn">Payment due</span>
-                ) : (
-                  <span className="chip c-ok">
-                    <Icon name="check" />
-                    Clear
-                  </span>
-                )}
-              </div>
-              <div className="status-list">
-                <div className="status-item">
-                  <div className="status-copy">
-                    <b>{owedKes ? `${fmt.kes(owedKes)} outstanding` : 'Nothing outstanding'}</b>
-                    <span>
-                      {isBlocked
-                        ? 'Listing paused until settled'
-                        : owedKes
-                          ? `${fmt.kes(Math.max(0, COMMISSION_BLOCK_LIMIT_KES - owedKes))} before your listing is paused`
-                          : 'You keep 90% of every fee'}
-                    </span>
-                  </div>
-                  {owedKes > 0 && (
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      onClick={() => {
-                        setPayStatusMsg('');
-                        setPayOpen(true);
-                      }}
-                    >
-                      Pay with M-Pesa <Icon name="arrow" />
-                    </button>
-                  )}
-                </div>
-              </div>
-            </section>
-
-            {/* Recent activity */}
-            <section className="card">
-              <div className="card-head">
-                <div>
-                  <h2>Recent activity</h2>
-                  <p className="sub">Handovers and finished errands</p>
-                </div>
-                <button
-                  type="button"
-                  className="link"
-                  onClick={() => navigate('/provider/requests')}
-                >
-                  All jobs <Icon name="arrow" />
-                </button>
-              </div>
-              {recentFinished.length > 0 ? (
-                <ul className="desk-list">
-                  {recentFinished.map((e) => (
-                    <li key={e.id} className="activity-row">
-                      <span className="request-avatar" aria-hidden="true">
-                        <AvatarContent
-                          name={customerNameOf(e)}
-                          avatarUrl={customerAvatarOf(e)}
-                        />
-                      </span>
-                      <div className="activity-copy">
-                        <div>
-                          <strong>
-                            <a
-                              className="job-link"
-                              href={`/errands/${e.id}`}
-                              onClick={(ev) => {
-                                ev.preventDefault();
-                                navigate(`/errands/${e.id}`);
-                              }}
-                            >
-                              <span>{customerNameOf(e)}</span>
-                            </a>
-                          </strong>
-                          <StatusChipEl status={effectiveStatus(e)} />
-                        </div>
-                        <p>
-                          {e.description} · <span className="num">{fmt.kes(e.serviceFee)}</span>
-                        </p>
-                        {e.status === 'completed' && (
-                          <span className="auto-note">{autoConfirmNote(e)}</span>
-                        )}
-                      </div>
-                      {isChatThreadStatus(e.status) && (
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() => navigate(`/messages/${e.id}`)}
-                        >
-                          <Icon name="chat" />
-                          Chat
-                        </button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <EmptyNote>No finished errands yet.</EmptyNote>
-              )}
-            </section>
-
-          </div>
-        </div>
+          }
+          onNavigate={navigate}
+          onAccept={(e) => handleJobAction(e, 'accept')}
+          onDecline={(e) => handleJobAction(e, 'reject')}
+          onStart={(e) => handleJobAction(e, 'start')}
+          onComplete={(e) => {
+            setCompleteErrandId(e.id);
+            setProofFile(null);
+            setProofPreviewUrl(null);
+          }}
+          onPay={() => {
+            setPayStatusMsg('');
+            setPayOpen(true);
+          }}
+          isAvailable={!!profile?.isAvailable}
+          availabilityBusy={busyKey === 'avail'}
+          onGoOnline={() => void handleToggleAvailability()}
+          expressEligible={!!profile?.expressEligible}
+          acceptsExpress={!!profile?.acceptsExpress}
+          verificationRequested={!!profile?.verificationRequested}
+          expressBusy={busyKey === 'express' || busyKey === 'verify'}
+          onRequestExpress={handleRequestVerification}
+          onToggleExpress={() => void handleToggleExpress()}
+        />
       );
     }
 
@@ -3693,6 +3176,7 @@ export const ProviderWorkspace: React.FC = () => {
                     }}
                   />
                   <ThemePickerDropdown themeId={themeId} onSelect={setThemeId} />
+                  <FontPickerDropdown />
                   <button
                     type="button"
                     className="icon-btn"

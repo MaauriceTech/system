@@ -47,6 +47,7 @@ import {
   SUPPORT_CATEGORY_LABEL,
   SUPPORT_STATUS_META,
   ThemePickerDropdown,
+  FontPickerDropdown,
   timeAgo,
   useChartTooltip,
   useMobileDrawer,
@@ -58,6 +59,13 @@ import {
   EmptyNote,
   PageSkeleton,
 } from './workspaceCore';
+import {
+  AdminBalancesList,
+  AdminCustomersList,
+  AdminErrandsList,
+  AdminProvidersList,
+  AdminSettlementsList,
+} from './AdminCalmLists';
 import './workspace.css';
 import { CountUp } from '../components/common/CountUp';
 
@@ -85,13 +93,6 @@ const STATUS_MAP: Record<string, [string, keyof typeof I, string]> = {
   rejected: ['c-muted', 'x', 'Declined'],
   cancelled: ['c-muted', 'x', 'Cancelled'],
   expired: ['c-muted', 'clock', 'Expired'],
-};
-
-const SETTLE_MAP: Record<string, [string, keyof typeof I, string]> = {
-  success: ['c-ok', 'check', 'Success'],
-  pending: ['c-warn', 'clock', 'Pending'],
-  failed: ['c-danger', 'x', 'Failed'],
-  cancelled: ['c-muted', 'x', 'Cancelled'],
 };
 
 interface AdminProviderRow {
@@ -1690,82 +1691,18 @@ export const AdminWorkspace: React.FC = () => {
             </div>
 
             {filteredErrands.length > 0 ? (
-              <div className="table-wrap">
-                <table className="table ops-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Errand</th>
-                      <th scope="col">Customer</th>
-                      <th scope="col">Provider</th>
-                      <th scope="col">Status</th>
-                      <th scope="col">Age</th>
-                      <th scope="col">Fee</th>
-                      <th scope="col">Flag</th>
-                      <th scope="col" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredErrands.map((e) => {
-                      const flag = errandFlagOf(e);
-                      return (
-                        <tr key={e.id}>
-                          <td>
-                            <b>{e.description.slice(0, 50)}</b>
-                            <div className="sub">
-                              {e.id.slice(0, 8).toUpperCase()} · {e.serviceType} · {e.area}
-                              {e.urgency === 'express' ? ' · Express' : ''}
-                            </div>
-                          </td>
-                          <td>
-                            {getCustomerName(e)}
-                            <div className="sub">{getCustomerPhone(e)}</div>
-                          </td>
-                          <td>
-                            {e.providerId ? (
-                              <a
-                                className="link"
-                                href={`/admin/providers/${e.providerId}`}
-                                onClick={(ev) => {
-                                  ev.preventDefault();
-                                  navigate(`/admin/providers/${e.providerId}`);
-                                }}
-                              >
-                                {getProviderName(e)}
-                              </a>
-                            ) : (
-                              <span className="note">Unassigned</span>
-                            )}
-                          </td>
-                          <td>
-                            <StatusChipEl status={e.status} />
-                          </td>
-                          <td>{ageOf(e)}</td>
-                          <td className="num amount">{fmt.kes(e.serviceFee)}</td>
-                          <td>
-                            {flag ? (
-                              <span className="chip c-warn">
-                                <Icon name="alert" />
-                                {flag}
-                              </span>
-                            ) : (
-                              <span className="note">-</span>
-                            )}
-                          </td>
-                          <td>
-                            <button
-                              type="button"
-                              className="btn btn-sm"
-                              onClick={() => navigate(`/admin/errands/${e.id}`)}
-                            >
-                              View
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <AdminErrandsList
+                errands={filteredErrands}
+                customerName={getCustomerName}
+                providerName={getProviderName}
+                flagOf={errandFlagOf}
+                ageMs={(e) =>
+                  (isErrandFinished(e) && e.completedAt ? Date.parse(e.completedAt) : Date.now()) -
+                  Date.parse(e.createdAt)
+                }
+                onOpen={(id) => navigate(`/admin/errands/${id}`)}
+                onOpenProvider={(id) => navigate(`/admin/providers/${id}`)}
+              />
             ) : (
               <div className="page-empty">
                 <div className="state">
@@ -2131,61 +2068,12 @@ export const AdminWorkspace: React.FC = () => {
                 <span className="count">{customerUsers.length}</span>
               </div>
               {customerUsers.length > 0 ? (
-                <div className="table-wrap">
-                  <table className="table ops-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Customer</th>
-                        <th scope="col">Email</th>
-                        <th scope="col">Phone</th>
-                        <th scope="col">Status</th>
-                        <th scope="col">Joined</th>
-                        <th scope="col" />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {customerUsers.map((u) => (
-                        <tr key={u.id}>
-                          <td>
-                            <div
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 10,
-                              }}
-                            >
-                              <span className="avatar" aria-hidden="true">
-                                <AvatarContent name={u.name} avatarUrl={u.avatarUrl} />
-                              </span>
-                              <b>{u.name}</b>
-                            </div>
-                          </td>
-                          <td>{u.email}</td>
-                          <td className="num">{u.phone || '-'}</td>
-                          <td>
-                            <span
-                              className={`chip ${u.status === 'active' ? 'c-ok' : 'c-danger'}`}
-                            >
-                              <Icon name={u.status === 'active' ? 'check' : 'x'} />
-                              {u.status === 'active' ? 'Active' : 'Suspended'}
-                            </span>
-                          </td>
-                          <td>{formatMonthYear(u.createdAt)}</td>
-                          <td>
-                            <button
-                              type="button"
-                              className={`btn btn-sm ${u.status === 'active' ? 'btn-ghost-danger' : ''}`}
-                              disabled={busyKey === `usr-${u.id}`}
-                              onClick={() => handleToggleUserStatus(u.id, u.name, u.status)}
-                            >
-                              {u.status === 'active' ? 'Suspend' : 'Reactivate'}
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <AdminCustomersList
+                  users={customerUsers}
+                  busyKey={busyKey}
+                  joinedLabel={formatMonthYear}
+                  onToggleStatus={(u) => handleToggleUserStatus(u.id, u.name, u.status)}
+                />
               ) : (
                 <EmptyNote>No customer accounts match your search.</EmptyNote>
               )}
@@ -2211,109 +2099,12 @@ export const AdminWorkspace: React.FC = () => {
               </div>
 
               {filteredProviders.length > 0 ? (
-                <div className="table-wrap">
-                  <table className="table ops-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Provider</th>
-                        <th scope="col">Service &amp; area</th>
-                        <th scope="col">Status</th>
-                        <th scope="col">Rating</th>
-                        <th scope="col">Commission</th>
-                        <th scope="col">Errands</th>
-                        <th scope="col" />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredProviders.map((p) => (
-                        <tr key={p.id}>
-                          <td>
-                            <b>{p.name}</b>
-                            <div className="sub">
-                              {p.email || maskPhone(p.phone)} · joined {p.joined}
-                            </div>
-                          </td>
-                          <td>
-                            {p.service}
-                            <div className="sub">{p.area}</div>
-                          </td>
-                          <td>
-                            <div style={{ display: 'grid', gridTemplateColumns: '136px auto', gap: 5, alignItems: 'center', justifyItems: 'start' }}>
-                              {p.verified ? (
-                                <span className="chip c-ok">
-                                  <Icon name="shield" />
-                                  Admin approved
-                                </span>
-                              ) : p.verificationPending ? (
-                                <span className="chip c-warn">
-                                  <Icon name="clock" />
-                                  Review pending
-                                </span>
-                              ) : p.expressEligible ? (
-                                <span className="chip c-express">
-                                  <Icon name="bolt" />
-                                  Express merit
-                                </span>
-                              ) : (
-                                <span className="chip c-muted">
-                                  <Icon name="shield" />
-                                  Standard
-                                </span>
-                              )}
-                              {p.userStatus === 'suspended' ? (
-                                <span className="chip c-danger">
-                                  <Icon name="x" />
-                                  Suspended
-                                </span>
-                              ) : p.isBlocked ? (
-                                <span className="chip c-danger">
-                                  <Icon name="clock" />
-                                  Paused
-                                </span>
-                              ) : p.online ? (
-                                <span className="chip c-ok">
-                                  <Icon name="check" />
-                                  Online
-                                </span>
-                              ) : (
-                                <span className="chip c-muted">
-                                  <Icon name="clock" />
-                                  Offline
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                          <td>
-                            {p.ratingCount ? (
-                              <>
-                                {p.rating.toFixed(1)}★{' '}
-                                <span className="note">({p.ratingCount})</span>
-                              </>
-                            ) : (
-                              <span className="note">-</span>
-                            )}
-                          </td>
-                          <td>
-                            <span className="num amount">{fmt.kes(p.owedKes)}</span>
-                            <div className="sub">
-                              <LevelChipEl isBlocked={p.isBlocked} owedKes={p.owedKes} />
-                            </div>
-                          </td>
-                          <td>{p.completed}</td>
-                          <td>
-                            <button
-                              type="button"
-                              className="btn btn-sm"
-                              onClick={() => navigate(`/admin/providers/${p.id}`)}
-                            >
-                              View
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <AdminProvidersList
+                  rows={filteredProviders}
+                  warnKes={COMMISSION_WARN_KES}
+                  blockKes={COMMISSION_BLOCK_LIMIT_KES}
+                  onOpen={(id) => navigate(`/admin/providers/${id}`)}
+                />
               ) : (
                 <div className="page-empty">
                   <div className="state">
@@ -2985,54 +2776,12 @@ export const AdminWorkspace: React.FC = () => {
               <span className="count">{providerRows.length}</span>
             </div>
             {providerRows.length > 0 ? (
-              <div className="table-wrap">
-                <table className="table fin-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Provider</th>
-                      <th scope="col">Outstanding</th>
-                      <th scope="col">Status</th>
-                      <th scope="col">Last payment</th>
-                      <th scope="col" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sortedBalances.map((p) => (
-                      <tr key={p.id}>
-                        <td>
-                          <b>{p.name}</b>
-                          <div className="sub">
-                            {p.service} · {p.area}
-                          </div>
-                        </td>
-                        <td className="num amount">{fmt.kes(p.owedKes)}</td>
-                        <td>
-                          <LevelChipEl isBlocked={p.isBlocked} owedKes={p.owedKes} />
-                        </td>
-                        <td>
-                          {p.lastPaymentAt ? (
-                            <>
-                              {fmt.kes(p.lastPaymentKes)}
-                              <div className="sub">{timeAgo(p.lastPaymentAt)}</div>
-                            </>
-                          ) : (
-                            <span className="note">None</span>
-                          )}
-                        </td>
-                        <td>
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            onClick={() => navigate(`/admin/providers/${p.id}`)}
-                          >
-                            View
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <AdminBalancesList
+                rows={sortedBalances}
+                warnKes={COMMISSION_WARN_KES}
+                blockKes={COMMISSION_BLOCK_LIMIT_KES}
+                onOpen={(id) => navigate(`/admin/providers/${id}`)}
+              />
             ) : (
               <EmptyNote>No providers registered yet.</EmptyNote>
             )}
@@ -3062,46 +2811,15 @@ export const AdminWorkspace: React.FC = () => {
               <span className="count">{payments.length}</span>
             </div>
             {payments.length > 0 ? (
-              <div className="table-wrap">
-                <table className="table fin-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Provider</th>
-                      <th scope="col">Amount</th>
-                      <th scope="col">Reference</th>
-                      <th scope="col">Date</th>
-                      <th scope="col">Result</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {payments.map((s) => {
-                      const row = SETTLE_MAP[s.status] || ['c-muted', 'info', s.status];
-                      return (
-                        <tr key={s.id}>
-                          <td>
-                            <b>
-                              {s.providerName ||
-                                providerRows.find((p) => p.id === s.providerId)?.name ||
-                                'Provider'}
-                            </b>
-                          </td>
-                          <td className="num amount">{fmt.kes(s.amount)}</td>
-                          <td className="receipt">
-                            {s.mpesaReceipt || s.checkoutRequestId || '-'}
-                          </td>
-                          <td>{fmt.when(s.createdAt)}</td>
-                          <td>
-                            <span className={`chip ${row[0]}`}>
-                              <Icon name={row[1]} />
-                              {row[2]}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <AdminSettlementsList
+                payments={payments}
+                providerName={(s) =>
+                  s.providerName ||
+                  providerRows.find((p) => p.id === s.providerId)?.name ||
+                  'Provider'
+                }
+                onOpenProvider={(id) => navigate(`/admin/providers/${id}`)}
+              />
             ) : (
               <EmptyNote>No settlement attempts recorded yet.</EmptyNote>
             )}
@@ -3987,6 +3705,7 @@ export const AdminWorkspace: React.FC = () => {
                     }}
                   />
                   <ThemePickerDropdown themeId={themeId} onSelect={setThemeId} />
+                  <FontPickerDropdown />
                   <button
                     type="button"
                     className="icon-btn"

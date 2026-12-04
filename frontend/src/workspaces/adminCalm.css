@@ -1,0 +1,226 @@
+/* Calm admin lists (prefix ac-): one-line rows, dot + text states, colour only for problems. */
+html[data-nec-workspace='true'] .ac-wrap {
+  margin: 0 -4px;
+}
+html[data-nec-workspace='true'] .ac-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+  color: var(--ink);
+}
+html[data-nec-workspace='true'] .ac-table th {
+  padding: 10px 14px;
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+html[data-nec-workspace='true'] .ac-table td {
+  padding: 12px 14px;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--line-soft);
+  white-space: nowrap;
+}
+html[data-nec-workspace='true'] .ac-table tbody tr {
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+html[data-nec-workspace='true'] .ac-table tbody tr:hover {
+  background: color-mix(in srgb, var(--primary) 4%, transparent);
+}
+html[data-nec-workspace='true'] .ac-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+html[data-nec-workspace='true'] .ac-table .is-num {
+  text-align: right;
+}
+html[data-nec-workspace='true'] .ac-table a {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+html[data-nec-workspace='true'] .ac-table tr:hover .ac-two > a,
+html[data-nec-workspace='true'] .ac-table a:hover,
+html[data-nec-workspace='true'] .ac-table a:focus-visible {
+  color: var(--primary);
+}
+html[data-nec-workspace='true'] .ac-table a.ac-plain {
+  font-weight: 500;
+}
+html[data-nec-workspace='true'] .ac-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+html[data-nec-workspace='true'] .ac-ava {
+  width: 34px !important;
+  height: 34px !important;
+  flex: none;
+}
+html[data-nec-workspace='true'] .ac-two {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+html[data-nec-workspace='true'] .ac-two > a,
+html[data-nec-workspace='true'] .ac-one {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html[data-nec-workspace='true'] .ac-table.is-errands td:first-child .ac-two {
+  max-width: 300px;
+}
+html[data-nec-workspace='true'] .ac-one {
+  max-width: 170px;
+}
+html[data-nec-workspace='true'] .ac-two small,
+html[data-nec-workspace='true'] .ac-mute {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+html[data-nec-workspace='true'] td.ac-mute {
+  font-size: 13.5px;
+}
+html[data-nec-workspace='true'] .ac-express {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+  color: var(--primary);
+  font-weight: 600;
+}
+html[data-nec-workspace='true'] .ac-express svg,
+html[data-nec-workspace='true'] .ac-flag svg,
+html[data-nec-workspace='true'] .ac-ver svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* State: small dot + plain text */
+html[data-nec-workspace='true'] .ac-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 550;
+  color: var(--ink-soft);
+}
+html[data-nec-workspace='true'] .ac-state i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--primary);
+}
+html[data-nec-workspace='true'] .ac-state.is-soft i {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+html[data-nec-workspace='true'] .ac-state.is-off {
+  color: var(--muted);
+}
+html[data-nec-workspace='true'] .ac-state.is-off i {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--muted) 70%, transparent);
+}
+html[data-nec-workspace='true'] .ac-state.is-warn i {
+  background: var(--amber);
+}
+html[data-nec-workspace='true'] .ac-state.is-bad {
+  color: var(--danger);
+}
+html[data-nec-workspace='true'] .ac-state.is-bad i {
+  background: var(--danger);
+}
+
+/* Verification: icon + text, no fill */
+html[data-nec-workspace='true'] .ac-ver {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--ink-soft);
+}
+html[data-nec-workspace='true'] .ac-ver.is-ok svg {
+  color: var(--primary);
+}
+html[data-nec-workspace='true'] .ac-ver.is-warn {
+  color: color-mix(in srgb, var(--amber) 70%, var(--ink));
+}
+html[data-nec-workspace='true'] .ac-ver.is-muted {
+  color: var(--muted);
+}
+
+/* Problems only */
+html[data-nec-workspace='true'] .ac-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+html[data-nec-workspace='true'] td.is-num .ac-flag {
+  display: block;
+  margin-top: 2px;
+}
+html[data-nec-workspace='true'] .ac-flag.is-warn {
+  color: color-mix(in srgb, var(--amber) 72%, var(--ink));
+}
+html[data-nec-workspace='true'] .ac-flag.is-bad,
+html[data-nec-workspace='true'] .ac-bad {
+  color: var(--danger);
+  font-weight: 650;
+}
+html[data-nec-workspace='true'] .ac-table tr.is-flagged td:first-child {
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--amber) 75%, transparent);
+}
+html[data-nec-workspace='true'] .ac-star {
+  color: var(--primary);
+}
+html[data-nec-workspace='true'] .ac-go {
+  width: 28px;
+  padding-left: 0 !important;
+  color: var(--muted);
+}
+html[data-nec-workspace='true'] .ac-go svg {
+  width: 16px;
+  height: 16px;
+  transform: rotate(-90deg);
+  opacity: 0.5;
+  transition: opacity 0.12s ease;
+}
+html[data-nec-workspace='true'] .ac-table tr:hover .ac-go svg {
+  opacity: 1;
+  color: var(--primary);
+}
+html[data-nec-workspace='true'] .ac-table.is-static tbody tr {
+  cursor: default;
+}
+html[data-nec-workspace='true'] .ac-table .ac-two > b {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html[data-nec-workspace='true'] .ac-ref {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+html[data-nec-workspace='true'] .ac-table tr.is-failed td:first-child {
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--danger) 70%, transparent);
+}
+html[data-nec-workspace='true'] .ac-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 14px 0 4px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 13px;
+}
