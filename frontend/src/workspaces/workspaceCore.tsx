@@ -20,6 +20,7 @@ import {
   SupportTicketStatus,
 } from '../types';
 import { CountUp } from '../components/common/CountUp';
+import './workspaceFonts.css';
 
 export const TIME_ZONE = 'Africa/Nairobi';
 export const MS_MIN = 60_000;
@@ -300,6 +301,7 @@ export const I: Record<string, string> = {
   bell: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0112 0c0 5 2 6 2 7H4c0-1 2-2 2-7M10 20h4"/></svg>',
   palette:
     '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M4 12h16M12 4v16"/><path d="M12 12h8v4a4 4 0 0 1-4 4h-4z" fill="currentColor" stroke="none"/></svg>',
+  font: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19L8.5 5h1L15 19M5.3 14h7.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18.2" cy="16.2" r="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M20.8 13v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
   plus: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   logout:
     '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>',
@@ -410,6 +412,41 @@ export const THEMES = THEME_CATALOG;
 
 export type WorkspaceThemeId = ThemeId;
 
+/* ===================== WORKSPACE FONTS (Google Fonts, self-hosted) ===================== */
+export const FONT_KEY = 'nyeri-workspace-font';
+export const FONTS = [
+  { id: 'inter', name: 'Inter', family: 'Inter', note: 'Current, neutral' },
+  { id: 'roboto-mono', name: 'Roboto Mono', family: 'Roboto Mono', note: 'Monospace, techy' },
+  { id: 'roboto-condensed', name: 'Roboto Condensed', family: 'Roboto Condensed', note: 'Narrow, fits more' },
+  { id: 'merriweather', name: 'Merriweather', family: 'Merriweather', note: 'Classic serif, bookish' },
+  { id: 'share-tech', name: 'Share Tech', family: 'Share Tech', note: 'Futuristic, squared' },
+  { id: 'playwrite', name: 'Playwrite', family: 'Playwrite US Trad', note: 'Handwriting, personal' },
+  { id: 'space-mono', name: 'Space Mono', family: 'Space Mono', note: 'Retro monospace' },
+  { id: 'lora', name: 'Lora', family: 'Lora', note: 'Elegant serif' },
+  { id: 'oswald', name: 'Oswald', family: 'Oswald', note: 'Tall, bold headlines' },
+  { id: 'comfortaa', name: 'Comfortaa', family: 'Comfortaa', note: 'Rounded, playful' },
+] as const;
+export type WorkspaceFontId = (typeof FONTS)[number]['id'];
+const DEFAULT_FONT: WorkspaceFontId = 'inter';
+
+function readFont(): WorkspaceFontId {
+  try {
+    const fromUrl = new URLSearchParams(window.location.search).get('font');
+    const saved = fromUrl || localStorage.getItem(FONT_KEY);
+    const hit = FONTS.find((f) => f.id === saved);
+    if (hit) return hit.id;
+  } catch {
+    // ignore storage access issues
+  }
+  return DEFAULT_FONT;
+}
+
+function applyFont(id: WorkspaceFontId) {
+  const root = document.documentElement;
+  if (id === DEFAULT_FONT) delete root.dataset.font;
+  else root.dataset.font = id;
+}
+
 function resolveTheme(val?: string | null): (typeof THEMES)[number] {
   const id = resolveThemeId(val, WORKSPACE_DEFAULT_THEME);
   return THEMES.find((t) => t.id === id) || THEMES[0];
@@ -438,9 +475,11 @@ export function useWorkspaceTheme(): {
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset.necWorkspace = 'true';
+    applyFont(readFont());
     return () => {
       delete root.dataset.necWorkspace;
       delete root.dataset.theme;
+      delete root.dataset.font;
     };
   }, []);
 
@@ -1201,7 +1240,7 @@ export const ThemePickerDropdown: React.FC<{
       if (
         detailsRef.current?.open &&
         ev.target instanceof Element &&
-        !ev.target.closest('.theme-picker')
+        !ev.target.closest('#theme-picker')
       ) {
         detailsRef.current.open = false;
         setIsOpen(false);
@@ -1277,6 +1316,93 @@ export const ThemePickerDropdown: React.FC<{
               </React.Fragment>
             );
           })}
+        </div>
+      )}
+    </details>
+  );
+});
+
+/** Font picker: its own top-bar button, next to Themes. Choice is saved per device. */
+export const FontPickerDropdown: React.FC = React.memo(() => {
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const [fontId, setFontId] = useState<WorkspaceFontId>(readFont);
+  const currentFont = FONTS.find((f) => f.id === fontId) || FONTS[0];
+  const chooseFont = (id: WorkspaceFontId) => {
+    setFontId(id);
+    applyFont(id);
+    try {
+      localStorage.setItem(FONT_KEY, id);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  useEffect(() => {
+    const close = () => {
+      if (detailsRef.current?.open) {
+        detailsRef.current.open = false;
+        setIsOpen(false);
+      }
+    };
+    const onDocClick = (ev: MouseEvent) => {
+      if (ev.target instanceof Element && !ev.target.closest('#font-picker')) close();
+    };
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') close();
+    };
+    document.addEventListener('click', onDocClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('click', onDocClick);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, []);
+
+  return (
+    <details
+      className="theme-picker font-picker"
+      id="font-picker"
+      ref={detailsRef}
+      onToggle={(ev) => setIsOpen(ev.currentTarget.open)}
+    >
+      <summary
+        className="icon-btn theme-trigger"
+        id="font-trigger"
+        aria-label={`Choose font. Current font: ${currentFont.name}`}
+        title={`Font: ${currentFont.name}`}
+      >
+        <Icon name="font" />
+        <span className="theme-trigger-label">Fonts</span>
+      </summary>
+      {isOpen && (
+        <div className="theme-panel font-panel" role="region" aria-labelledby="font-title">
+          <h2 id="font-title">Fonts</h2>
+          <p className="note">Active: {currentFont.name}. Changes the text across the workspace.</p>
+          <div className="font-options" role="group" aria-label="Fonts">
+            {FONTS.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                className="font-option"
+                data-font-choice={f.id}
+                aria-pressed={f.id === fontId}
+                onClick={() => chooseFont(f.id)}
+                style={{ fontFamily: `'${f.family}', ui-sans-serif, system-ui, sans-serif` }}
+              >
+                <span className="font-option-aa" aria-hidden="true">
+                  Aa
+                </span>
+                <span className="font-option-info">
+                  <b>{f.name}</b>
+                  <small>{f.note}</small>
+                </span>
+                <span className="font-option-check" aria-hidden="true">
+                  <Icon name="check" />
+                </span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </details>
@@ -1446,6 +1572,252 @@ export const SUPPORT_CATEGORY_LABEL: Record<SupportTicketCategory, string> = {
   technical_other: 'App & general',
 };
 
+/** Short labels for the category pills in the Report-an-issue form. */
+export const SUPPORT_CATEGORY_SHORT: Record<SupportTicketCategory, string> = {
+  errand_issue: 'Errand issue',
+  payment_commission: 'Payments',
+  verification_account: 'Verification',
+  safety_conduct: 'Safety',
+  technical_other: 'App / other',
+};
+
+const supportDayFmt = new Intl.DateTimeFormat('en-GB', {
+  timeZone: TIME_ZONE,
+  day: 'numeric',
+  month: 'short',
+});
+
+const PICKER_STATUS: Record<string, [string, string]> = {
+  pending: ['c-info', 'Waiting for reply'],
+  accepted: ['c-ok', 'Accepted'],
+  in_progress: ['c-ok', 'In progress'],
+  completed: ['c-warn', 'Handed over'],
+  confirmed: ['c-ok', 'Confirmed'],
+  cancelled: ['c-muted', 'Cancelled'],
+  rejected: ['c-muted', 'Declined'],
+  expired: ['c-muted', 'Expired'],
+};
+const PICKER_ACTIVE = ['pending', 'accepted', 'in_progress', 'completed'];
+
+interface ErrandPickerProps {
+  role: 'customer' | 'provider';
+  errands: Errand[];
+  value: string;
+  onChange: (id: string) => void;
+}
+
+/**
+ * Searchable "Related errand" picker for the support form. Shows active errands and the last
+ * 30 days by default, everything else through search, with the other party and date on each row.
+ */
+export const ErrandPicker: React.FC<ErrandPickerProps> = ({ role, errands, value, onChange }) => {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listId = 'sup-errand-list';
+
+  const other = (e: Errand) =>
+    (role === 'provider' ? e.customer?.name : e.provider?.name) ||
+    (role === 'provider' ? 'Customer' : 'Provider');
+  const when = (e: Errand) => supportDayFmt.format(new Date(e.completedAt || e.createdAt));
+  const isActive = (e: Errand) => PICKER_ACTIVE.includes(e.status);
+
+  const sorted = errands
+    .slice()
+    .sort((a, b) => Date.parse(b.completedAt || b.createdAt) - Date.parse(a.completedAt || a.createdAt));
+  const cutoff = Date.now() - 30 * MS_DAY;
+  const q = query.trim().toLowerCase();
+
+  let groups: Array<{ title: string; rows: Errand[] }>;
+  let olderCount = 0;
+  if (q) {
+    const hits = sorted
+      .filter((e) =>
+        [other(e), e.serviceType, e.area, e.description, String(e.serviceFee), when(e)]
+          .join(' ')
+          .toLowerCase()
+          .includes(q),
+      )
+      .slice(0, 30);
+    groups = [{ title: hits.length ? 'Matching errands' : '', rows: hits }];
+  } else {
+    const act = sorted.filter(isActive);
+    const recentAll = sorted.filter((e) => !isActive(e) && Date.parse(e.completedAt || e.createdAt) >= cutoff);
+    const recent = recentAll.slice(0, 8);
+    olderCount = sorted.length - act.length - recent.length;
+    groups = [
+      { title: 'Active now', rows: act },
+      { title: 'Last 30 days', rows: recent },
+    ].filter((g) => g.rows.length);
+  }
+  const flat = groups.flatMap((g) => g.rows);
+  const selected = errands.find((e) => e.id === value) || null;
+
+  const pick = (id: string) => {
+    onChange(id);
+    setOpen(false);
+    setQuery('');
+  };
+  const openPicker = () => {
+    setOpen(true);
+    setActive(0);
+    setTimeout(() => inputRef.current?.focus(), 0);
+  };
+
+  const Row: React.FC<{ e: Errand }> = ({ e }) => {
+    const st = PICKER_STATUS[e.status] || ['c-muted', e.status];
+    return (
+      <>
+        <span className="ep-main">
+          <b>
+            {e.serviceType} · {e.area}
+          </b>
+          <small>
+            {other(e)} · {when(e)}
+          </small>
+        </span>
+        <span className={`chip ${st[0]}`}>{st[1]}</span>
+        <span className="ep-fee num">{fmt.kes(e.serviceFee)}</span>
+      </>
+    );
+  };
+
+  return (
+    <div className="ep" role="group" aria-labelledby="sup-errand-label" data-value={value}>
+      {!open && selected && (
+        <div className="ep-selected">
+          <Row e={selected} />
+          <span className="ep-sel-actions">
+            <button type="button" className="ep-link" onClick={openPicker}>
+              Change
+            </button>
+            <button
+              type="button"
+              className="ep-x"
+              aria-label="Remove linked errand"
+              onClick={() => onChange('')}
+            >
+              <Icon name="x" />
+            </button>
+          </span>
+        </div>
+      )}
+
+      {!open && !selected && (
+        <button type="button" className="ep-empty" onClick={openPicker}>
+          <Icon name="plus" />
+          <span>
+            <b>Link an errand</b>
+            <small>Helps the team find it faster. Leave empty for a general issue.</small>
+          </span>
+        </button>
+      )}
+
+      {open && (
+        <div className="ep-panel">
+          <div className="ep-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <input
+              ref={inputRef}
+              type="search"
+              className="input"
+              role="combobox"
+              aria-expanded="true"
+              aria-controls={listId}
+              aria-autocomplete="list"
+              aria-activedescendant={flat[active] ? `ep-opt-${flat[active].id}` : undefined}
+              aria-label="Search your errands"
+              placeholder={role === 'provider' ? 'Search customer, area, service…' : 'Search provider, area, service…'}
+              value={query}
+              onChange={(ev) => {
+                setQuery(ev.target.value);
+                setActive(0);
+              }}
+              onKeyDown={(ev) => {
+                if (ev.key === 'ArrowDown') {
+                  ev.preventDefault();
+                  setActive((i) => Math.min(flat.length - 1, i + 1));
+                } else if (ev.key === 'ArrowUp') {
+                  ev.preventDefault();
+                  setActive((i) => Math.max(0, i - 1));
+                } else if (ev.key === 'Enter') {
+                  ev.preventDefault();
+                  if (flat[active]) pick(flat[active].id);
+                } else if (ev.key === 'Escape') {
+                  ev.preventDefault();
+                  setOpen(false);
+                  setQuery('');
+                }
+              }}
+            />
+            <button
+              type="button"
+              className="ep-link"
+              onClick={() => {
+                setOpen(false);
+                setQuery('');
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+          <ul className="ep-list" id={listId} role="listbox" aria-label="Your errands">
+            {groups.map((g) => (
+              <React.Fragment key={g.title || 'hits'}>
+                {g.title && (
+                  <li className="ep-group" role="presentation">
+                    {g.title}
+                  </li>
+                )}
+                {g.rows.map((e) => {
+                  const idx = flat.indexOf(e);
+                  return (
+                    <li
+                      key={e.id}
+                      id={`ep-opt-${e.id}`}
+                      role="option"
+                      aria-selected={e.id === value}
+                      className={`ep-opt${idx === active ? ' is-active' : ''}`}
+                      onMouseEnter={() => setActive(idx)}
+                      onMouseDown={(ev) => ev.preventDefault()}
+                      onClick={() => pick(e.id)}
+                    >
+                      <Row e={e} />
+                    </li>
+                  );
+                })}
+              </React.Fragment>
+            ))}
+            {flat.length === 0 && (
+              <li className="ep-none" role="presentation">
+                {q ? 'No errands match your search.' : 'You have no errands yet.'}
+              </li>
+            )}
+          </ul>
+          <div className="ep-foot">
+            {!q && olderCount > 0 ? (
+              <span>
+                {olderCount} older errand{olderCount === 1 ? '' : 's'}: type to search
+              </span>
+            ) : (
+              <span>↑ ↓ to move · Enter to pick</span>
+            )}
+            {value && (
+              <button type="button" className="ep-link" onClick={() => pick('')}>
+                No linked errand
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
 export interface WorkspaceSupportDeskProps {
   role: 'customer' | 'provider';
   tickets: SupportTicket[];
@@ -1485,6 +1857,8 @@ export const WorkspaceSupportDesk: React.FC<WorkspaceSupportDeskProps> = ({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [statusFilter, setStatusFilter] = useState<'all' | SupportTicketStatus>('all');
+  const [ticketQuery, setTicketQuery] = useState('');
+  const [ticketsShown, setTicketsShown] = useState(6);
 
   const [loadedTicket, setLoadedTicket] = useState<SupportTicket | null>(null);
   const [threadLoading, setThreadLoading] = useState(false);
@@ -1527,9 +1901,6 @@ export const WorkspaceSupportDesk: React.FC<WorkspaceSupportDeskProps> = ({
     };
   }, [selectedTicketId]);
 
-  const sortedErrands = errands
-    .slice()
-    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 
   if (selectedTicketId) {
     const fallbackTicket = tickets.find((t) => t.id === selectedTicketId) || null;
@@ -1813,10 +2184,20 @@ export const WorkspaceSupportDesk: React.FC<WorkspaceSupportDeskProps> = ({
   const openCount = tickets.filter((t) => t.status === 'open').length;
   const reviewCount = tickets.filter((t) => t.status === 'in_progress').length;
   const resolvedCount = tickets.filter((t) => t.status === 'resolved').length;
+  const q = ticketQuery.trim().toLowerCase();
   const visibleTickets = tickets
     .filter((t) => (statusFilter === 'all' ? true : t.status === statusFilter))
+    .filter(
+      (t) =>
+        !q ||
+        [t.subject, t.id, SUPPORT_CATEGORY_LABEL[t.category], t.errand?.serviceType, t.errand?.area]
+          .join(' ')
+          .toLowerCase()
+          .includes(q),
+    )
     .slice()
     .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  const shownTickets = visibleTickets.slice(0, ticketsShown);
 
   const selectedCatMeta = SUPPORT_CATEGORIES.find((c) => c.value === category);
 
@@ -1855,8 +2236,34 @@ export const WorkspaceSupportDesk: React.FC<WorkspaceSupportDeskProps> = ({
     }
   };
 
+  const stats: Array<{
+    label: string;
+    value: number;
+    note: string;
+    icon: keyof typeof I;
+    tone: string;
+  }> = [
+    { label: 'Open tickets', value: openCount, note: 'awaiting pickup', icon: 'support', tone: 'warn' },
+    { label: 'In review', value: reviewCount, note: 'with admin desk', icon: 'pulse', tone: 'info' },
+    { label: 'Resolved', value: resolvedCount, note: 'closed', icon: 'check', tone: 'ok' },
+    role === 'customer'
+      ? {
+          label: 'Incident reports',
+          value: reports.length,
+          note: 'formal strikes filed',
+          icon: 'alert',
+          tone: 'muted',
+        }
+      : { label: 'Total tickets', value: tickets.length, note: 'submitted', icon: 'inbox', tone: 'muted' },
+  ];
+
+  const focusComposer = () => {
+    document.getElementById('support-compose')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(() => subjectInputRef.current?.focus({ preventScroll: true }), 250);
+  };
+
   return (
-    <>
+    <div className="sd-page">
       <div className="page-head">
         <div>
           <div className="eyebrow">
@@ -1871,326 +2278,303 @@ export const WorkspaceSupportDesk: React.FC<WorkspaceSupportDeskProps> = ({
               : 'Submit an errand complaint, payment question or account request to Nyeri County Operations and follow live replies here.'}
           </p>
         </div>
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={() => subjectInputRef.current?.focus()}
-        >
+        <button type="button" className="btn btn-primary" onClick={focusComposer}>
           <Icon name="plus" />
           Report an issue
         </button>
       </div>
 
-      <div
-        className="kpi-strip"
-        style={{ marginBottom: 16 }}
-        role="group"
-        aria-label="Your support summary"
-      >
-        <div data-w="">
-          <section className="card kpi-card">
-            <div className="kpi-head">
-              <span className="kpi-label">Open tickets</span>
-              <span className="kpi-icon">
-                <Icon name="support" />
+      <section className="card sd-stats" role="group" aria-label="Your support summary">
+        {stats.map((st) => (
+          <div key={st.label} className="sd-stat">
+            <span className={`sd-stat-icon t-${st.tone}`} aria-hidden="true">
+              <Icon name={st.icon} />
+            </span>
+            <div className="sd-stat-copy">
+              <span className="sd-stat-label">{st.label}</span>
+              <span className="sd-stat-value">
+                <b>
+                  <CountUp text={String(st.value)} />
+                </b>
+                <small>{st.note}</small>
               </span>
             </div>
-            <div className="kpi-value"><CountUp text={String(openCount)} /></div>
-            <div className="kpi-foot">
-              <span className="kpi-note">Awaiting operations pickup</span>
-            </div>
-          </section>
-        </div>
-        <div data-w="">
-          <section className="card kpi-card">
-            <div className="kpi-head">
-              <span className="kpi-label">In review</span>
-              <span className="kpi-icon">
-                <Icon name="pulse" />
-              </span>
-            </div>
-            <div className="kpi-value"><CountUp text={String(reviewCount)} /></div>
-            <div className="kpi-foot">
-              <span className="kpi-note">Active with admin desk</span>
-            </div>
-          </section>
-        </div>
-        <div data-w="">
-          <section className="card kpi-card">
-            <div className="kpi-head">
-              <span className="kpi-label">Resolved</span>
-              <span className="kpi-icon">
-                <Icon name="check" />
-              </span>
-            </div>
-            <div className="kpi-value"><CountUp text={String(resolvedCount)} /></div>
-            <div className="kpi-foot">
-              <span className="kpi-note">Closed issues</span>
-            </div>
-          </section>
-        </div>
-        <div data-w="">
-          <section className="card kpi-card">
-            <div className="kpi-head">
-              <span className="kpi-label">
-                {role === 'customer' ? 'Incident reports' : 'Total tickets'}
-              </span>
-              <span className="kpi-icon">
-                <Icon name={role === 'customer' ? 'alert' : 'inbox'} />
-              </span>
-            </div>
-            <div className="kpi-value"><CountUp text={String(role === 'customer' ? reports.length : tickets.length)} /></div>
-            <div className="kpi-foot">
-              <span className="kpi-note">
-                {role === 'customer' ? 'Formal errand strikes filed' : 'All submitted issues'}
-              </span>
-            </div>
-          </section>
-        </div>
-      </div>
+          </div>
+        ))}
+      </section>
 
-      <div className="stack">
-          <section className="card" id="support-compose" aria-labelledby="h-sup-compose">
-            <div className="card-head">
-              <div>
-                <h2 id="h-sup-compose">Report an issue to Admin Operations</h2>
-                <p className="sub">Every ticket goes directly to the County Ops team</p>
-              </div>
-            </div>
-
-            <form onSubmit={handleSubmitTicket}>
-              <div className="grid g2">
-                <div className="field">
-                  <label htmlFor="sup-cat">Issue category</label>
-                  <select
-                    id="sup-cat"
-                    className="input"
-                    value={category}
-                    onChange={(ev) => setCategory(ev.target.value as SupportTicketCategory)}
-                  >
-                    {SUPPORT_CATEGORIES.map((c) => (
-                      <option key={c.value} value={c.value}>
-                        {c.label}
-                      </option>
-                    ))}
-                  </select>
-                  {selectedCatMeta && <span className="note">{selectedCatMeta.hint}</span>}
-                </div>
-
-                <div className="field">
-                  <label htmlFor="sup-errand">Related errand · optional</label>
-                  <select
-                    id="sup-errand"
-                    className="input"
-                    value={errandId}
-                    onChange={(ev) => setErrandId(ev.target.value)}
-                  >
-                    <option value="">General issue (no linked errand)</option>
-                    {sortedErrands.map((e) => (
-                      <option key={e.id} value={e.id}>
-                        {e.serviceType} · {e.area} · {fmt.kes(e.serviceFee)} ({e.status.replace('_', ' ')})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="field" style={{ marginTop: 12 }}>
-                <label htmlFor="sup-subject">Subject</label>
+      <div className="sd-grid">
+        <div className="sd-main">
+          <section className="card sd-tickets" aria-labelledby="h-sup-tickets">
+            <div className="sd-tickets-head">
+              <h2 id="h-sup-tickets">Your support tickets</h2>
+              <label className="sd-search">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-3.5-3.5" />
+                </svg>
+                <span className="sr-only">Search tickets</span>
                 <input
-                  ref={subjectInputRef}
-                  id="sup-subject"
-                  type="text"
+                  type="search"
                   className="input"
-                  minLength={3}
-                  maxLength={160}
-                  placeholder={
-                    role === 'provider'
-                      ? 'e.g. M-Pesa commission receipt missing or customer unreachable at drop-off'
-                      : 'e.g. Runner delayed at pickup or receipt discrepancy'
-                  }
-                  value={subject}
+                  placeholder="Search tickets"
+                  value={ticketQuery}
                   onChange={(ev) => {
-                    setSubject(ev.target.value);
-                    if (submitError) setSubmitError(null);
+                    setTicketQuery(ev.target.value);
+                    setTicketsShown(6);
                   }}
-                  required
                 />
-              </div>
+              </label>
+            </div>
 
-              <div className="field" style={{ marginTop: 12 }}>
-                <label htmlFor="sup-desc">Describe what happened</label>
-                <textarea
-                  id="sup-desc"
-                  className="input"
-                  rows={4}
-                  minLength={10}
-                  maxLength={2000}
-                  placeholder="Include dates, M-Pesa codes, locations, or what help you need (10–2000 characters)…"
-                  value={description}
-                  onChange={(ev) => {
-                    setDescription(ev.target.value);
-                    if (submitError) setSubmitError(null);
-                  }}
-                  required
-                />
-              </div>
-
-              {submitError && (
-                <p className="err-global" role="alert">
-                  {submitError}
-                </p>
-              )}
-
-              <div className="detail-actions">
+            <div className="seg sd-seg" role="group" aria-label="Filter support tickets by status">
+              {(
+                [
+                  ['all', 'All', tickets.length],
+                  ['open', 'Open', openCount],
+                  ['in_progress', 'In review', reviewCount],
+                  ['resolved', 'Resolved', resolvedCount],
+                ] as const
+              ).map(([val, label, n]) => (
                 <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={submitting}
-                  aria-busy={submitting || undefined}
+                  key={val}
+                  type="button"
+                  aria-pressed={statusFilter === val}
+                  onClick={() => {
+                    setStatusFilter(val);
+                    setTicketsShown(6);
+                  }}
                 >
-                  Submit to support <Icon name="arrow" />
+                  {label}
+                  <span className="seg-count">{n}</span>
                 </button>
-              </div>
-            </form>
-          </section>
-
-          <section className="card" aria-labelledby="h-sup-tickets">
-            <div className="card-head">
-              <div>
-                <h2 id="h-sup-tickets">Your support tickets</h2>
-                <p className="sub">Open any ticket to message operations or check progress</p>
-              </div>
-              <span className="count">{visibleTickets.length}</span>
+              ))}
             </div>
 
-            <div className="ops-toolbar">
-              <div className="seg" role="group" aria-label="Filter support tickets by status">
-                {(
-                  [
-                    ['all', 'All'],
-                    ['open', 'Open'],
-                    ['in_progress', 'In review'],
-                    ['resolved', 'Resolved'],
-                  ] as const
-                ).map(([val, label]) => (
-                  <button
-                    key={val}
-                    type="button"
-                    aria-pressed={statusFilter === val}
-                    onClick={() => setStatusFilter(val)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {visibleTickets.length > 0 ? (
-              <ul className="support-list">
-                {visibleTickets.map((t) => {
+            {shownTickets.length > 0 ? (
+              <ul className="sd-list">
+                {shownTickets.map((t) => {
                   const stRow = SUPPORT_STATUS_META[t.status] || ['c-muted', 'info', t.status];
                   return (
-                    <li key={t.id} className="support-row">
-                      <div className="support-copy">
-                        <strong>{t.subject}</strong>
-                        <p>
-                          {SUPPORT_CATEGORY_LABEL[t.category]}
-                          {t.errand ? ` · ${t.errand.serviceType} (${t.errand.area})` : ''} ·{' '}
-                          {t.messageCount} {t.messageCount === 1 ? 'message' : 'messages'}
-                        </p>
-                      </div>
-                      <div className="desk-state">
-                        <span className={`chip ${stRow[0]}`}>
-                          <Icon name={stRow[1]} />
-                          {stRow[2]}
+                    <li key={t.id}>
+                      <button
+                        type="button"
+                        className="sd-row"
+                        onClick={() => onNavigate(`${basePath}/${t.id}`)}
+                      >
+                        <span className="sd-row-copy">
+                          <strong>{t.subject}</strong>
+                          <small>
+                            #{t.id.slice(0, 8).toUpperCase()} · {SUPPORT_CATEGORY_SHORT[t.category]} ·{' '}
+                            {t.errand ? `${t.errand.serviceType}, ${t.errand.area}` : 'General'}
+                          </small>
                         </span>
-                        <small>Updated {timeAgo(t.lastMessageAt || t.updatedAt)}</small>
-                      </div>
-                      <div className="desk-actions">
-                        <button
-                          type="button"
-                          className="btn"
-                          onClick={() => onNavigate(`${basePath}/${t.id}`)}
+                        <span className="sd-row-status">
+                          <span className={`chip ${stRow[0]}`}>
+                            <Icon name={stRow[1]} />
+                            {stRow[2]}
+                          </span>
+                        </span>
+                        <span className="sd-row-date">
+                          {supportDayFmt.format(new Date(t.lastMessageAt || t.updatedAt))}
+                        </span>
+                        <span
+                          className={`sd-row-msgs${t.messageCount ? '' : ' none'}`}
+                          aria-label={`${t.messageCount} ${t.messageCount === 1 ? 'message' : 'messages'}`}
                         >
-                          Open
-                        </button>
-                      </div>
+                          <Icon name="chat" />
+                          {t.messageCount}
+                        </span>
+                        <span className="sd-row-chev" aria-hidden="true">
+                          <Icon name="chevron" />
+                        </span>
+                      </button>
                     </li>
                   );
                 })}
               </ul>
             ) : (
-              <div className="page-empty">
-                <div className="state">
-                  <span className="state-icon">
-                    <Icon name="support" />
-                  </span>
-                  <div>
-                    <strong>No support tickets yet</strong>
-                    <p>
-                      Submit an issue above whenever you need help with an errand, payment or account check.
-                    </p>
-                  </div>
+              <div className="sd-empty">
+                <span className="sd-stat-icon t-muted" aria-hidden="true">
+                  <Icon name="support" />
+                </span>
+                <div>
+                  <strong>{tickets.length ? 'No tickets match' : 'No support tickets yet'}</strong>
+                  <p>
+                    {tickets.length
+                      ? 'Try another search or status.'
+                      : 'Use Report an issue whenever you need help with an errand, payment or account check.'}
+                  </p>
                 </div>
+              </div>
+            )}
+
+            {visibleTickets.length > 0 && (
+              <div className="sd-foot">
+                <span>
+                  Showing {shownTickets.length} of {visibleTickets.length}{' '}
+                  {visibleTickets.length === 1 ? 'ticket' : 'tickets'}
+                </span>
+                {visibleTickets.length > ticketsShown && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => setTicketsShown((n) => n + 6)}
+                  >
+                    Show more
+                  </button>
+                )}
               </div>
             )}
           </section>
 
           {role === 'customer' && (
-            <section className="card" aria-labelledby="h-cust-reports">
-              <div className="card-head">
+            <section className="card sd-tickets" aria-labelledby="h-cust-reports">
+              <div className="sd-tickets-head">
                 <div>
                   <h2 id="h-cust-reports">Formal errand incident reports</h2>
-                  <p className="sub">
-                    Compliance strikes filed directly from active or completed errands
-                  </p>
+                  <p className="sd-sub">Compliance strikes filed directly from active or completed errands</p>
                 </div>
                 <span className="count">{reports.length}</span>
               </div>
-
               {reports.length > 0 ? (
-                <ul className="support-list">
+                <ul className="sd-list">
                   {reports.map((r) => {
                     const stRow = REPORT_STATUS_META[r.status] || ['c-muted', 'info', r.status];
                     return (
-                      <li key={r.id} className="support-row">
-                        <div className="support-copy">
-                          <strong>{r.reason}</strong>
-                          <p>
-                            {r.errand ? `${r.errand.serviceType} · ${r.errand.area}` : 'Errand report'}
-                            {r.provider?.name ? ` · ${r.provider.name}` : ''}
-                          </p>
-                        </div>
-                        <div className="desk-state">
-                          <span className={`chip ${stRow[0]}`}>
-                            <Icon name={stRow[1]} />
-                            {stRow[2]}
+                      <li key={r.id}>
+                        <button
+                          type="button"
+                          className="sd-row sd-row-report"
+                          onClick={() => onNavigate(`/errands/${r.errandId}`)}
+                        >
+                          <span className="sd-row-copy">
+                            <strong>{r.reason}</strong>
+                            <small>
+                              {r.errand ? `${r.errand.serviceType} · ${r.errand.area}` : 'Errand report'}
+                              {r.provider?.name ? ` · ${r.provider.name}` : ''}
+                            </small>
                           </span>
-                          <small>Filed {timeAgo(r.createdAt)}</small>
-                        </div>
-                        <div className="desk-actions">
-                          <button
-                            type="button"
-                            className="btn"
-                            onClick={() => onNavigate(`/errands/${r.errandId}`)}
-                          >
-                            View errand
-                          </button>
-                        </div>
+                          <span className="sd-row-status">
+                            <span className={`chip ${stRow[0]}`}>
+                              <Icon name={stRow[1]} />
+                              {stRow[2]}
+                            </span>
+                          </span>
+                          <span className="sd-row-date">{supportDayFmt.format(new Date(r.createdAt))}</span>
+                          <span className="sd-row-chev" aria-hidden="true">
+                            <Icon name="chevron" />
+                          </span>
+                        </button>
                       </li>
                     );
                   })}
                 </ul>
               ) : (
-                <p className="note">
-                  No formal errand incident reports filed yet. You can file one from any in-progress, completed, or confirmed errand.
+                <p className="note sd-note">
+                  No formal errand incident reports filed yet. You can file one from any in-progress,
+                  completed, or confirmed errand.
                 </p>
               )}
             </section>
           )}
+        </div>
+
+        <section className="card sd-compose" id="support-compose" aria-labelledby="h-sup-compose">
+          <h2 id="h-sup-compose">Report an issue</h2>
+          <p className="sd-sub">Goes directly to the County Ops team.</p>
+
+          <form onSubmit={handleSubmitTicket} className="sd-form">
+            <div className="field">
+              <label htmlFor="sup-cat">Category</label>
+              <div className="select-wrap sd-select">
+                <select
+                  id="sup-cat"
+                  className="input"
+                  value={category}
+                  onChange={(ev) => setCategory(ev.target.value as SupportTicketCategory)}
+                >
+                  {SUPPORT_CATEGORIES.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+                <Icon name="chevron" />
+              </div>
+              {selectedCatMeta && <span className="note">{selectedCatMeta.hint}</span>}
+            </div>
+
+            <div className="field">
+              <span className="sd-label" id="sup-errand-label">
+                Related errand <span className="sd-opt">· optional</span>
+              </span>
+              <ErrandPicker role={role} errands={errands} value={errandId} onChange={setErrandId} />
+            </div>
+
+            <div className="field">
+              <label htmlFor="sup-subject">Subject</label>
+              <input
+                ref={subjectInputRef}
+                id="sup-subject"
+                type="text"
+                className="input"
+                minLength={3}
+                maxLength={160}
+                placeholder={
+                  role === 'provider'
+                    ? 'e.g. M-Pesa receipt missing'
+                    : 'e.g. Runner delayed at pickup'
+                }
+                value={subject}
+                onChange={(ev) => {
+                  setSubject(ev.target.value);
+                  if (submitError) setSubmitError(null);
+                }}
+                required
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="sup-desc">Describe what happened</label>
+              <textarea
+                id="sup-desc"
+                className="input"
+                rows={5}
+                minLength={10}
+                maxLength={2000}
+                placeholder="Include dates, M-Pesa codes, locations, or what help you need…"
+                value={description}
+                onChange={(ev) => {
+                  setDescription(ev.target.value);
+                  if (submitError) setSubmitError(null);
+                }}
+                aria-describedby="sup-desc-count"
+                required
+              />
+              <span className="sd-count" id="sup-desc-count">
+                {description.length} / 2000 · minimum 10 characters
+              </span>
+            </div>
+
+            {submitError && (
+              <p className="err-global" role="alert">
+                {submitError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              className="btn btn-primary sd-submit"
+              disabled={submitting}
+              aria-busy={submitting || undefined}
+            >
+              Submit to support <Icon name="arrow" />
+            </button>
+          </form>
+        </section>
       </div>
-    </>
+    </div>
   );
 };
 

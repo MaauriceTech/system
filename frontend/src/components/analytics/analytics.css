@@ -506,6 +506,36 @@ html[data-nec-workspace="true"] .an-earnings-legend i.partial {
   outline-offset: -1px;
 }
 
+/* Rating trend: plain-language key under the chart */
+html[data-nec-workspace="true"] .an-rating-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin: 0;
+  width: 100%;
+}
+html[data-nec-workspace="true"] .an-rating-latest {
+  margin: 0;
+  width: 100%;
+}
+html[data-nec-workspace="true"] .an-rating-key i {
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+html[data-nec-workspace="true"] .an-rating-key i.line {
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--chart);
+}
+html[data-nec-workspace="true"] .an-rating-key i.bar {
+  width: 9px;
+  height: 12px;
+  border-radius: 2px 2px 0 0;
+  background: var(--line);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html[data-nec-workspace="true"] .an-skeleton,
   html[data-nec-workspace="true"] .an-updating::before {

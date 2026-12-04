@@ -258,7 +258,7 @@ export const ProviderAnalyticsDashboard: React.FC<ProviderAnalyticsDashboardProp
           <RatingTrendChart
             data={stats.weeklyRatings}
             title="Your rating trend"
-            subtitle={`Average score per week (bars show how many) · ${lowerBadge}`}
+            subtitle={`Average stars customers gave you each week · ${lowerBadge}`}
           />
         )}
       </div>

@@ -49,7 +49,8 @@ describe('ProvidersDirectory', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Providers' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Your saved runners' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /^9 providers/ })).toBeInTheDocument();
-    expect(screen.getByText('Online now', { selector: '.kpi-label' })).toBeInTheDocument();
+    const pulse = document.querySelector('.pv-pulse') as HTMLElement;
+    expect(pulse.textContent).toMatch(/of 9 online now/);
   });
 
   it('only shows Express for providers who are eligible and have switched it on', () => {
@@ -72,10 +73,8 @@ describe('ProvidersDirectory', () => {
     expect(within(card('Eligible On')).getByText(/Express/)).toBeInTheDocument();
     expect(within(card('Not Eligible')).queryByText(/Express/)).toBeNull();
     expect(within(card('Eligible Off')).queryByText(/Express/)).toBeNull();
-    const tile = screen
-      .getByText('Express-ready', { selector: '.kpi-label' })
-      .closest('.kpi-card') as HTMLElement;
-    expect(within(tile).getByText('1')).toBeInTheDocument();
+    const items = [...document.querySelectorAll('.pv-pulse-item')].map((el) => el.textContent);
+    expect(items.some((t) => /^1\s*Express-ready/.test(t ?? ''))).toBe(true);
   });
 
   it('filters by online status, search text and service, with a clearable empty state', () => {

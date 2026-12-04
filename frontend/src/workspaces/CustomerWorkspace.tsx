@@ -20,7 +20,6 @@ import {
   User,
 } from '../types';
 import {
-  areaChartHtml,
   AvatarContent,
   CHAT_MESSAGE_LIMIT,
   ConfirmModalState,
@@ -42,8 +41,8 @@ import {
   SYSTEM_AREAS,
   SYSTEM_SERVICES,
   ThemePickerDropdown,
+  FontPickerDropdown,
   timeAgo,
-  TIME_ZONE,
   useChartTooltip,
   useMobileDrawer,
   useWorkspaceTheme,
@@ -55,8 +54,8 @@ import {
   EmptyNote,
   PageSkeleton,
 } from './workspaceCore';
+import { CustomerOverview } from './CustomerOverview';
 import './workspace.css';
-import { CountUp } from '../components/common/CountUp';
 import { ProvidersDirectory } from './ProvidersDirectory';
 
 type CustomerRoute =
@@ -1130,10 +1129,6 @@ export const CustomerWorkspace: React.FC = () => {
     () => errands.filter((e) => OPEN_STATUSES.includes(e.status)),
     [errands],
   );
-  const pendingErrands = useMemo(
-    () => errands.filter((e) => e.status === 'pending'),
-    [errands],
-  );
   const confirmErrands = useMemo(
     () => errands.filter((e) => e.status === 'completed'),
     [errands],
@@ -1405,423 +1400,31 @@ export const CustomerWorkspace: React.FC = () => {
 
     /* ==================== 1. OVERVIEW ==================== */
     if (routeInfo.route === 'overview') {
-      const savedOnlineCount = savedIds
-        .map((id) => providers.find((p) => p.userId === id))
-        .filter((p) => p?.isAvailable).length;
-
-      const attention: Array<{
-        key: string;
-        tone: string;
-        icon: keyof typeof I;
-        title: string;
-        body: string;
-        label: string;
-        onClick: () => void;
-      }> = [];
-
-      // 1. Handover confirmation - errand is stalled, provider is waiting
-      confirmErrands.forEach((e) => {
-        attention.push({
-          key: `att-conf-${e.id}`,
-          tone: 'warn',
-          icon: 'clock',
-          title: `Confirm the handover for ${parseErrandDescription(e).title}`,
-          body: `${getProviderName(e)} marked it complete ${timeAgo(e.completedAt || e.createdAt)}. Confirming finishes the errand and releases the settlement.`,
-          label: 'Review handover',
-          onClick: () => navigate(`/errands/${e.id}`),
-        });
-      });
-
-      // 2. Upcoming scheduled errand within 24 hours - customer needs to be ready
-      const todayYmd = fmt.ymd.format(new Date());
-      errands
-        .filter((e) => {
-          if (!e.scheduledFor || e.status !== 'accepted') return false;
-          const msUntil = Date.parse(e.scheduledFor) - Date.now();
-          return msUntil > 0 && msUntil <= MS_DAY;
-        })
-        .sort((a, b) => Date.parse(a.scheduledFor!) - Date.parse(b.scheduledFor!))
-        .forEach((e) => {
-          const isToday = fmt.ymd.format(new Date(e.scheduledFor!)) === todayYmd;
-          attention.push({
-            key: `att-sched-${e.id}`,
-            tone: 'warn',
-            icon: 'cal',
-            title: `${parseErrandDescription(e).title} is scheduled for ${isToday ? 'today' : 'tomorrow'}`,
-            body: `${getProviderName(e)} arrives ${fmt.when(e.scheduledFor)}. Make sure you are available or cancel in time.`,
-            label: 'View errand',
-            onClick: () => navigate(`/errands/${e.id}`),
-          });
-        });
-
-      // 3. No provider found yet - pending errand with reply window still open
-      pendingErrands
-        .filter((e) => replyLeftMs(e) > 0)
-        .forEach((e) => {
-          attention.push({
-            key: `att-pend-${e.id}`,
-            tone: '',
-            icon: 'clock',
-            title: `Looking for a provider for ${parseErrandDescription(e).title}`,
-            body: `${getProviderName(e) !== 'Unknown' ? getProviderName(e) : 'A provider'} has ${fmt.dur(replyLeftMs(e))} to accept. You can re-match if no one responds in time.`,
-            label: 'View errand',
-            onClick: () => navigate(`/errands/${e.id}`),
-          });
-        });
-
-      const scheduledRows = errands
-        .filter((e) => e.scheduledFor && e.status === 'accepted')
-        .sort((a, b) => Date.parse(a.scheduledFor!) - Date.parse(b.scheduledFor!));
-
-      const recentFinished = errands
-        .filter((e) => ['completed', 'confirmed', 'cancelled', 'rejected'].includes(e.status))
-        .sort(
-          (a, b) =>
-            Date.parse(b.completedAt || b.createdAt) - Date.parse(a.completedAt || a.createdAt),
-        )
-        .slice(0, 5);
-
-      const eightWeekTotal = weeklySpendSeries.reduce((s, r) => s + r.value, 0);
-      const nonCancelledCount = errands.filter(
-        (e) => e.status !== 'cancelled' && e.status !== 'rejected',
-      ).length;
-
       return (
-        <div className="cust-desk">
-          <header className="desk-header">
-            <div>
-              <div className="desk-context">Nyeri County · Customer · Overview</div>
-              <h1 tabIndex={-1} id="page-h">
-                Karibu tena, {(user?.name || 'Customer').split(' ')[0]}
-              </h1>
-              <p className="desk-sub">Here is where your errands stand today.</p>
-            </div>
-            <div className="desk-header-actions">
-              <span className="desk-date">{fmt.long.format(new Date())}</span>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  setPhotoStatus({ text: '' });
-                  setPhotoModalOpen(true);
-                }}
-              >
-                {customerPhoto ? 'Profile photo' : 'Add photo'}
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => navigate('/errands/new')}
-              >
-                New errand <Icon name="arrow" />
-              </button>
-            </div>
-          </header>
-
-          <div className="kpi-strip" role="group" aria-label="Key figures">
-            <div data-w="">
-              <section className="card kpi-card">
-                <div className="kpi-head">
-                  <span className="kpi-label">Active errands</span>
-                  <span className="kpi-icon">
-                    <Icon name="jobs" />
-                  </span>
-                </div>
-                <div className="kpi-value"><CountUp text={String(activeErrands.length)} /></div>
-                <div className="kpi-foot">
-                  <div className="kpi-foot-left">
-                    <span className="kpi-note">{pendingErrands.length} awaiting a provider</span>
-                  </div>
-                </div>
-              </section>
-            </div>
-
-            <div data-w="">
-              <section className="card kpi-card">
-                <div className="kpi-head">
-                  <span className="kpi-label">Confirm handover</span>
-                  <span className="kpi-icon">
-                    <Icon name="clock" />
-                  </span>
-                </div>
-                <div className="kpi-value"><CountUp text={String(confirmErrands.length)} /></div>
-                <div className="kpi-foot">
-                  <div className="kpi-foot-left">
-                    <span className="kpi-note">
-                      {confirmErrands.length ? 'Finish to release the fee' : 'Nothing waiting'}
-                    </span>
-                  </div>
-                </div>
-              </section>
-            </div>
-
-            <div data-w="">
-              <section className="card kpi-card">
-                <div className="kpi-head">
-                  <span className="kpi-label">Committed this month</span>
-                  <span className="kpi-icon">
-                    <Icon name="money" />
-                  </span>
-                </div>
-                <div className="kpi-value"><span className="cur">KES</span>
-<CountUp text={fmt.n.format(monthCommitted)} /></div>
-                <div className="kpi-foot">
-                  <div className="kpi-foot-left">
-                    <span className="kpi-note">{nonCancelledCount} errands</span>
-                  </div>
-                </div>
-              </section>
-            </div>
-
-            <div data-w="">
-              <section className="card kpi-card">
-                <div className="kpi-head">
-                  <span className="kpi-label">Saved providers</span>
-                  <span className="kpi-icon">
-                    <Icon name="shield" />
-                  </span>
-                </div>
-                <div className="kpi-value"><CountUp text={String(savedIds.length)} /></div>
-                <div className="kpi-foot">
-                  <div className="kpi-foot-left">
-                    <span className="kpi-note">
-                      {savedIds.length ? `${savedOnlineCount} online now` : `${providers.length} available nearby`}
-                    </span>
-                  </div>
-                </div>
-              </section>
-            </div>
-          </div>
-
-          <div className="one-col">
-            <section className="card" aria-labelledby="h-attn">
-              <div className="card-head">
-                <div>
-                  <h2 id="h-attn">Needs your attention</h2>
-                  <p className="sub">Small decisions that keep errands moving</p>
-                </div>
-                <span className="count">{attention.slice(0, 4).length}</span>
-              </div>
-              {attention.length > 0 ? (
-                <div className="attn-stack">
-                  {attention.slice(0, 4).map((item) => (
-                    <div key={item.key} className={`notice ${item.tone}`}>
-                      <span className="notice-icon">
-                        <Icon name={item.icon} />
-                      </span>
-                      <div className="notice-body">
-                        <strong>{item.title}</strong>
-                        <p>{item.body}</p>
-                        <button type="button" className="btn btn-sm" onClick={item.onClick}>
-                          {item.label}
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="state">
-                  <span className="state-icon">
-                    <Icon name="check" />
-                  </span>
-                  <div>
-                    <strong>You are all caught up</strong>
-                    <p>No handovers, upcoming appointments, or pending requests need action.</p>
-                  </div>
-                </div>
-              )}
-            </section>
-
-            <section className="card" aria-labelledby="h-active">
-              <div className="card-head">
-                <div>
-                  <h2 id="h-active">Active errands</h2>
-                  <p className="sub">Requests, appointments and work in hand</p>
-                </div>
-                <button type="button" className="link" onClick={() => navigate('/errands')}>
-                  All errands <Icon name="arrow" />
-                </button>
-              </div>
-              {activeErrands.length > 0 ? (
-                <ul className="desk-list">{activeErrands.map(renderErrandRow)}</ul>
-              ) : (
-                <div className="state">
-                  <span className="state-icon">
-                    <Icon name="sparkle" />
-                  </span>
-                  <div>
-                    <strong>No active errands</strong>
-                    <p>Start a new errand and an available Nyeri provider will reply.</p>
-                  </div>
-                </div>
-              )}
-            </section>
-
-            <section className="card" aria-labelledby="h-schedule">
-              <div className="card-head">
-                <div>
-                  <h2 id="h-schedule">Schedule</h2>
-                  <p className="sub">Appointments in Nairobi time</p>
-                </div>
-                <span className="count">{scheduledRows.length}</span>
-              </div>
-              {scheduledRows.length > 0 ? (
-                <ul className="schedule-list">
-                  {scheduledRows.map((e, i) => {
-                    const d = new Date(e.scheduledFor!);
-                    const day = new Intl.DateTimeFormat('en-GB', {
-                      timeZone: TIME_ZONE,
-                      day: 'numeric',
-                    }).format(d);
-                    const mon = new Intl.DateTimeFormat('en-GB', {
-                      timeZone: TIME_ZONE,
-                      month: 'short',
-                    }).format(d);
-                    return (
-                      <li key={e.id} className={`schedule-row${i === 0 ? ' is-next' : ''}`}>
-                        <span className="sched-date" aria-hidden="true">
-                          <b>{day}</b>
-                          <span>{mon}</span>
-                        </span>
-                        <div className="sched-copy">
-                          <a
-                            className="job-link"
-                            href={`/errands/${e.id}`}
-                            onClick={(ev) => {
-                              ev.preventDefault();
-                              navigate(`/errands/${e.id}`);
-                            }}
-                          >
-                            <strong>{parseErrandDescription(e).title}</strong>
-                            <span className="job-link-label">
-                              View details <Icon name="arrow" />
-                            </span>
-                          </a>
-                          <p>
-                            {getProviderName(e)} · {fmt.when(e.scheduledFor)}
-                          </p>
-                        </div>
-                        {i === 0 ? (
-                          <span className="schedule-next">Next appointment</span>
-                        ) : (
-                          <StatusChipEl status={e.status} />
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <EmptyNote>No upcoming appointments.</EmptyNote>
-              )}
-            </section>
-
-            <section className="card" aria-labelledby="h-spend">
-              <div className="card-head">
-                <div>
-                  <h2 id="h-spend">Spending</h2>
-                  <p className="sub">Errand fees, last 8 weeks</p>
-                </div>
-                <span className="count">KES</span>
-              </div>
-              <div className="trend-grid">
-                <div
-                  className="trend-chart"
-                  dangerouslySetInnerHTML={{
-                    __html: areaChartHtml('Weekly spend', weeklySpendSeries, 'KES', (v) => fmt.kes(v), {
-                      h: 200,
-                    }),
-                  }}
-                />
-                <div className="trend-stats">
-                  <div>
-                    <span>Committed this month</span>
-                    <b className="num">{fmt.kes(monthCommitted)}</b>
-                    <small>Including active errands</small>
-                  </div>
-                  <div>
-                    <span>8-week total</span>
-                    <b className="num">{fmt.kes(eightWeekTotal)}</b>
-                    <small>KES 0 platform booking fee</small>
-                  </div>
-                  <div>
-                    <span>Average per errand</span>
-                    <b className="num">
-                      {fmt.kes(Math.round(eightWeekTotal / Math.max(1, nonCancelledCount)))}
-                    </b>
-                    <small>Direct runner settlement</small>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <section className="card" aria-labelledby="h-activity">
-              <div className="card-head">
-                <div>
-                  <h2 id="h-activity">Recent activity</h2>
-                  <p className="sub">Finished and cancelled errands</p>
-                </div>
-                <button type="button" className="link" onClick={() => navigate('/errands')}>
-                  All errands <Icon name="arrow" />
-                </button>
-              </div>
-              {recentFinished.length > 0 ? (
-                <ul className="desk-list">
-                  {recentFinished.map((e) => {
-                    const parsed = parseErrandDescription(e);
-                    const pName = getProviderName(e);
-                    const rated = hasRated(e);
-                    return (
-                      <li key={e.id} className="activity-row">
-                        <span className="request-avatar" aria-hidden="true">
-                          <AvatarContent name={pName} avatarUrl={getProviderAvatar(e)} />
-                        </span>
-                        <div className="activity-copy">
-                          <div>
-                            <strong>{parsed.title}</strong>
-                            <StatusChipEl status={e.status} />
-                          </div>
-                          <p>
-                            {pName} · <span className="num">{fmt.kes(e.serviceFee)}</span> ·{' '}
-                            {timeAgo(e.completedAt || e.createdAt)}
-                          </p>
-                        </div>
-                        <div className="desk-actions">
-                          <button
-                            type="button"
-                            className="btn"
-                            onClick={() => navigate(`/errands/${e.id}`)}
-                          >
-                            <Icon name="eye" />
-                            Details
-                          </button>
-                          {e.status === 'confirmed' && !rated && e.canRate !== false ? (
-                            <button
-                              type="button"
-                              className="btn btn-primary"
-                              onClick={() => handleOpenRating(e)}
-                            >
-                              Rate provider
-                            </button>
-                          ) : e.status === 'confirmed' || e.status === 'cancelled' ? (
-                            <button
-                              type="button"
-                              className="btn"
-                              onClick={() => handleRebook(e, false)}
-                            >
-                              Book again
-                            </button>
-                          ) : null}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <EmptyNote>No finished errands yet.</EmptyNote>
-              )}
-            </section>
-          </div>
-        </div>
+        <CustomerOverview
+          userId={user?.id || 'anon'}
+          userName={user?.name || 'Customer'}
+          errands={errands}
+          providers={providers}
+          savedIds={savedIds}
+          hasPhoto={Boolean(customerPhoto)}
+          busyId={busyId}
+          weekly={weeklySpendSeries}
+          monthCommitted={monthCommitted}
+          providerName={getProviderName}
+          providerAvatar={getProviderAvatar}
+          hasRated={hasRated}
+          replyLeftMs={replyLeftMs}
+          onNavigate={navigate}
+          onAddPhoto={() => {
+            setPhotoStatus({ text: '' });
+            setPhotoModalOpen(true);
+          }}
+          onConfirmHandover={handleConfirmHandover}
+          onRate={handleOpenRating}
+          onRebook={handleRebook}
+          onRequest={handleRequestProvider}
+        />
       );
     }
 
@@ -3698,6 +3301,7 @@ export const CustomerWorkspace: React.FC = () => {
                     }}
                   />
                   <ThemePickerDropdown themeId={themeId} onSelect={setThemeId} />
+                  <FontPickerDropdown />
                   <button
                     type="button"
                     className="icon-btn"
