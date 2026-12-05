@@ -906,6 +906,63 @@ html[data-nec-workspace="true"] .theme-swatch[data-sample="cornflower-field"] {
   --ch-s4: #3557C2;
   --ch-neutral: #8D92A7;
 }
+
+/* Paper Slate — Clean white, ink & slate */
+html[data-nec-workspace="true"][data-theme="paper-slate"],
+html[data-nec-workspace="true"] .theme-swatch[data-sample="paper-slate"] {
+  color-scheme: light;
+  --canvas: #F8F8F8;
+  --canvas-deep: #F2F2F2;
+  --surface: #FFFFFF;
+  --surface-raised: #FFFFFF;
+  --forest: #FFFFFF;
+  --forest-deep: #F8F8F8;
+  --line: #CBCBCB;
+  --line-soft: #E0DFDF;
+  --line-strong: #AEADAD;
+  --ink: #1A1A1A;
+  --ink-soft: #333333;
+  --muted: #666666;
+  --muted-2: #6B6B6B;
+  --primary: #2D3D49;
+  --pop: #4F6475;
+  --pop-text: #4F6475;
+  --forest-mid: #283640;
+  --rail-ink: #1A1A1A;
+  --rail-muted: #333333;
+  --rail-subtle: #666666;
+  --rail-hover: #F7F6F3;
+  --rail-current: #F2F0EC;
+  --rail-line: #CBCBCB;
+  --rail-tint: #F2F0EC;
+  --rail-accent: #1A1A1A;
+  --lime: #2D3D49;
+  --lime-soft: #EAECED;
+  --pop-soft: #ECEEF0;
+  --chart: #2D3D49;
+  --amber: #B45309;
+  --amber-soft: #FEF3C7;
+  --amber-ink: #78350F;
+  --danger: #BE123C;
+  --danger-soft: #FFE4E6;
+  --danger-on: #FFFFFF;
+  --ok: #047857;
+  --ok-soft: #D1FAE5;
+  --info: #1D4ED8;
+  --info-soft: #DBEAFE;
+  --shadow-card: 0 1px 2px rgba(23, 23, 27, 0.1), 0 3px 10px -2px rgba(23, 23, 27, 0.09);
+  --shadow-float: 0 20px 44px -12px rgba(23, 23, 27, 0.22);
+  --primary-ink: #FFFFFF;
+  --lime-ink: #FFFFFF;
+  --pop-ink: #FFFFFF;
+  --chart-2: #969EA4;
+  --ch-s1: #AFB5BA;
+  --ch-s2: #7D878E;
+  --ch-s3: #202C35;
+  --ch-s5: #D3D6D9;
+  --ch-s4: #2D3D49;
+  --ch-neutral: #9C9C9C;
+}
 /* @generated-themes:end */
 
 html[data-nec-workspace="true"] *,

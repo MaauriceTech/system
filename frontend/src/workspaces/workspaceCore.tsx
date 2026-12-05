@@ -425,6 +425,7 @@ export const FONTS = [
   { id: 'lora', name: 'Lora', family: 'Lora', note: 'Elegant serif' },
   { id: 'oswald', name: 'Oswald', family: 'Oswald', note: 'Tall, bold headlines' },
   { id: 'comfortaa', name: 'Comfortaa', family: 'Comfortaa', note: 'Rounded, playful' },
+  { id: 'poppins', name: 'Poppins', family: 'Poppins', note: 'Geometric, friendly' },
 ] as const;
 export type WorkspaceFontId = (typeof FONTS)[number]['id'];
 const DEFAULT_FONT: WorkspaceFontId = 'inter';

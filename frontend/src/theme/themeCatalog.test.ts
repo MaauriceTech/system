@@ -8,8 +8,8 @@ import {
 } from './themeCatalog';
 
 describe('theme catalogue', () => {
-  it('offers 15 themes with Flamingo Noir first and as the default', () => {
-    expect(THEME_CATALOG).toHaveLength(15);
+  it('offers 16 themes with Flamingo Noir first and as the default', () => {
+    expect(THEME_CATALOG).toHaveLength(16);
     expect(THEME_CATALOG[0].id).toBe('flamingo-noir');
     expect(WORKSPACE_DEFAULT_THEME).toBe('flamingo-noir');
     expect(PUBLIC_DEFAULT_THEME).toBe('flamingo-noir');
@@ -17,7 +17,7 @@ describe('theme catalogue', () => {
       (acc, t) => ({ ...acc, [t.group]: (acc[t.group] ?? 0) + 1 }),
       {},
     );
-    expect(groups).toEqual({ dusk: 5, oled: 4, light: 6 });
+    expect(groups).toEqual({ dusk: 5, oled: 4, light: 7 });
   });
 
   it('gives every theme a primary and a distinct matching secondary accent', () => {

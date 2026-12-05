@@ -205,7 +205,7 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
     expect(themeTrigger).toBeTruthy();
     fireEvent.click(themeTrigger);
     await waitFor(() => {
-      expect(document.querySelectorAll('[data-theme-choice]').length).toBe(15);
+      expect(document.querySelectorAll('[data-theme-choice]').length).toBe(16);
     });
 
     // Retired themes (all earlier sets) are gone; Flamingo Noir is back as theme one
@@ -229,8 +229,8 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
       expect(document.querySelector(`[data-theme-choice="${oldTheme}"]`)).toBeNull();
     }
 
-    // 15 themes: Flamingo Noir + 5 soft dark + 3 true black + 6 light, each one colour family
-    expect(document.querySelectorAll('[data-theme-choice]').length).toBe(15);
+    // 16 themes: Flamingo Noir + 5 soft dark + 3 true black + 7 light, each one colour family
+    expect(document.querySelectorAll('[data-theme-choice]').length).toBe(16);
     for (const nextTheme of [
       'flamingo-noir',
       'lamu-lagoon',
@@ -247,6 +247,7 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
       'marigold-sun',
       'sage-linen',
       'cornflower-field',
+      'paper-slate',
     ]) {
       const btn = document.querySelector(`[data-theme-choice="${nextTheme}"]`) as HTMLButtonElement;
       expect(btn).toBeTruthy();

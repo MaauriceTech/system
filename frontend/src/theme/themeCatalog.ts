@@ -18,6 +18,7 @@ export const THEME_CATALOG = [
   { id: 'marigold-sun', name: 'Marigold Sun', tone: 'Butter paper, marigold & bronze', group: 'light', primary: '#8A5A00', primaryInk: '#FFFFFF', pop: '#613F00' },
   { id: 'sage-linen', name: 'Sage Linen', tone: 'Sage paper, olive & fern', group: 'light', primary: '#4A6328', primaryInk: '#FFFFFF', pop: '#34451C' },
   { id: 'cornflower-field', name: 'Cornflower Field', tone: 'Periwinkle paper, cornflower & sky', group: 'light', primary: '#3557C2', primaryInk: '#FFFFFF', pop: '#253D88' },
+  { id: 'paper-slate', name: 'Paper Slate', tone: 'Clean white, ink & slate', group: 'light', primary: '#2D3D49', primaryInk: '#FFFFFF', pop: '#4F6475' },
 ] as const satisfies ReadonlyArray<{
   id: string;
   name: string;
