@@ -29,6 +29,10 @@
 @import '@fontsource/comfortaa/latin-500.css';
 @import '@fontsource/comfortaa/latin-600.css';
 @import '@fontsource/comfortaa/latin-700.css';
+@import '@fontsource/poppins/latin-400.css';
+@import '@fontsource/poppins/latin-500.css';
+@import '@fontsource/poppins/latin-600.css';
+@import '@fontsource/poppins/latin-700.css';
 
 html[data-nec-workspace='true'][data-font='roboto-mono'] {
   --font-display: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -65,6 +69,10 @@ html[data-nec-workspace='true'][data-font='oswald'] {
 html[data-nec-workspace='true'][data-font='comfortaa'] {
   --font-display: 'Comfortaa', ui-sans-serif, system-ui, sans-serif;
   --font-body: 'Comfortaa', ui-sans-serif, system-ui, sans-serif;
+}
+html[data-nec-workspace='true'][data-font='poppins'] {
+  --font-display: 'Poppins', ui-sans-serif, system-ui, sans-serif;
+  --font-body: 'Poppins', ui-sans-serif, system-ui, sans-serif;
 }
 html[data-nec-workspace='true'][data-font='playwrite'] body {
   font-size: 12.5px;

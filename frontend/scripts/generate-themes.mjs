@@ -194,6 +194,36 @@ const THEMES = [
     base: '#8C9BD0',
     primary: '#3557C2',
   },
+  // Clean white & slate — modelled on a plain productivity dashboard (white cards, grey page,
+  // near-black text, warm beige selection). Lines are still enforced below so cards stay visible.
+  {
+    id: 'paper-slate',
+    name: 'Paper Slate',
+    tone: 'Clean white, ink & slate',
+    group: 'light',
+    base: '#8F8B84',
+    primary: '#2D3D49',
+    pop: '#4F6475',
+    exact: {
+      canvas: '#F8F8F8',
+      'canvas-deep': '#F2F2F2',
+      surface: '#FFFFFF',
+      'surface-raised': '#FFFFFF',
+      forest: '#FFFFFF',
+      'forest-deep': '#F8F8F8',
+      ink: '#1A1A1A',
+      'ink-soft': '#333333',
+      muted: '#666666',
+      'muted-2': '#6B6B6B',
+      'rail-ink': '#1A1A1A',
+      'rail-muted': '#333333',
+      'rail-subtle': '#666666',
+      'rail-hover': '#F7F6F3',
+      'rail-current': '#F2F0EC',
+      'rail-tint': '#F2F0EC',
+      'rail-accent': '#1A1A1A',
+    },
+  },
 ];
 
 const WORKSPACE_DEFAULT = 'flamingo-noir';
