@@ -5,8 +5,17 @@ import {
   LazyProviderEarningsOverviewChart,
 } from '../components/analytics/LazyDashboards';
 import { BrandLogo } from '../components/common/BrandLogo';
+import { CountUp } from '../components/common/CountUp';
+import { motionAllowed } from '../components/common/motion';
 import { mockApi } from '../services/mockApi';
 import { realtime } from '../services/realtime';
+import { requestDueMs } from '../services/rules/lifecycle';
+import {
+  CUSTOMER_REPORT_CATEGORIES,
+  HANDBACK_REASONS,
+  handbackIsFree,
+  startState,
+} from '../services/rules/conduct';
 import { normalizeKenyanPhone } from '../services/rules/validation';
 import { useAppStore } from '../store';
 import {
@@ -21,6 +30,7 @@ import {
   ServiceType,
   SupportTicket,
   User,
+  StrikeSummary,
 } from '../types';
 import {
   AUTO_CONFIRM_HOURS,
@@ -29,6 +39,7 @@ import {
   CHAT_MESSAGE_LIMIT,
   COMMISSION_BLOCK_LIMIT_KES,
   COMMISSION_RATE,
+  COMMISSION_REMIND_KES,
   COMMISSION_WARN_KES,
   ConfirmModalState,
   cropProfilePhotoToDataUrl,
@@ -49,7 +60,6 @@ import {
   PROFILE_PHOTO_MAX_BYTES,
   PROFILE_PHOTO_TYPES,
   ProfilePhotoEditor,
-  REPLY_WINDOW_MIN,
   SYSTEM_AREAS,
   SYSTEM_SERVICES,
   ThemePickerDropdown,
@@ -59,6 +69,8 @@ import {
   useWorkspaceTheme,
   useWorkspaceToasts,
   WorkspaceConfirmDialog,
+  ReasonDialog,
+  type ReasonDialogState,
   WorkspaceNoticeItem,
   WorkspaceSupportDesk,
   WorkspaceToastRegion,
@@ -66,6 +78,8 @@ import {
 } from './workspaceCore';
 import './workspace.css';
 import { ProviderOverview } from './ProviderOverview';
+import { StrikeNotice, StrikeRecord } from './StrikePanels';
+import { strikeDay } from './strikeDates';
 
 type ProviderRoute =
   | 'overview'
@@ -107,10 +121,7 @@ function isChatThreadStatus(status: string): boolean {
 }
 
 function requestExpiresMs(e: Errand): number {
-  return (
-    Date.parse(e.createdAt) +
-    (e.urgency === 'express' ? REPLY_WINDOW_MIN.express : REPLY_WINDOW_MIN.standard) * MS_MIN
-  );
+  return requestDueMs(e);
 }
 
 function isRequestOpen(e: Errand): boolean {
@@ -212,6 +223,9 @@ export const ProviderWorkspace: React.FC = () => {
   const [isEditingListing, setIsEditingListing] = useState<boolean>(false);
   const [errands, setErrands] = useState<Errand[]>([]);
   const [stats, setStats] = useState<ProviderStats | null>(null);
+  const [strikes, setStrikes] = useState<StrikeSummary | null>(null);
+  const strikeExpressOffUntil =
+    strikes?.expressOffUntil && Date.parse(strikes.expressOffUntil) > Date.now() ? strikes.expressOffUntil : null;
   const [commission, setCommission] = useState<{
     commissionOwed: number;
     commissionBlocked: boolean;
@@ -226,6 +240,7 @@ export const ProviderWorkspace: React.FC = () => {
   const [jobFilter, setJobFilter] = useState<JobFilter>('open');
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [confirmModal, setConfirmModal] = useState<ConfirmModalState | null>(null);
+  const [reasonModal, setReasonModal] = useState<ReasonDialogState | null>(null);
 
   // Job detail state
   const [jobDetailData, setJobDetailData] = useState<{
@@ -321,6 +336,29 @@ export const ProviderWorkspace: React.FC = () => {
 
   // Statement date filter
   const [stmtFrom, setStmtFrom] = useState('');
+  const [moneyTab, setMoneyTab] = useState<'statement' | 'payments'>('statement');
+  const [paymentsShown, setPaymentsShown] = useState(10);
+  // Earnings page: ring and bar start empty and fill in when the page opens (like the stat count-ups)
+  const [moneyFilled, setMoneyFilled] = useState(false);
+  const onMoneyPage = routeInfo.route === 'commission';
+  useEffect(() => {
+    if (!onMoneyPage) {
+      setMoneyFilled(false);
+      return;
+    }
+    if (!motionAllowed()) {
+      setMoneyFilled(true);
+      return;
+    }
+    let f2 = 0;
+    const f1 = window.requestAnimationFrame(() => {
+      f2 = window.requestAnimationFrame(() => setMoneyFilled(true));
+    });
+    return () => {
+      window.cancelAnimationFrame(f1);
+      window.cancelAnimationFrame(f2);
+    };
+  }, [onMoneyPage]);
   const [stmtTo, setStmtTo] = useState('');
   const [stmtError, setStmtError] = useState('');
 
@@ -382,16 +420,18 @@ export const ProviderWorkspace: React.FC = () => {
       setSupportTickets(ticketRows);
 
       if (savedExists) {
-        const [errandRows, commRes, statsRes] = await Promise.all([
+        const [errandRows, commRes, statsRes, strikeRes] = await Promise.all([
           mockApi.listMyErrands().catch(() => [] as Errand[]),
           mockApi
             .getCommission()
             .catch(() => ({ commissionOwed: prof?.commissionOwed || 0, commissionBlocked: prof?.commissionBlocked || false, threshold: 500, payments: [] })),
           mockApi.getProviderStats().catch(() => null),
+          mockApi.getMyStrikes().catch(() => null),
         ]);
         setErrands(errandRows);
         setCommission(commRes);
         setStats(statsRes);
+        setStrikes(strikeRes);
       }
       setError(null);
     } catch (err) {
@@ -630,6 +670,9 @@ export const ProviderWorkspace: React.FC = () => {
     : owedKes >= COMMISSION_WARN_KES
       ? 'warn'
       : 'ok';
+  // Gentle "halfway" reminder between KES 250 and 400.
+  const commRemind = !isBlocked && owedKes >= COMMISSION_REMIND_KES && owedKes < COMMISSION_WARN_KES;
+  const commToGoKes = Math.max(0, COMMISSION_BLOCK_LIMIT_KES - owedKes);
 
   // Weekly chart series (8 weeks)
   const weeklyNetSeries = useMemo(() => {
@@ -766,7 +809,7 @@ export const ProviderWorkspace: React.FC = () => {
   const handleRequestVerification = () => {
     setConfirmModal({
       title: 'Request Express approval?',
-      body: 'County operations will review your listing and track record so you can accept urgent 30-minute Express errands before reaching 5 rated errands.',
+      body: 'County operations will review your listing and track record so you can accept urgent Express errands (15-minute reply) before reaching 5 rated errands.',
       okLabel: 'Request Express',
       danger: false,
       onConfirm: async () => {
@@ -784,10 +827,133 @@ export const ProviderWorkspace: React.FC = () => {
     });
   };
 
+  const refreshJob = async (e: Errand) => {
+    await loadWorkspace(true);
+    if (routeInfo.route === 'job') {
+      const refreshed = await mockApi.getErrand(e.id);
+      setJobDetailData({ errand: refreshed.errand, customer: refreshed.customer });
+    }
+  };
+
+  /** C: give an accepted errand back. Free for 10 min (or until 2 h before a Scheduled start). */
+  const handleHandBack = (e: Errand, name?: string) => {
+    const first = (name || customerNameOf(e)).split(' ')[0];
+    const free = handbackIsFree(e);
+    setReasonModal({
+      kicker: 'Hand back errand',
+      title: `Can't do ${first}'s errand?`,
+      body: free
+        ? `Handing back now is free. ${first} is told straight away and can pick another runner.`
+        : `You accepted this a while ago, so ${first} may be counting on you. You can still hand it back. It's noted on your record and ${first} can pick another runner. You can't hand back after you tap Start.`,
+      reasons: HANDBACK_REASONS,
+      okLabel: 'Hand back',
+      withNote: true,
+      notePlaceholder: 'Optional details for the Nyeri team',
+      onSubmit: async (reason, note) => {
+        try {
+          setBusyKey(`handback-${e.id}`);
+          await mockApi.updateErrandStatus(e.id, 'handback', { reason, ...(note ? { note } : {}) });
+          toast(`Errand handed back. ${first} has been told.`);
+          await refreshJob(e);
+        } catch (err) {
+          toast((err as AppError)?.message || 'Could not hand back the errand.', true);
+        } finally {
+          setBusyKey(null);
+        }
+      },
+    });
+  };
+
+  /** H: runner reports the customer (from Accept until 7 days after confirmation). */
+  const handleReportCustomer = (e: Errand, name?: string) => {
+    const first = (name || customerNameOf(e)).split(' ')[0];
+    setReasonModal({
+      kicker: 'Report customer',
+      title: `Report a problem with ${first}`,
+      body: 'The Nyeri team reviews every report within 48 hours. The customer is not told who reported them.',
+      reasons: CUSTOMER_REPORT_CATEGORIES,
+      okLabel: 'Send report',
+      withNote: true,
+      noteRequired: true,
+      notePlaceholder: 'Describe what happened (10–500 characters)',
+      onSubmit: async (category, note) => {
+        try {
+          await mockApi.reportErrand(e.id, note, category);
+          toast('Report sent. The team will review it within 48 hours.');
+        } catch (err) {
+          toast((err as AppError)?.message || 'Could not send the report.', true);
+          throw err;
+        }
+      },
+    });
+  };
+
   const handleJobAction = async (
     e: Errand,
     action: 'accept' | 'reject' | 'start',
-  ) => {
+    skipCrossCheck = false,
+  ): Promise<void> => {
+    if (action === 'accept' && isBlocked) {
+      setConfirmModal({
+        title: 'Settle your commission first',
+        body: `You owe ${fmt.kes(owedKes)} in commission. At ${fmt.kes(COMMISSION_BLOCK_LIMIT_KES)} or more your listing is paused and you can't accept new errands. Pay before this request times out and you can still accept it. Errands you already accepted can still be started and finished.`,
+        okLabel: `Pay ${fmt.kes(owedKes)} with M-Pesa`,
+        cancelLabel: 'Not now',
+        danger: false,
+        onConfirm: async () => {
+          openPayDialog();
+        },
+      });
+      return;
+    }
+    if (action === 'accept' && strikes?.hidden) {
+      setConfirmModal({
+        title: 'Your listing is paused',
+        body: strikes.pausedUntil
+          ? `You have ${strikes.activeCount} strikes, so you can't accept new errands until at least ${strikeDay(strikes.pausedUntil)}${strikes.reviewPending ? ', and then until the Nyeri team has reviewed your account' : ''}. Errands you already accepted can still be finished.`
+          : `You can't accept new errands until the Nyeri team finishes reviewing your account. Errands you already accepted can still be finished.`,
+        okLabel: 'See my record',
+        cancelLabel: 'Close',
+        danger: false,
+        onConfirm: async () => {
+          navigate('/provider/performance#strikes');
+        },
+      });
+      return;
+    }
+    if (action === 'accept' && e.urgency === 'express' && profile && !profile.expressEligible) {
+      setConfirmModal({
+        title: 'Express is no longer available to you',
+        body: strikes?.expressOffUntil
+          ? `You have ${strikes.activeCount} strikes, so Express is off until ${strikeDay(strikes.expressOffUntil)}. ${customerNameOf(e)} can choose another runner. Standard requests are not affected and Express comes back automatically.`
+          : `You no longer have Express, so you can't accept Express requests. ${customerNameOf(e)} can choose another runner. Standard requests are not affected.`,
+        infoOnly: true,
+      });
+      return;
+    }
+    if (action === 'accept' && !skipCrossCheck) {
+      // Commission is added when the customer confirms, so count errands already on the go.
+      const commOf = (x: Errand) => x.commissionAmount ?? Math.floor((x.serviceFee + 5) / 10);
+      const onTheGoKes = errands
+        .filter((x) => ['accepted', 'in_progress', 'completed'].includes(x.status))
+        .reduce((s, x) => s + commOf(x), 0);
+      if (owedKes + onTheGoKes + commOf(e) >= COMMISSION_BLOCK_LIMIT_KES) {
+        setConfirmModal({
+          title: 'Nice one!',
+          body: `This errand takes you past ${fmt.kes(COMMISSION_BLOCK_LIMIT_KES)}. Clear it first to stay listed.`,
+          okLabel: `Pay ${fmt.kes(owedKes)} with M-Pesa`,
+          cancelLabel: 'Accept anyway',
+          danger: false,
+          onConfirm: async () => {
+            openPayDialog();
+          },
+          onCancel: async () => {
+            await handleJobAction(e, 'accept', true);
+          },
+        });
+        return;
+      }
+    }
     if (action === 'reject') {
       setConfirmModal({
         title: 'Decline this request?',
@@ -1082,12 +1248,20 @@ export const ProviderWorkspace: React.FC = () => {
 
   const noticeItems = useMemo((): WorkspaceNoticeItem[] => {
     const items: WorkspaceNoticeItem[] = [];
-    if (commLevel !== 'ok') {
+    if (commLevel !== 'ok' || commRemind) {
       items.push({
         id: 'comm-warn',
         icon: 'alert',
-        title: isBlocked ? 'Listing is paused' : 'Commission is close to the pause limit',
-        detail: `${fmt.kes(owedKes)} outstanding. Settle via M-Pesa.`,
+        title: isBlocked
+          ? 'Listing paused · no new errands'
+          : commRemind
+            ? `Halfway there: ${fmt.kes(owedKes)} owed.`
+            : `${fmt.kes(commToGoKes)} to go before your listing pauses.`,
+        detail: isBlocked
+          ? `${fmt.kes(owedKes)} owed. Settle via M-Pesa to be listed and accept requests again.`
+          : commRemind
+            ? 'Clear it anytime.'
+            : 'Clear it now.',
         onSelect: () => navigate('/provider/commission'),
       });
     }
@@ -1118,7 +1292,7 @@ export const ProviderWorkspace: React.FC = () => {
         });
       });
     return items.slice(0, 6);
-  }, [commLevel, isBlocked, owedKes, pendingRequests, errands, navigate]);
+  }, [commLevel, commRemind, commToGoKes, isBlocked, owedKes, pendingRequests, errands, navigate]);
 
   const avatarContent = (
     <AvatarContent name={user?.name || 'Provider'} avatarUrl={profilePhoto} />
@@ -1157,8 +1331,8 @@ export const ProviderWorkspace: React.FC = () => {
       {
         id: 'commission',
         path: '/provider/commission',
-        label: 'Commission',
-        short: 'Pay',
+        label: 'Earnings',
+        short: 'Money',
         icon: 'money',
       },
       {
@@ -1184,7 +1358,7 @@ export const ProviderWorkspace: React.FC = () => {
     jobs: 'Jobs',
     job: 'Job details',
     chat: 'Chat',
-    commission: 'Commission',
+    commission: 'Earnings',
     performance: 'Performance',
     listing: 'My listing',
     support: 'Support',
@@ -1262,6 +1436,8 @@ export const ProviderWorkspace: React.FC = () => {
           isUpcoming={isUpcomingAppointment}
           owedKes={owedKes}
           commLevel={commLevel}
+          commRemind={commRemind}
+          strikeNotice={<StrikeNotice summary={strikes} onOpen={() => navigate('/provider/performance#strikes')} />}
           blockLimitKes={COMMISSION_BLOCK_LIMIT_KES}
           busyKey={busyKey}
           customerName={customerNameOf}
@@ -1300,6 +1476,7 @@ export const ProviderWorkspace: React.FC = () => {
           expressEligible={!!profile?.expressEligible}
           acceptsExpress={!!profile?.acceptsExpress}
           verificationRequested={!!profile?.verificationRequested}
+          expressOffUntil={strikeExpressOffUntil}
           expressBusy={busyKey === 'express' || busyKey === 'verify'}
           onRequestExpress={handleRequestVerification}
           onToggleExpress={() => void handleToggleExpress()}
@@ -1344,6 +1521,23 @@ export const ProviderWorkspace: React.FC = () => {
               </p>
             </div>
           </div>
+
+          {isBlocked && (
+            <div className="limit-banner" role="status">
+              <Icon name="alert" />
+              <div>
+                <strong>Your listing is paused and you can&rsquo;t accept new errands</strong>
+                <p>
+                  You owe {fmt.kes(owedKes)} in commission (limit {fmt.kes(COMMISSION_BLOCK_LIMIT_KES)}). Customers
+                  can&rsquo;t find or request you until it is paid. Errands you already accepted can still be
+                  started and finished.
+                </p>
+              </div>
+              <button type="button" className="btn btn-primary" onClick={openPayDialog}>
+                Pay {fmt.kes(owedKes)}
+              </button>
+            </div>
+          )}
 
           <div
             style={{
@@ -1616,11 +1810,11 @@ export const ProviderWorkspace: React.FC = () => {
                 <div className="promise-list">
                   <div className="promise-row">
                     <span>Express window</span>
-                    <b>30 minutes</b>
+                    <b>15 minutes</b>
                   </div>
                   <div className="promise-row">
                     <span>Standard window</span>
-                    <b>12 hours</b>
+                    <b>1 h 30 min</b>
                   </div>
                   <div className="promise-row">
                     <span>Auto-confirm</span>
@@ -1685,6 +1879,15 @@ export const ProviderWorkspace: React.FC = () => {
 
       const st = effectiveStatus(e);
       const pending = st === 'pending';
+      const jobStart = startState({ ...e, status: st as Errand['status'] });
+      // H: runners can report the customer from Accept until 7 days after confirmation.
+      const reportableUntil =
+        st === 'confirmed' || (st === 'cancelled' && e.endedBy === 'provider')
+          ? new Date(e.completedAt ?? e.createdAt).getTime() + 7 * 86_400_000
+          : null;
+      const canReportCustomer =
+        ['accepted', 'in_progress', 'completed'].includes(st) ||
+        (reportableUntil !== null && Date.now() <= reportableUntil);
       const cName = jobDetailData?.customer?.name || customerNameOf(e);
       const cPhone = jobDetailData?.customer?.phone || '';
       const canSeeContact = ['accepted', 'in_progress', 'completed'].includes(st);
@@ -1851,6 +2054,25 @@ export const ProviderWorkspace: React.FC = () => {
                 </p>
               </section>
 
+              {st === 'accepted' && jobStart.due && (
+                <div className={`start-banner${jobStart.overdue ? ' is-late' : ''}`} role="status">
+                  <div>
+                    <b>
+                      {jobStart.overdue
+                        ? `You're late to start. ${cName.split(' ')[0]} has been told`
+                        : `Start by ${fmt.when(jobStart.due)}`}
+                    </b>
+                    <span className="note">
+                      {jobStart.overdue
+                        ? 'Tap Start errand as soon as you set off, or hand it back so they can pick someone else.'
+                        : handbackIsFree(e)
+                          ? "Tap Start errand when you set off. If you can't make it, hand it back now. It's free."
+                          : 'Tap Start errand when you set off.'}
+                    </span>
+                  </div>
+                </div>
+              )}
+
               <div className="detail-actions">
                 {pending && (
                   <>
@@ -1906,6 +2128,21 @@ export const ProviderWorkspace: React.FC = () => {
                     }}
                   >
                     Mark completed
+                  </button>
+                )}
+                {st === 'accepted' && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost-danger"
+                    disabled={busyKey === `handback-${e.id}`}
+                    onClick={() => handleHandBack(e, cName)}
+                  >
+                    Hand back
+                  </button>
+                )}
+                {canReportCustomer && (
+                  <button type="button" className="btn btn-ghost-danger" onClick={() => handleReportCustomer(e, cName)}>
+                    Report customer
                   </button>
                 )}
                 <button
@@ -2185,11 +2422,19 @@ export const ProviderWorkspace: React.FC = () => {
 
     /* ==================== 5. COMMISSION ==================== */
     if (routeInfo.route === 'commission') {
+      const stmtTotals = filteredStatementRows.reduce(
+        (acc, r) => ({
+          gross: acc.gross + r.gross,
+          commission: acc.commission + r.commission,
+          net: acc.net + r.net,
+        }),
+        { gross: 0, commission: 0, net: 0 },
+      );
       const pct = Math.min(100, Math.round((owedKes / COMMISSION_BLOCK_LIMIT_KES) * 100));
       const C = 326.73;
       const offset = C - (C * pct) / 100;
       const statusText = isBlocked
-        ? 'Your listing is paused until this is settled.'
+        ? "Your listing is paused and you can't accept new errands until this is settled. Errands already accepted can be finished."
         : commLevel === 'warn'
           ? 'You are close to the visibility limit.'
           : owedKes === 0
@@ -2200,12 +2445,12 @@ export const ProviderWorkspace: React.FC = () => {
         <>
           <div className="page-head">
             <div>
-              <div className="eyebrow">The ledger</div>
+              <div className="eyebrow">Your money</div>
               <h1 className="page-title" tabIndex={-1} id="page-h">
-                Commission
+                Earnings
               </h1>
               <p className="masthead-sub">
-                Review your running 10% platform balance and settle via M-Pesa STK Push.
+                What you earned, what you owe in 10% commission, and every M-Pesa payment, in one place.
               </p>
             </div>
             <button
@@ -2228,7 +2473,7 @@ export const ProviderWorkspace: React.FC = () => {
               <section className="card page-enter" aria-labelledby="h-balance">
                 <div className="card-head">
                   <div>
-                    <h2 id="h-balance">Amount outstanding</h2>
+                    <h2 id="h-balance">Commission owed</h2>
                     <p className="sub">Updated when a customer confirms an errand</p>
                   </div>
                   <span
@@ -2262,7 +2507,7 @@ export const ProviderWorkspace: React.FC = () => {
                         letterSpacing: '-.03em',
                       }}
                     >
-                      {fmt.kes(owedKes)}
+                      <CountUp text={fmt.kes(owedKes)} />
                     </div>
                     <div className="money-status">
                       <i className={commLevel === 'ok' ? '' : commLevel} />
@@ -2278,11 +2523,13 @@ export const ProviderWorkspace: React.FC = () => {
                         cy="60"
                         r="52"
                         strokeDasharray={C}
-                        strokeDashoffset={offset}
+                        strokeDashoffset={moneyFilled ? offset : C}
                       />
                     </svg>
                     <div className="gauge-center">
-                      <b className="num">{pct}%</b>
+                      <b className="num">
+                        <CountUp text={`${pct}%`} />
+                      </b>
                       <span>of {fmt.kes(COMMISSION_BLOCK_LIMIT_KES)}</span>
                     </div>
                   </div>
@@ -2294,11 +2541,11 @@ export const ProviderWorkspace: React.FC = () => {
                     role="img"
                     aria-label={`${fmt.kes(owedKes)} of the ${fmt.kes(COMMISSION_BLOCK_LIMIT_KES)} limit`}
                   >
-                    <span style={{ width: `${pct}%` }} />
+                    <span style={{ width: `${moneyFilled ? pct : 0}%` }} />
                   </div>
                   <div className="meter-legend num">
                     <span>KES 0</span>
-                    <span>Hidden from customers at {fmt.kes(COMMISSION_BLOCK_LIMIT_KES)}</span>
+                    <span>Listing paused at {fmt.kes(COMMISSION_BLOCK_LIMIT_KES)}</span>
                   </div>
                 </div>
 
@@ -2323,17 +2570,201 @@ export const ProviderWorkspace: React.FC = () => {
                 </div>
               </section>
 
-              <section className="card" aria-labelledby="h-hist" style={{ padding: 24 }}>
+              <section className="card money-tabs" aria-label="Statement and payments" style={{ padding: 24 }}>
+                <div className="seg money-seg" role="tablist" aria-label="Choose view">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={moneyTab === 'statement'}
+                    aria-pressed={moneyTab === 'statement'}
+                    onClick={() => setMoneyTab('statement')}
+                  >
+                    Statement
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={moneyTab === 'payments'}
+                    aria-pressed={moneyTab === 'payments'}
+                    onClick={() => setMoneyTab('payments')}
+                  >
+                    M-Pesa payments
+                    <span className="seg-count">{commission.payments.length}</span>
+                  </button>
+                </div>
+
+                {moneyTab === 'statement' ? (
+                  <div className="statement" role="tabpanel">
                 <div className="card-head">
                   <div>
-                    <h2 id="h-hist">Payment history</h2>
-                    <p className="sub">M-Pesa STK Push settlements and receipts</p>
+                    <h2 id="statement-heading">Weekly statement</h2>
+                    <p className="sub">
+                      Fees from confirmed errands, week by week. Filter by date or download for your records.
+                    </p>
                   </div>
-                  <span className="state-icon" style={{ width: 38, height: 38, borderRadius: 12 }}>
-                    <Icon name="receipt" />
-                  </span>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={!filteredStatementRows.length}
+                    onClick={() => {
+                      const csv = [
+                        'Week starting,Gross fees (KES),Commission accrued (KES),Net earnings (KES)',
+                        ...filteredStatementRows.map((r) =>
+                          [r.date, r.gross, r.commission, r.net].join(','),
+                        ),
+                      ].join('\r\n');
+                      downloadTextFile('nyeri-earnings-statement.csv', csv + '\r\n', 'text/csv;charset=utf-8');
+                    }}
+                  >
+                    <Icon name="receipt" /> Download CSV
+                  </button>
                 </div>
+
+                <form
+                  className="statement-form"
+                  onSubmit={(ev) => {
+                    ev.preventDefault();
+                    if (stmtFrom && stmtTo && stmtFrom > stmtTo) {
+                      setStmtError('The end date must be on or after the start date.');
+                      return;
+                    }
+                    setStmtError('');
+                  }}
+                >
+                  <label>
+                    From{' '}
+                    <input
+                      className="input"
+                      type="date"
+                      value={stmtFrom}
+                      onChange={(ev) => {
+                        const next = ev.target.value;
+                        setStmtFrom(next);
+                        if (next && stmtTo && next > stmtTo) {
+                          setStmtError('The end date must be on or after the start date.');
+                        } else {
+                          setStmtError('');
+                        }
+                      }}
+                    />
+                  </label>
+                  <label>
+                    To{' '}
+                    <input
+                      className="input"
+                      type="date"
+                      value={stmtTo}
+                      onChange={(ev) => {
+                        const next = ev.target.value;
+                        setStmtTo(next);
+                        if (stmtFrom && next && stmtFrom > next) {
+                          setStmtError('The end date must be on or after the start date.');
+                        } else {
+                          setStmtError('');
+                        }
+                      }}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      setStmtFrom('');
+                      setStmtTo('');
+                      setStmtError('');
+                    }}
+                  >
+                    Reset dates
+                  </button>
+                </form>
+                {stmtError && (
+                  <p className="statement-error" role="alert">
+                    {stmtError}
+                  </p>
+                )}
+
+                <div aria-live="polite">
+                  {filteredStatementRows.length === 0 ? (
+                    <p className="note statement-range">
+                      No earnings posted in this date range. Current commission due:{' '}
+                      <b>{fmt.kes(owedKes)}</b>.
+                    </p>
+                  ) : (() => {
+                    const hasEstimatedStmt = filteredStatementRows.some((r) => r.isEstimated);
+                    return (
+                      <>
+                        <p className="note statement-range">
+                          {filteredStatementRows.length} weekly{' '}
+                          {filteredStatementRows.length === 1 ? 'entry' : 'entries'} · week starting Monday.
+                          {hasEstimatedStmt
+                            ? ' Rows marked est. reconstruct gross & commission from net earnings where older errands sit outside the loaded list.'
+                            : ''}
+                        </p>
+                        <dl className="statement-totals">
+                          <div>
+                            <dt>Gross fees</dt>
+                            <dd className="num">
+                              <CountUp text={fmt.kes(stmtTotals.gross)} />
+                            </dd>
+                          </div>
+                          <div>
+                            <dt>Commission accrued</dt>
+                            <dd className="num">
+                              <CountUp text={fmt.kes(stmtTotals.commission)} />
+                            </dd>
+                          </div>
+                          <div>
+                            <dt>You kept</dt>
+                            <dd className="num">
+                              <CountUp text={fmt.kes(stmtTotals.net)} />
+                            </dd>
+                          </div>
+                        </dl>
+                        <div className="table-wrap">
+                          <table className="table num">
+                            <thead>
+                              <tr>
+                                <th scope="col">Week starting</th>
+                                <th scope="col">Gross fees</th>
+                                <th scope="col">Commission</th>
+                                <th scope="col">You kept</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {filteredStatementRows.map((r) => (
+                                <tr key={r.date}>
+                                  <td>
+                                    <time dateTime={r.date}>{r.label}</time>
+                                  </td>
+                                  <td>
+                                    {fmt.kes(r.gross)}
+                                    {r.isEstimated ? ' (est.)' : ''}
+                                  </td>
+                                  <td>
+                                    {fmt.kes(r.commission)}
+                                    {r.isEstimated ? ' (est.)' : ''}
+                                  </td>
+                                  <td>{fmt.kes(r.net)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </>
+                    );
+                  })()}
+                </div>
+                  </div>
+                ) : (
+                  <div role="tabpanel">
+                    <div className="card-head">
+                      <div>
+                        <h2 id="h-hist">M-Pesa payments</h2>
+                        <p className="sub">Commission settlements by STK Push, newest first. Tap a receipt to download it.</p>
+                      </div>
+                    </div>
                 {commission.payments.length > 0 ? (
+                  <>
                   <div className="table-wrap">
                     <table className="table num">
                       <thead>
@@ -2345,7 +2776,11 @@ export const ProviderWorkspace: React.FC = () => {
                         </tr>
                       </thead>
                       <tbody>
-                        {commission.payments.map((r) => {
+                        {commission.payments
+                          .slice()
+                          .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+                          .slice(0, paymentsShown)
+                          .map((r) => {
                           const chipRow = PAY_MAP[r.status] || ['c-muted', 'info', r.status];
                           return (
                             <tr key={r.id}>
@@ -2381,6 +2816,22 @@ export const ProviderWorkspace: React.FC = () => {
                       </tbody>
                     </table>
                   </div>
+                  <div className="money-foot">
+                    <span>
+                      Showing {Math.min(paymentsShown, commission.payments.length)} of{' '}
+                      {commission.payments.length} payments
+                    </span>
+                    {commission.payments.length > paymentsShown && (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => setPaymentsShown((n) => n + 10)}
+                      >
+                        Show more
+                      </button>
+                    )}
+                  </div>
+                  </>
                 ) : (
                   <div className="page-empty">
                     <div className="state">
@@ -2392,6 +2843,8 @@ export const ProviderWorkspace: React.FC = () => {
                         <p>Commission settlements and M-Pesa receipts will appear here.</p>
                       </div>
                     </div>
+                  </div>
+                )}
                   </div>
                 )}
               </section>
@@ -2457,14 +2910,6 @@ export const ProviderWorkspace: React.FC = () => {
 
     /* ==================== 6. PERFORMANCE ==================== */
     if (routeInfo.route === 'performance') {
-      const stmtTotals = filteredStatementRows.reduce(
-        (acc, r) => ({
-          gross: acc.gross + r.gross,
-          commission: acc.commission + r.commission,
-          net: acc.net + r.net,
-        }),
-        { gross: 0, commission: 0, net: 0 },
-      );
 
       return (
         <>
@@ -2480,173 +2925,70 @@ export const ProviderWorkspace: React.FC = () => {
             </div>
           </div>
 
+          {(() => {
+            // F: requests answered before they timed out, last 30 days (same rule as the server).
+            const since = Date.now() - 30 * 86_400_000;
+            let answered = 0;
+            let received = 0;
+            for (const x of errands) {
+              if (new Date(x.createdAt).getTime() < since) continue;
+              const ok =
+                Boolean(x.acceptedAt) ||
+                ['accepted', 'in_progress', 'completed', 'confirmed'].includes(x.status) ||
+                (x.status === 'rejected' && (x.endedBy ?? 'provider') === 'provider');
+              const missed =
+                (x.status === 'pending' && Date.now() >= requestDueMs(x)) ||
+                (x.status === 'cancelled' && x.endedReason === 'timed_out');
+              if (ok) answered += 1;
+              if (ok || missed) received += 1;
+            }
+            const rate = received ? Math.round((answered / received) * 100) : null;
+            return (
+              <>
+              <StrikeRecord summary={strikes} />
+              <section className="card response-rate-card" aria-labelledby="rr-h">
+                <div className="card-head">
+                  <div>
+                    <h2 id="rr-h">Response rate</h2>
+                    <p className="sub">Requests you accepted or declined before they timed out, last 30 days.</p>
+                  </div>
+                  <strong className="num" style={{ fontSize: 28 }}>
+                    {rate === null ? '-' : `${rate}%`}
+                  </strong>
+                </div>
+                <p className="note">
+                  {received
+                    ? `${answered} of ${received} requests answered in time. Missing 3 in a row (or 2 Express) sets you offline until you switch back on.`
+                    : 'No requests in the last 30 days yet.'}
+                </p>
+              </section>
+              </>
+            );
+          })()}
+
           <LazyProviderAnalyticsDashboard
             rating={profile?.rating}
             ratingCount={profile?.ratingCount}
             commissionOwed={owedKes}
           />
 
-          <div style={{ height: 18 }} />
-
-          <section className="card statement" aria-labelledby="statement-heading">
-            <div className="card-head">
-              <div>
-                <h2 id="statement-heading">Earnings statement</h2>
-                <p className="sub">
-                  Filter weekly earnings by date. Commission due now is your live running balance.
-                </p>
-              </div>
-              <button
-                type="button"
-                className="btn"
-                disabled={!filteredStatementRows.length}
-                onClick={() => {
-                  const csv = [
-                    'Week starting,Gross fees (KES),Commission accrued (KES),Net earnings (KES)',
-                    ...filteredStatementRows.map((r) =>
-                      [r.date, r.gross, r.commission, r.net].join(','),
-                    ),
-                  ].join('\r\n');
-                  downloadTextFile('nyeri-earnings-statement.csv', csv + '\r\n', 'text/csv;charset=utf-8');
-                }}
-              >
-                <Icon name="receipt" /> Download CSV
-              </button>
-            </div>
-
-            <form
-              className="statement-form"
-              onSubmit={(ev) => {
-                ev.preventDefault();
-                if (stmtFrom && stmtTo && stmtFrom > stmtTo) {
-                  setStmtError('The end date must be on or after the start date.');
-                  return;
-                }
-                setStmtError('');
-              }}
-            >
-              <label>
-                From{' '}
-                <input
-                  className="input"
-                  type="date"
-                  value={stmtFrom}
-                  onChange={(ev) => {
-                    const next = ev.target.value;
-                    setStmtFrom(next);
-                    if (next && stmtTo && next > stmtTo) {
-                      setStmtError('The end date must be on or after the start date.');
-                    } else {
-                      setStmtError('');
-                    }
-                  }}
-                />
-              </label>
-              <label>
-                To{' '}
-                <input
-                  className="input"
-                  type="date"
-                  value={stmtTo}
-                  onChange={(ev) => {
-                    const next = ev.target.value;
-                    setStmtTo(next);
-                    if (stmtFrom && next && stmtFrom > next) {
-                      setStmtError('The end date must be on or after the start date.');
-                    } else {
-                      setStmtError('');
-                    }
-                  }}
-                />
-              </label>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  setStmtFrom('');
-                  setStmtTo('');
-                  setStmtError('');
-                }}
-              >
-                Reset dates
-              </button>
-            </form>
-            {stmtError && (
-              <p className="statement-error" role="alert">
-                {stmtError}
-              </p>
-            )}
-
-            <div aria-live="polite">
-              {filteredStatementRows.length === 0 ? (
-                <p className="note statement-range">
-                  No earnings posted in this date range. Current commission due:{' '}
-                  <b>{fmt.kes(owedKes)}</b>.
-                </p>
-              ) : (() => {
-                const hasEstimatedStmt = filteredStatementRows.some((r) => r.isEstimated);
-                return (
-                  <>
-                    <p className="note statement-range">
-                      {filteredStatementRows.length} weekly{' '}
-                      {filteredStatementRows.length === 1 ? 'entry' : 'entries'} · week starting Monday.
-                      {hasEstimatedStmt
-                        ? ' Rows marked est. reconstruct gross & commission from net earnings where older errands sit outside the loaded list.'
-                        : ''}
-                    </p>
-                    <dl className="statement-totals">
-                      <div>
-                        <dt>Gross fees</dt>
-                        <dd className="num">{fmt.kes(stmtTotals.gross)}</dd>
-                      </div>
-                      <div>
-                        <dt>Commission accrued</dt>
-                        <dd className="num">{fmt.kes(stmtTotals.commission)}</dd>
-                      </div>
-                      <div>
-                        <dt>Net earnings</dt>
-                        <dd className="num">{fmt.kes(stmtTotals.net)}</dd>
-                      </div>
-                      <div>
-                        <dt>Commission due now</dt>
-                        <dd className="num">{fmt.kes(owedKes)}</dd>
-                      </div>
-                    </dl>
-                    <div className="table-wrap">
-                      <table className="table num">
-                        <thead>
-                          <tr>
-                            <th scope="col">Week starting</th>
-                            <th scope="col">Gross fees</th>
-                            <th scope="col">Commission</th>
-                            <th scope="col">Net earnings</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {filteredStatementRows.map((r) => (
-                            <tr key={r.date}>
-                              <td>
-                                <time dateTime={r.date}>{r.label}</time>
-                              </td>
-                              <td>
-                                {fmt.kes(r.gross)}
-                                {r.isEstimated ? ' (est.)' : ''}
-                              </td>
-                              <td>
-                                {fmt.kes(r.commission)}
-                                {r.isEstimated ? ' (est.)' : ''}
-                              </td>
-                              <td>{fmt.kes(r.net)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </>
-                );
-              })()}
-            </div>
-          </section>
+          <button
+            type="button"
+            className="card moved-note"
+            onClick={() => {
+              setMoneyTab('statement');
+              navigate('/provider/commission');
+            }}
+          >
+            <Icon name="receipt" />
+            <span>
+              <strong>Looking for your earnings statement?</strong>
+              <small>It now lives on the Earnings page, next to your commission and M-Pesa payments.</small>
+            </span>
+            <span className="moved-go">
+              Open Earnings <Icon name="arrow" />
+            </span>
+          </button>
         </>
       );
     }
@@ -2727,7 +3069,9 @@ export const ProviderWorkspace: React.FC = () => {
                 <div className="photo-editor-copy">
                   <strong style={{ display: 'block', fontSize: 15 }}>{user?.name || 'Provider'}</strong>
                   <p className="photo-editor-hint" style={{ marginTop: 2 }}>
-                    {profile.adminVerified
+                    {strikeExpressOffUntil
+                      ? `Express off until ${strikeDay(strikeExpressOffUntil)} (${strikes?.activeCount ?? 2} strikes) · comes back automatically`
+                      : profile.adminVerified
                       ? 'Admin approved · Express eligible'
                       : profile.expressEligible
                         ? 'Merit-eligible for Express errands'
@@ -2760,6 +3104,10 @@ export const ProviderWorkspace: React.FC = () => {
                   <dd>
                     {isBlocked
                       ? 'Paused (commission due)'
+                      : strikes?.hidden
+                        ? strikes.pausedUntil
+                          ? `Hidden until at least ${strikeDay(strikes.pausedUntil)} (strikes)`
+                          : 'Hidden until the Nyeri team finishes the review (strikes)'
                       : profile.isAvailable
                         ? 'Available in search'
                         : 'Offline'}
@@ -3133,7 +3481,16 @@ export const ProviderWorkspace: React.FC = () => {
                           <Icon name="bolt" />
                         </span>
                         <span className="presence-label">Express</span>
-                        {profile.expressEligible ? (
+                        {strikeExpressOffUntil ? (
+                          <button
+                            type="button"
+                            className="presence-note presence-strike"
+                            title="Express is off because of your strikes. It comes back by itself."
+                            onClick={() => navigate('/provider/performance#strikes')}
+                          >
+                            Off until {strikeDay(strikeExpressOffUntil)}
+                          </button>
+                        ) : profile.expressEligible ? (
                           <button
                             type="button"
                             className="switch express"
@@ -3215,6 +3572,7 @@ export const ProviderWorkspace: React.FC = () => {
 
       <WorkspaceToastRegion toasts={toasts} />
       <WorkspaceConfirmDialog modal={confirmModal} onClose={() => setConfirmModal(null)} />
+      <ReasonDialog modal={reasonModal} onClose={() => setReasonModal(null)} />
 
       {/* Complete Errand Dialog */}
       {completeErrandId && (

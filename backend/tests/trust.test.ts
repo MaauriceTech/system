@@ -23,7 +23,7 @@ describe('Phase 6 pure unit rules: Express eligibility & trust validation', () =
     expect(
       calculateExpressEligibility({
         userStatus: 'active',
-        hasUpheldReport: false,
+        expressOff: false,
         rating: 4.0,
         ratingCount: 5,
         adminVerified: false,
@@ -34,7 +34,7 @@ describe('Phase 6 pure unit rules: Express eligibility & trust validation', () =
     expect(
       calculateExpressEligibility({
         userStatus: 'active',
-        hasUpheldReport: false,
+        expressOff: false,
         rating: 3.9,
         ratingCount: 5,
         adminVerified: false,
@@ -45,7 +45,7 @@ describe('Phase 6 pure unit rules: Express eligibility & trust validation', () =
     expect(
       calculateExpressEligibility({
         userStatus: 'active',
-        hasUpheldReport: false,
+        expressOff: false,
         rating: 4.9,
         ratingCount: 4,
         adminVerified: false,
@@ -56,7 +56,7 @@ describe('Phase 6 pure unit rules: Express eligibility & trust validation', () =
     expect(
       calculateExpressEligibility({
         userStatus: 'active',
-        hasUpheldReport: false,
+        expressOff: false,
         rating: 2.5,
         ratingCount: 1,
         adminVerified: true,
@@ -67,7 +67,7 @@ describe('Phase 6 pure unit rules: Express eligibility & trust validation', () =
     expect(
       calculateExpressEligibility({
         userStatus: 'active',
-        hasUpheldReport: true,
+        expressOff: true,
         rating: 4.8,
         ratingCount: 12,
         adminVerified: true,
@@ -78,7 +78,7 @@ describe('Phase 6 pure unit rules: Express eligibility & trust validation', () =
     expect(
       calculateExpressEligibility({
         userStatus: 'suspended',
-        hasUpheldReport: false,
+        expressOff: false,
         rating: 5.0,
         ratingCount: 10,
         adminVerified: true,
@@ -419,6 +419,29 @@ describe.skipIf(!hasDb)(
       expect(repPending.status).toBe(409);
       expect(repPending.body.error.code).toBe('INVALID_TRANSITION');
 
+      // Reports close 7 days after the errand is confirmed (fix I)
+      const oldRes = await pool.query<{ id: string }>(
+        `insert into public.errands (
+           customer_id, provider_id, service_type, area, urgency, description, status, service_fee,
+           created_at, updated_at
+         )
+         values ($1, $2, 'Shopping', 'Nyeri CBD', 'standard', 'Errand confirmed over a week ago', 'confirmed', 200,
+                 now() - interval '9 days', now() - interval '8 days')
+         returning id`,
+        [customer1Id, provider2Id],
+      );
+      const oldConfirmed = oldRes.rows[0]!.id;
+      const repOld = await request(app)
+        .post(`/api/errands/${oldConfirmed}/report`)
+        .set('Authorization', `Bearer ${customer1Id}`)
+        .send({ reason: 'Reporting a problem long after the errand was confirmed.' });
+      expect(repOld.status).toBe(409);
+      expect(repOld.body.error.code).toBe('REPORT_WINDOW_CLOSED');
+      const oldView = await request(app)
+        .get(`/api/errands/${oldConfirmed}`)
+        .set('Authorization', `Bearer ${customer1Id}`);
+      expect(new Date(oldView.body.reportOpenUntil).getTime()).toBeLessThan(Date.now());
+
       // Create two accepted errands and submit reports on both
       const accepted1 = await seedErrand(customer1Id, provider2Id, 'accepted');
       const accepted2 = await seedErrand(customer1Id, provider2Id, 'in_progress');
@@ -477,7 +500,13 @@ describe.skipIf(!hasDb)(
       expect(secondReview.status).toBe(409);
       expect(secondReview.body.error.code).toBe('INVALID_TRANSITION');
 
-      // Admin upholds report2 -> Call site 2 revokes expressEligible AND resets acceptsExpress = false, overriding adminVerified!
+      // Strikes: provider2 already has 1 active strike, so upholding report2 (standard) is strike 2
+      // -> Express off for 30 days (overrides adminVerified) AND acceptsExpress resets to false.
+      await pool.query(
+        `insert into public.strikes (provider_id, reason, created_at, expires_at)
+         values ($1, 'Earlier upheld report', now() - interval '10 days', now() + interval '80 days')`,
+        [provider2Id],
+      );
       const upholdRes = await request(app)
         .post(`/api/admin/reports/${report2Id}/review`)
         .set('Authorization', `Bearer ${adminUser.id}`)
@@ -494,6 +523,28 @@ describe.skipIf(!hasDb)(
         expressEligible: false,
         acceptsExpress: false,
       });
+
+      // Fix E: an Express request sent before Express was lost can no longer be accepted,
+      // and the customer can pick another runner straight away.
+      const exp = await pool.query<{ id: string }>(
+        `insert into public.errands (
+           customer_id, provider_id, service_type, area, urgency, description, status, service_fee
+         )
+         values ($1, $2, 'Shopping', 'Nyeri CBD', 'express', 'Express errand sent before the report was upheld', 'pending', 300)
+         returning id`,
+        [customer1Id, provider2Id],
+      );
+      const expAccept = await request(app)
+        .post(`/api/errands/${exp.rows[0]!.id}/status`)
+        .set('Authorization', `Bearer ${provider2Id}`)
+        .send({ action: 'accept' });
+      expect(expAccept.status).toBe(409);
+      expect(expAccept.body.error.code).toBe('NOT_ELIGIBLE_FOR_EXPRESS');
+      const expView = await request(app)
+        .get(`/api/errands/${exp.rows[0]!.id}`)
+        .set('Authorization', `Bearer ${customer1Id}`);
+      expect(expView.body.status).toBe('pending');
+      expect(expView.body.providerPaused).toBe(true);
     });
   },
 );

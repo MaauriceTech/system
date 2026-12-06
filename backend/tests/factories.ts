@@ -117,6 +117,10 @@ export async function cleanupTestUsers(pool: pg.Pool, userIds: string[]): Promis
     [userIds],
   );
   await pool.query(
+    'delete from public.strikes where provider_id = any($1::uuid[]) or created_by = any($1::uuid[]) or removed_by = any($1::uuid[])',
+    [userIds],
+  );
+  await pool.query(
     'delete from public.reports where reporter_id = any($1::uuid[]) or reviewed_by = any($1::uuid[])',
     [userIds],
   );

@@ -3,8 +3,11 @@ import { Area, ServiceType } from '../types';
 export const COMMISSION_RATE = 0.1;
 export const RATING_THRESHOLD = 4.0;
 export const MIN_RATED_ERRANDS = 5;
-export const EXPRESS_RESPONSE_MINUTES = 30;
-export const STANDARD_RESPONSE_HOURS = 12;
+// Time a provider has to accept a request before it times out (same as the backend).
+export const EXPRESS_RESPONSE_MINUTES = 15;
+export const STANDARD_RESPONSE_MINUTES = 90; // 1 h 30 min
+// Scheduled errands must be booked at least this many hours ahead (anything sooner is Express).
+export const SCHEDULE_MIN_LEAD_HOURS = 4;
 export const AUTO_CONFIRM_GRACE_HOURS = 48;
 export const REMINDER_HOURS: [number, number] = [24, 1];
 export const COMMISSION_BLOCK_THRESHOLD = 500; // KES

@@ -1,4 +1,5 @@
 import {
+  SCHEDULE_MIN_LEAD_HOURS,
   NAME_MIN_LENGTH,
   NAME_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
@@ -111,9 +112,9 @@ export function validateErrandForm(input: {
     } else {
       const targetTime = new Date(input.scheduledFor).getTime();
       const nowTime = clock.now().getTime();
-      const minFutureTime = nowTime + 60 * 60 * 1000; // at least 1 hour in future
+      const minFutureTime = nowTime + SCHEDULE_MIN_LEAD_HOURS * 60 * 60 * 1000; // at least 4 hours ahead
       if (isNaN(targetTime) || targetTime < minFutureTime) {
-        errors.scheduledFor = 'Scheduled time must be at least 1 hour in the future.';
+        errors.scheduledFor = 'Scheduled errands must be booked at least 4 hours ahead. Need it sooner? Choose Express.';
       }
     }
   }

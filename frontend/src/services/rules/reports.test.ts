@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { validateReport } from './validation';
 import { calculateExpressEligibility, applyEligibilityUpdate } from './eligibility';
-import { createTestUser, createTestProfile, createTestReport } from '../../test/factories';
+import { createTestUser, createTestProfile } from '../../test/factories';
 
 describe('T-5.3: Reports System & Admin Review', () => {
   const provider = createTestUser({ id: 'usr_prov_rep', role: 'provider' });
@@ -28,28 +28,19 @@ describe('T-5.3: Reports System & Admin Review', () => {
     });
   });
 
-  describe('Report Eligibility Impact', () => {
-    it('when admin upholds report, permanently revokes express eligibility and resets acceptsExpress', () => {
-      const upheldReport = createTestReport({ errandId: 'err_1', status: 'upheld' });
-      expect(calculateExpressEligibility(provider, profile, [upheldReport])).toBe(false);
-
-      const updated = applyEligibilityUpdate(provider, profile, [upheldReport]);
+  describe('Report Eligibility Impact (strikes)', () => {
+    it('an upheld report that leads to 2+ strikes turns Express off and resets acceptsExpress', () => {
+      expect(calculateExpressEligibility(provider, profile, true)).toBe(false);
+      const updated = applyEligibilityUpdate(provider, profile, true);
       expect(updated.expressEligible).toBe(false);
       expect(updated.acceptsExpress).toBe(false);
     });
 
-    it('when admin dismisses report, provider eligibility and acceptsExpress are preserved', () => {
-      const dismissedReport = createTestReport({ errandId: 'err_1', status: 'dismissed' });
-      expect(calculateExpressEligibility(provider, profile, [dismissedReport])).toBe(true);
-
-      const updated = applyEligibilityUpdate(provider, profile, [dismissedReport]);
+    it('a dismissed report, or a single strike (warning only), keeps Express and acceptsExpress', () => {
+      expect(calculateExpressEligibility(provider, profile, false)).toBe(true);
+      const updated = applyEligibilityUpdate(provider, profile, false);
       expect(updated.expressEligible).toBe(true);
       expect(updated.acceptsExpress).toBe(true);
-    });
-
-    it('open reports do not revoke eligibility before admin determination', () => {
-      const openReport = createTestReport({ errandId: 'err_1', status: 'open' });
-      expect(calculateExpressEligibility(provider, profile, [openReport])).toBe(true);
     });
   });
 });

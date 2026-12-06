@@ -490,6 +490,7 @@ describe.skipIf(!hasDb)(
         completedCount: 2, // 1 seeded + 1 from the auto-confirm triggered by the T-8.1 read
         serviceType: 'Shopping',
         area: 'Nyeri CBD',
+        responseRate: expect.any(Number),
       });
 
       // Service type and area breakdowns are split into outcome groups that add up

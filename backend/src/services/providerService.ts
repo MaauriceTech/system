@@ -7,6 +7,7 @@ import {
   validateAndUploadAvatarFile,
   type AvatarStorageAdapter,
 } from '../lib/avatar.js';
+import { isStrikeHidden } from './strikeService.js';
 import { clock } from '../lib/clock.js';
 import { AppError } from '../lib/errors.js';
 import type { AuthUser } from '../middleware/auth.js';
@@ -82,6 +83,8 @@ export interface ProviderCandidate {
   expressEligible: boolean;
   acceptsExpress: boolean;
   commissionBlocked: boolean;
+  /** 3 active strikes: hidden from customers until this passes. */
+  strikePaused?: boolean;
   rating: number;
   ratingCount: number;
   completedCount: number;
@@ -103,6 +106,8 @@ export interface DbProviderProfileRow {
   accepts_express: boolean;
   commission_owed: number;
   commission_blocked: boolean;
+  strike_paused_until?: Date | string | null;
+  strike_review_required?: boolean | null;
   rating: string | number;
   rating_count: number;
   completed_count: number;
@@ -156,6 +161,9 @@ function rowToCandidate(row: DbProviderWithUserRow): ProviderCandidate {
     expressEligible: row.express_eligible,
     acceptsExpress: row.accepts_express,
     commissionBlocked: row.commission_blocked,
+    strikePaused: Boolean(
+      isStrikeHidden(row.strike_paused_until, row.strike_review_required),
+    ),
     rating: Number(row.rating),
     ratingCount: row.rating_count,
     completedCount: row.completed_count,
@@ -164,7 +172,7 @@ function rowToCandidate(row: DbProviderWithUserRow): ProviderCandidate {
 }
 
 export function isCandidateVisible(c: ProviderCandidate): boolean {
-  return c.userStatus === 'active' && c.isAvailable && !c.commissionBlocked;
+  return c.userStatus === 'active' && c.isAvailable && !c.commissionBlocked && !c.strikePaused;
 }
 
 export function computeApplicableFee(
@@ -258,6 +266,7 @@ export async function getRetryExcludedProviders(
     status: string;
     urgency: 'standard' | 'scheduled' | 'express';
     created_at: Date | string;
+    scheduled_for: Date | string | null;
   };
   excludedProviderIds: Set<string>;
 }> {
@@ -269,19 +278,20 @@ export async function getRetryExcludedProviders(
     status: string;
     urgency: 'standard' | 'scheduled' | 'express';
     created_at: Date | string;
+    scheduled_for: Date | string | null;
     depth: number;
   }>(
     `with recursive chain as (
-       select id, customer_id, provider_id, retry_of, status, urgency, created_at, 0 as depth
+       select id, customer_id, provider_id, retry_of, status, urgency, created_at, scheduled_for, 0 as depth
        from public.errands
        where id = $1
        union all
-       select e.id, e.customer_id, e.provider_id, e.retry_of, e.status, e.urgency, e.created_at, c.depth + 1
+       select e.id, e.customer_id, e.provider_id, e.retry_of, e.status, e.urgency, e.created_at, e.scheduled_for, c.depth + 1
        from public.errands e
        join chain c on e.id = c.retry_of
        where c.depth < 50
      )
-     select id, customer_id, provider_id, retry_of, status, urgency, created_at, depth
+     select id, customer_id, provider_id, retry_of, status, urgency, created_at, scheduled_for, depth
      from chain
      order by depth asc`,
     [retryOfId],

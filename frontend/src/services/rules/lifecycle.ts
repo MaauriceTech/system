@@ -2,7 +2,7 @@ import { Errand, ErrandLifecycleAction, ErrandStatus, Role } from '../../types';
 import {
   AUTO_CONFIRM_GRACE_HOURS,
   EXPRESS_RESPONSE_MINUTES,
-  STANDARD_RESPONSE_HOURS,
+  STANDARD_RESPONSE_MINUTES,
 } from '../../data/constants';
 
 export function evaluateLifecycleTransition(
@@ -20,6 +20,7 @@ export function evaluateLifecycleTransition(
     complete: { from: ['in_progress'], to: 'completed', role: 'provider' },
     confirm: { from: ['completed'], to: 'confirmed', role: 'customer' },
     cancel: { from: ['pending', 'accepted'], to: 'cancelled', role: 'customer' },
+    handback: { from: ['accepted'], to: 'cancelled', role: 'provider' },
   };
 
   const rule = transitions[action];
@@ -45,6 +46,25 @@ export function evaluateLifecycleTransition(
 }
 
 /**
+ * When a pending request times out (ms since epoch). Same rule as the backend:
+ * Express 15 min; Standard and Scheduled 1 h 30 min (Scheduled is booked at least 4 h ahead).
+ */
+export function requestDueMs(errand: Pick<Errand, 'createdAt' | 'urgency'>): number {
+  return (
+    new Date(errand.createdAt).getTime() +
+    (errand.urgency === 'express'
+      ? EXPRESS_RESPONSE_MINUTES * 60_000
+      : STANDARD_RESPONSE_MINUTES * 60_000)
+  );
+}
+
+/** Short words for how long a runner has to reply, e.g. in the "request sent" toast. */
+export function replyWindowLabel(urgency: string): string {
+  if (urgency === 'express') return `${EXPRESS_RESPONSE_MINUTES} minutes`;
+  return '1 hour 30 minutes';
+}
+
+/**
  * Checks if an errand is unresponsive computed at read time.
  * Status itself is not mutated until retry occurs.
  */
@@ -54,13 +74,7 @@ export function isErrandUnresponsive(
 ): boolean {
   if (errand.status !== 'pending') return false;
 
-  const createdTime = new Date(errand.createdAt).getTime();
-  const elapsedMinutes = (currentTime.getTime() - createdTime) / (60 * 1000);
-
-  if (errand.urgency === 'express') {
-    return elapsedMinutes >= EXPRESS_RESPONSE_MINUTES;
-  }
-  return elapsedMinutes >= STANDARD_RESPONSE_HOURS * 60;
+  return currentTime.getTime() >= requestDueMs(errand);
 }
 
 /**

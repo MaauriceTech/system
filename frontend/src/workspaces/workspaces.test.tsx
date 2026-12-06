@@ -1037,15 +1037,11 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
       ).toBeGreaterThan(0);
     }, { timeout: 8000 });
 
-    const openBtns = screen.getAllByRole('button', { name: /^Open$/i });
-    const targetRow = screen
+    const rowOpenBtn = screen
       .getAllByText('Customer unreachable at delivery gate')
-      .map((el) => el.closest('li.support-row'))
-      .find(Boolean)!;
-    const rowOpenBtn = Array.from(targetRow.querySelectorAll('button')).find(
-      (b) => b.textContent?.trim() === 'Open',
-    )!;
-    expect(openBtns.length).toBeGreaterThan(0);
+      .map((el) => el.closest('button.sd-row'))
+      .find(Boolean) as HTMLButtonElement;
+    expect(rowOpenBtn).toBeTruthy();
     fireEvent.click(rowOpenBtn);
 
     await waitFor(() => {

@@ -4,6 +4,8 @@ import {
   DEFAULT_LIST_LIMIT,
   MIN_RATED_ERRANDS,
   RATING_THRESHOLD,
+  REPORT_REVIEW_HOURS,
+  REPORT_WINDOW_DAYS,
   type Area,
   type ServiceType,
 } from '../config/constants.js';
@@ -11,6 +13,13 @@ import { withTransaction } from '../db/pool.js';
 import { clock } from '../lib/clock.js';
 import { AppError, parseInput } from '../lib/errors.js';
 import type { AuthUser } from '../middleware/auth.js';
+import {
+  applyCustomerLadder,
+  closeErrandsForSuspension,
+  flagCustomerForReview,
+  recordConduct,
+} from './conductService.js';
+import { addStrike, warnProvider } from './strikeService.js';
 import { autoConfirmDue, type ErrandStatus } from './errandService.js';
 import {
   mapProviderProfileRow,
@@ -61,6 +70,12 @@ export interface AdminReportResponse extends ReportResponse {
     id: string;
     name: string;
   };
+  /** H: who the report is about. Runner reports about customers carry a category. */
+  againstRole: 'provider' | 'customer';
+  category: string | null;
+  customer: { id: string; name: string };
+  /** Admin review target: 48 hours after the report was made. */
+  reviewDueAt: string;
 }
 
 export interface VerificationRequestResponse {
@@ -79,7 +94,7 @@ export interface VerificationRequestResponse {
 
 export interface EligibilityInput {
   userStatus: 'active' | 'suspended';
-  hasUpheldReport: boolean;
+  expressOff: boolean;
   rating: number;
   ratingCount: number;
   adminVerified: boolean;
@@ -89,14 +104,14 @@ export interface EligibilityInput {
  * Pure calculation of Express eligibility (matches frontend src/services/rules/eligibility.ts).
  * expressEligible is true when:
  * 1. userStatus === 'active'
- * 2. !hasUpheldReport (upheld reports never expire and override verification)
+ * 2. !expressOff (2+ active strikes turn Express off for 30 days, overriding verification)
  * 3. adminVerified || (rating >= 4.0 && ratingCount >= 5)
  */
 export function calculateExpressEligibility(input: EligibilityInput): boolean {
   if (input.userStatus !== 'active') {
     return false;
   }
-  if (input.hasUpheldReport) {
+  if (input.expressOff) {
     return false;
   }
   if (input.adminVerified) {
@@ -124,24 +139,18 @@ export async function recomputeEligibility(
     rating_count: number;
     admin_verified: boolean;
     accepts_express: boolean;
-    has_upheld_report: boolean;
+    express_off: boolean;
   }>(
     `select u.status as user_status,
             p.rating,
             p.rating_count,
             p.admin_verified,
             p.accepts_express,
-            exists (
-              select 1
-              from public.reports rep
-              join public.errands e on e.id = rep.errand_id
-              where e.provider_id = p.user_id
-                and rep.status = 'upheld'
-            ) as has_upheld_report
+            (p.express_off_until is not null and p.express_off_until > $2) as express_off
      from public.provider_profiles p
      join public.users u on u.id = p.user_id
      where p.user_id = $1`,
-    [providerUserId],
+    [providerUserId, clock.now().toISOString()],
   );
 
   const row = res.rows[0];
@@ -151,7 +160,7 @@ export async function recomputeEligibility(
 
   const expressEligible = calculateExpressEligibility({
     userStatus: row.user_status,
-    hasUpheldReport: row.has_upheld_report,
+    expressOff: row.express_off,
     rating: Number(row.rating),
     ratingCount: row.rating_count,
     adminVerified: row.admin_verified,
@@ -296,6 +305,8 @@ export async function submitRating(
  * T-6.2: POST /api/errands/:id/report
  * Customer can report a problem on their own errand once it is accepted or later
  * and not rejected or cancelled (otherwise INVALID_TRANSITION).
+ * H: a provider can report the customer the same way (with a category), and also on an
+ * errand they accepted and then handed back (e.g. the customer could not be reached).
  */
 export async function reportErrand(
   pool: pg.Pool,
@@ -303,11 +314,15 @@ export async function reportErrand(
   errandId: string,
   rawBody: unknown,
 ): Promise<ReportResponse> {
-  if (caller.role !== 'customer') {
-    throw new AppError('FORBIDDEN', 'Only customers can report an errand.');
+  if (caller.role !== 'customer' && caller.role !== 'provider') {
+    throw new AppError('FORBIDDEN', 'Only the customer or the runner can report an errand.');
   }
 
-  const { reason } = validateReportErrandInput(rawBody);
+  const { reason, category } = validateReportErrandInput(rawBody);
+  const byProvider = caller.role === 'provider';
+  if (byProvider && !category) {
+    throw new AppError('VALIDATION_FAILED', 'Choose what went wrong.', { category: 'Choose a reason.' });
+  }
 
   if (!uuidSchema.safeParse(errandId).success) {
     throw new AppError('NOT_FOUND', 'Errand not found.');
@@ -316,23 +331,46 @@ export async function reportErrand(
   const errandRes = await pool.query<{
     id: string;
     customer_id: string;
+    provider_id: string;
     status: ErrandStatus;
-  }>('select id, customer_id, status from public.errands where id = $1', [errandId]);
+    updated_at: Date;
+    accepted_at: Date | null;
+    ended_by: string | null;
+  }>(
+    'select id, customer_id, provider_id, status, updated_at, accepted_at, ended_by from public.errands where id = $1',
+    [errandId],
+  );
 
   const errand = errandRes.rows[0];
   if (!errand) {
     throw new AppError('NOT_FOUND', 'Errand not found.');
   }
 
-  if (errand.customer_id !== caller.id) {
+  if (!byProvider && errand.customer_id !== caller.id) {
     throw new AppError('FORBIDDEN', 'You can only report errands you requested.');
+  }
+  if (byProvider && errand.provider_id !== caller.id) {
+    throw new AppError('FORBIDDEN', 'You can only report customers on your own errands.');
   }
 
   const allowedStatuses: ErrandStatus[] = ['accepted', 'in_progress', 'completed', 'confirmed'];
-  if (!allowedStatuses.includes(errand.status)) {
+  const runnerHandedBack =
+    byProvider && errand.status === 'cancelled' && errand.accepted_at !== null;
+  if (!allowedStatuses.includes(errand.status) && !runnerHandedBack) {
     throw new AppError(
       'INVALID_TRANSITION',
       'Problem reports can only be submitted once an errand is accepted and not cancelled or rejected.',
+    );
+  }
+
+  // Reports stay open for 7 days after the errand is confirmed (confirm is the last update).
+  if (
+    (errand.status === 'confirmed' || runnerHandedBack) &&
+    clock.now().getTime() > new Date(errand.updated_at).getTime() + REPORT_WINDOW_DAYS * 86_400_000
+  ) {
+    throw new AppError(
+      'REPORT_WINDOW_CLOSED',
+      `Problems can be reported up to ${REPORT_WINDOW_DAYS} days after an errand is confirmed. Please contact support instead.`,
     );
   }
 
@@ -346,10 +384,10 @@ export async function reportErrand(
     created_at: Date | string;
     reviewed_at: Date | string | null;
   }>(
-    `insert into public.reports (errand_id, reporter_id, reason, status, created_at)
-     values ($1, $2, $3, 'open', $4)
+    `insert into public.reports (errand_id, reporter_id, reason, status, created_at, against_role, category)
+     values ($1, $2, $3, 'open', $4, $5, $6)
      returning id, errand_id, reporter_id, reason, status, created_at, reviewed_at`,
-    [errandId, caller.id, reason, nowIso],
+    [errandId, caller.id, reason, nowIso, byProvider ? 'customer' : 'provider', category ?? null],
   );
 
   const row = insertRes.rows[0]!;
@@ -362,7 +400,9 @@ export async function reportErrand(
      where role = 'admin'`,
     [
       errandId,
-      `New dispute reported on errand #${errandId.slice(0, 8)}: ${reason.slice(0, 60)}`,
+      byProvider
+        ? `Runner reported a customer on errand #${errandId.slice(0, 8)}: ${reason.slice(0, 60)}`
+        : `New dispute reported on errand #${errandId.slice(0, 8)}: ${reason.slice(0, 60)}`,
       nowIso,
     ],
   );
@@ -393,10 +433,15 @@ interface DbAdminReportRow {
   provider_rating: string | number;
   provider_express_eligible: boolean;
   reporter_name: string;
+  against_role: 'provider' | 'customer';
+  category: string | null;
+  customer_id: string;
+  customer_name: string;
 }
 
 const ADMIN_REPORT_SELECT_SQL = `
   select r.id, r.errand_id, r.reporter_id, r.reason, r.status, r.created_at, r.reviewed_at,
+         r.against_role, r.category, e.customer_id, cu.name as customer_name,
          e.service_type, e.area,
          p.id as provider_user_id, p.name as provider_name,
          coalesce(pp.rating, 0) as provider_rating,
@@ -407,6 +452,7 @@ const ADMIN_REPORT_SELECT_SQL = `
   join public.users p on p.id = e.provider_id
   left join public.provider_profiles pp on pp.user_id = e.provider_id
   join public.users rep on rep.id = r.reporter_id
+  join public.users cu on cu.id = e.customer_id
 `;
 
 function mapAdminReportRow(row: DbAdminReportRow): AdminReportResponse {
@@ -433,6 +479,10 @@ function mapAdminReportRow(row: DbAdminReportRow): AdminReportResponse {
       id: row.reporter_id,
       name: row.reporter_name,
     },
+    againstRole: row.against_role ?? 'provider',
+    category: row.category ?? null,
+    customer: { id: row.customer_id, name: row.customer_name },
+    reviewDueAt: new Date(new Date(row.created_at).getTime() + REPORT_REVIEW_HOURS * 3_600_000).toISOString(),
   };
 }
 
@@ -471,8 +521,8 @@ export async function listMyReports(
   caller: AuthUser,
   rawQuery: unknown = {},
 ): Promise<AdminReportResponse[]> {
-  if (caller.role !== 'customer') {
-    throw new AppError('FORBIDDEN', 'Only customers can view their submitted errand reports.');
+  if (caller.role !== 'customer' && caller.role !== 'provider') {
+    throw new AppError('FORBIDDEN', 'Only customers and runners can view their submitted reports.');
   }
 
   const { limit } = parseInput(listQuerySchema, rawQuery ?? {});
@@ -504,7 +554,8 @@ export async function reviewReport(
     throw new AppError('FORBIDDEN', 'Only admins can review reports.');
   }
 
-  const { decision } = validateReviewReportInput(rawBody);
+  const { decision, severity: rawSeverity } = validateReviewReportInput(rawBody);
+  const severity = rawSeverity ?? 'standard';
 
   if (!uuidSchema.safeParse(reportId).success) {
     throw new AppError('NOT_FOUND', 'Report not found.');
@@ -517,7 +568,11 @@ export async function reviewReport(
       id: string;
       status: ReportStatus;
       errand_id: string;
-    }>('select id, status, errand_id from public.reports where id = $1 for update', [reportId]);
+      against_role: 'provider' | 'customer';
+      category: string | null;
+    }>('select id, status, errand_id, against_role, category from public.reports where id = $1 for update', [
+      reportId,
+    ]);
 
     const report = lockedRes.rows[0];
     if (!report) {
@@ -529,22 +584,53 @@ export async function reviewReport(
     }
 
     const nextStatus: ReportStatus = decision === 'uphold' ? 'upheld' : 'dismissed';
+    const isProviderUphold = decision === 'uphold' && report.against_role !== 'customer';
     await client.query(
       `update public.reports
        set status = $1,
            reviewed_at = $2,
-           reviewed_by = $3
+           reviewed_by = $3,
+           severity = $5
        where id = $4`,
-      [nextStatus, nowIso, caller.id, reportId],
+      [nextStatus, nowIso, caller.id, reportId, isProviderUphold ? severity : null],
     );
 
-    if (decision === 'uphold') {
+    if (decision === 'uphold' && report.against_role === 'customer') {
+      // H: an upheld runner report counts on the customer's ladder; serious ones go to admin review.
+      const cRes = await client.query<{ customer_id: string }>(
+        'select customer_id from public.errands where id = $1',
+        [report.errand_id],
+      );
+      const customerId = cRes.rows[0]?.customer_id;
+      if (customerId) {
+        await recordConduct(client, customerId, report.errand_id, 'report_upheld', report.category, nowIso);
+        await applyCustomerLadder(client, customerId, nowIso);
+        if (report.category === 'refused_to_pay' || report.category === 'abusive' || report.category === 'unsafe_location') {
+          await flagCustomerForReview(client, customerId, report.category.replace(/_/g, ' '), nowIso);
+        }
+      }
+    } else if (decision === 'uphold') {
       const errandRes = await client.query<{ provider_id: string }>(
         'select provider_id from public.errands where id = $1',
         [report.errand_id],
       );
       const providerId = errandRes.rows[0]?.provider_id;
       if (providerId) {
+        // Strikes: minor = warning only, standard = 1 strike, severe = suspended straight away.
+        const repRes = await client.query<{ reason: string }>('select reason from public.reports where id = $1', [reportId]);
+        const reason = repRes.rows[0]?.reason ?? 'Upheld customer report';
+        if (severity === 'minor') {
+          await warnProvider(client, providerId, reason);
+        } else if (severity === 'standard') {
+          await addStrike(
+            client,
+            { providerId, reportId, errandId: report.errand_id, reason, adminId: caller.id },
+            recomputeEligibility,
+          );
+        } else {
+          await client.query(`update public.users set status = 'suspended' where id = $1 and role = 'provider'`, [providerId]);
+          await closeErrandsForSuspension(client, providerId, 'provider', nowIso);
+        }
         // Call site 2 of 3: recompute Express eligibility after upholding a report
         await recomputeEligibility(client, providerId);
       }
@@ -583,6 +669,16 @@ export async function requestVerification(
     const profile = res.rows[0];
     if (!profile) {
       throw new AppError('NOT_FOUND', 'Provider listing not found. Save a listing first.');
+    }
+
+    // Strikes: approval cannot lift Express-off, so don't let the request be sent.
+    const offUntil = (profile as unknown as { express_off_until?: Date | string | null }).express_off_until;
+    if (offUntil && new Date(offUntil).getTime() > clock.now().getTime()) {
+      const day = new Date(offUntil).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Africa/Nairobi' });
+      throw new AppError(
+        'INVALID_TRANSITION',
+        `Express is off until ${day} because of your strikes. It comes back by itself on that date, so there is nothing to request.`,
+      );
     }
 
     if (profile.express_eligible || profile.admin_verified) {

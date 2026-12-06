@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type pg from 'pg';
 import { DEFAULT_LIST_LIMIT } from '../config/constants.js';
 import { AppError, parseInput } from '../lib/errors.js';
+import { clock } from '../lib/clock.js';
 import type { AuthUser, Role } from '../middleware/auth.js';
 import {
   mapProviderProfileRow,
@@ -9,6 +10,7 @@ import {
   type ProviderProfileResponse,
 } from './providerService.js';
 import { recomputeEligibility } from './trustService.js';
+import { closeErrandsForSuspension } from './conductService.js';
 import { validateSetUserStatusInput } from './validation.js';
 
 export interface AdminUserResponse {
@@ -180,6 +182,17 @@ export async function setUserStatus(
 
   if (updated.role === 'provider') {
     await recomputeEligibility(pool, targetUserId);
+  }
+
+  // D: suspension takes effect straight away. Waiting requests close, accepted errands are
+  // cancelled and the other side is told. In-progress errands stay open for the admin.
+  if (status === 'suspended' && target.status !== 'suspended' && updated.role !== 'admin') {
+    await closeErrandsForSuspension(
+      pool,
+      targetUserId,
+      updated.role as 'customer' | 'provider',
+      clock.now().toISOString(),
+    );
   }
 
   return mapAdminUserRow(updated);

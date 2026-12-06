@@ -214,7 +214,9 @@ describe.skipIf(!hasDb)('Support tickets & reporter visibility', () => {
     const provReportsDenied = await request(app)
       .get('/api/reports/mine')
       .set('Authorization', `Bearer ${providerId}`);
-    expect(provReportsDenied.status).toBe(403);
+    // Runners can report customers (fix H), so they see their own reports only, not the customer's.
+    expect(provReportsDenied.status).toBe(200);
+    expect(provReportsDenied.body.some((r: { id: string }) => r.id === repRes.body.id)).toBe(false);
 
     // Unknown ticket -> 404
     const missing = await request(app)

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import {
+  Strike,
   AuthSession,
   CommissionPayment,
   Errand,
@@ -38,6 +39,10 @@ export interface AppState {
   supportTickets: SupportTicket[];
   commissionPayments: CommissionPayment[];
   notifications: Notification[];
+  /** In-browser test mode: provider strikes. */
+  strikes?: Strike[];
+  /** In-browser test mode: runners waiting for an admin strike review (providerId -> true). */
+  strikeReview?: Record<string, boolean>;
   reseedNotice: string | null;
 
   // Actions

@@ -16,16 +16,16 @@ describe('T-5.5: Provider Verification Requests & Admin Verification Queue', () 
         acceptsExpress: false,
       });
 
-      expect(calculateExpressEligibility(provider, unverifiedProfile, [])).toBe(false);
+      expect(calculateExpressEligibility(provider, unverifiedProfile)).toBe(false);
 
       const verifiedProfile = {
         ...unverifiedProfile,
         adminVerified: true,
       };
 
-      expect(calculateExpressEligibility(provider, verifiedProfile, [])).toBe(true);
+      expect(calculateExpressEligibility(provider, verifiedProfile)).toBe(true);
 
-      const updated = applyEligibilityUpdate(provider, verifiedProfile, []);
+      const updated = applyEligibilityUpdate(provider, verifiedProfile);
       expect(updated.expressEligible).toBe(true);
     });
 
@@ -38,8 +38,8 @@ describe('T-5.5: Provider Verification Requests & Admin Verification Queue', () 
         expressEligible: false,
       });
 
-      expect(calculateExpressEligibility(provider, profile, [])).toBe(false);
-      const updated = applyEligibilityUpdate(provider, profile, []);
+      expect(calculateExpressEligibility(provider, profile)).toBe(false);
+      const updated = applyEligibilityUpdate(provider, profile);
       expect(updated.expressEligible).toBe(false);
       expect(updated.adminVerified).toBe(false);
     });

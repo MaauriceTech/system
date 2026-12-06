@@ -21,7 +21,7 @@ const PILLARS = [
   },
   {
     title: 'Merit-Earned Express Tier',
-    desc: 'Providers cannot buy Express priority. They must maintain a 4.0★+ rating across at least 5 rated errands with zero upheld complaints, or pass admin verification.',
+    desc: 'Providers cannot buy Express priority. They must maintain a 4.0★+ rating across at least 5 rated errands, or pass admin verification, and keep fewer than 2 active strikes.',
     Icon: Zap,
   },
   {
@@ -44,7 +44,7 @@ const GOVERNANCE = [
   },
   {
     title: 'Admin Oversight & Audit',
-    desc: 'County operations admins review Express ID verification requests, adjudicate customer incident reports (upholding strikes or dismissing claims), and monitor commission compliance.',
+    desc: 'County operations admins review Express ID verification requests, review incident reports (a warning, a strike or a suspension, or dismissing the claim), and monitor commission compliance.',
     Icon: Users,
   },
 ] as const;

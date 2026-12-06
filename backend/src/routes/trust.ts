@@ -9,8 +9,8 @@ export function createTrustRouter(pool: pg.Pool, authDeps: AuthDeps): Router {
   const auth = requireAuth(authDeps);
 
   router.post('/errands/:id/rating', auth, requireRole('customer'), ctrl.submitRating);
-  router.post('/errands/:id/report', auth, requireRole('customer'), ctrl.reportErrand);
-  router.get('/reports/mine', auth, requireRole('customer'), ctrl.listMyReports);
+  router.post('/errands/:id/report', auth, requireRole('customer', 'provider'), ctrl.reportErrand);
+  router.get('/reports/mine', auth, requireRole('customer', 'provider'), ctrl.listMyReports);
 
   router.post(
     '/provider/verification-request',
@@ -20,6 +20,11 @@ export function createTrustRouter(pool: pg.Pool, authDeps: AuthDeps): Router {
   );
 
   router.get('/admin/reports', auth, requireRole('admin'), ctrl.listReports);
+  // Strikes: provider sees their own; admins see any provider's and can remove one.
+  router.get('/provider/strikes', auth, requireRole('provider'), ctrl.myStrikes);
+  router.get('/admin/providers/:id/strikes', auth, requireRole('admin'), ctrl.providerStrikes);
+  router.post('/admin/strikes/:id/remove', auth, requireRole('admin'), ctrl.removeStrike);
+  router.post('/admin/providers/:id/strikes/clear', auth, requireRole('admin'), ctrl.clearStrikeReview);
   router.post('/admin/reports/:id/review', auth, requireRole('admin'), ctrl.reviewReport);
 
   router.get(

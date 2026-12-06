@@ -38,7 +38,7 @@ describe('Public Pages Suite & LandingPage (T-2.2)', () => {
     expect(screen.getByText('Core errand services')).toBeInTheDocument();
     expect(screen.getByText('Express response window')).toBeInTheDocument();
     expect(screen.getByText('Confirmation window')).toBeInTheDocument();
-    expect(screen.getByText('30 min')).toBeInTheDocument();
+    expect(screen.getByText('15 min')).toBeInTheDocument();
     expect(screen.getByText('48 hrs')).toBeInTheDocument();
   });
 

@@ -9,8 +9,10 @@ import {
   requestVerification,
   reviewReport,
   reviewVerification,
+  recomputeEligibility,
   submitRating,
 } from '../services/trustService.js';
+import { clearStrikeReview, listStrikes, removeStrike } from '../services/strikeService.js';
 
 export interface TrustHandlers {
   submitRating: RequestHandler;
@@ -21,10 +23,30 @@ export interface TrustHandlers {
   requestVerification: RequestHandler;
   listVerificationRequests: RequestHandler;
   reviewVerification: RequestHandler;
+  myStrikes: RequestHandler;
+  providerStrikes: RequestHandler;
+  removeStrike: RequestHandler;
+  clearStrikeReview: RequestHandler;
 }
 
 export function createTrustController(pool: pg.Pool): TrustHandlers {
   return {
+    clearStrikeReview: async (req, res) => {
+      if (!req.user) throw new AppError('UNAUTHENTICATED', 'Please sign in.');
+      res.status(200).json(await clearStrikeReview(pool, req.user, String(req.params.id)));
+    },
+    myStrikes: async (req, res) => {
+      if (!req.user) throw new AppError('UNAUTHENTICATED', 'Please sign in.');
+      res.status(200).json(await listStrikes(pool, req.user));
+    },
+    providerStrikes: async (req, res) => {
+      if (!req.user) throw new AppError('UNAUTHENTICATED', 'Please sign in.');
+      res.status(200).json(await listStrikes(pool, req.user, String(req.params.id ?? '')));
+    },
+    removeStrike: async (req, res) => {
+      if (!req.user) throw new AppError('UNAUTHENTICATED', 'Please sign in.');
+      res.status(200).json(await removeStrike(pool, req.user, String(req.params.id ?? ''), recomputeEligibility));
+    },
     submitRating: async (req, res) => {
       if (!req.user) throw new AppError('UNAUTHENTICATED', 'Please sign in.');
       const id = String(req.params.id ?? '');

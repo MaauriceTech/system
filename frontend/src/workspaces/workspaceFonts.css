@@ -1,38 +1,4 @@
-/* Workspace font choices (Google Fonts, self-hosted via @fontsource; latin subset only).
-   Browsers only download a font file once that font is actually used. */
-@import '@fontsource/roboto-mono/latin-400.css';
-@import '@fontsource/roboto-mono/latin-500.css';
-@import '@fontsource/roboto-mono/latin-600.css';
-@import '@fontsource/roboto-mono/latin-700.css';
-@import '@fontsource/roboto-condensed/latin-400.css';
-@import '@fontsource/roboto-condensed/latin-500.css';
-@import '@fontsource/roboto-condensed/latin-600.css';
-@import '@fontsource/roboto-condensed/latin-700.css';
-@import '@fontsource/merriweather/latin-400.css';
-@import '@fontsource/merriweather/latin-500.css';
-@import '@fontsource/merriweather/latin-600.css';
-@import '@fontsource/merriweather/latin-700.css';
-@import '@fontsource/share-tech/latin-400.css';
-@import '@fontsource/playwrite-us-trad/latin-300.css';
-@import '@fontsource/playwrite-us-trad/latin-400.css';
-@import '@fontsource/space-mono/latin-400.css';
-@import '@fontsource/space-mono/latin-700.css';
-@import '@fontsource/lora/latin-400.css';
-@import '@fontsource/lora/latin-500.css';
-@import '@fontsource/lora/latin-600.css';
-@import '@fontsource/lora/latin-700.css';
-@import '@fontsource/oswald/latin-400.css';
-@import '@fontsource/oswald/latin-500.css';
-@import '@fontsource/oswald/latin-600.css';
-@import '@fontsource/oswald/latin-700.css';
-@import '@fontsource/comfortaa/latin-400.css';
-@import '@fontsource/comfortaa/latin-500.css';
-@import '@fontsource/comfortaa/latin-600.css';
-@import '@fontsource/comfortaa/latin-700.css';
-@import '@fontsource/poppins/latin-400.css';
-@import '@fontsource/poppins/latin-500.css';
-@import '@fontsource/poppins/latin-600.css';
-@import '@fontsource/poppins/latin-700.css';
+/* Workspace font choices. The font files are loaded by src/styles/pickFonts.css. */
 
 html[data-nec-workspace='true'][data-font='roboto-mono'] {
   --font-display: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
