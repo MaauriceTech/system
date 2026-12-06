@@ -1,0 +1,682 @@
+/* Provider Jobs page ("The book", tabs below the three tiles). Theme tokens only, so every theme follows. */
+html[data-nec-workspace='true'] .jb-page {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+html[data-nec-workspace='true'] .jb-page > * {
+  min-width: 0;
+}
+html[data-nec-workspace='true'] .jb-page svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+html[data-nec-workspace='true'] .jb-page .btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Header: title left, counts + tabs right */
+html[data-nec-workspace='true'] .jc-head {
+  margin-top: 38px; /* lines up with the title on the other pages */
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+html[data-nec-workspace='true'] .jc-head .page-title {
+  margin: 0;
+}
+html[data-nec-workspace='true'] .jc-head .masthead-sub {
+  margin: 4px 0 0;
+}
+html[data-nec-workspace='true'] .jc-head-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+html[data-nec-workspace='true'] .jc-counts {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* Summary tiles */
+html[data-nec-workspace='true'] .jc-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+html[data-nec-workspace='true'] .jc-tile {
+  display: grid;
+  gap: 6px;
+  padding: 16px 18px;
+  background: var(--surface-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-card);
+  min-width: 0;
+}
+html[data-nec-workspace='true'] .jc-tile-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+html[data-nec-workspace='true'] .jc-tile-value {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html[data-nec-workspace='true'] .jc-tile-note {
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The book */
+html[data-nec-workspace='true'] .jc-book {
+  display: grid;
+  gap: 12px;
+}
+html[data-nec-workspace='true'] .jc-book-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+html[data-nec-workspace='true'] .jc-book-head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+}
+html[data-nec-workspace='true'] .jc-book-head span {
+  font-size: 13px;
+  color: var(--muted);
+}
+html[data-nec-workspace='true'] .jc-book-tools {
+  align-items: center;
+  justify-content: space-between;
+}
+html[data-nec-workspace='true'] .jc-book-tools > div:first-child {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+html[data-nec-workspace='true'] .jc-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+html[data-nec-workspace='true'] .jc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+/* Job card: who | progress | fee + actions */
+html[data-nec-workspace='true'] .jc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 316px 296px;
+  column-gap: 26px;
+  gap: 28px;
+  align-items: stretch;
+  padding: 18px 20px;
+  background: var(--surface-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+html[data-nec-workspace='true'] .jc:hover {
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--line-strong));
+}
+html[data-nec-workspace='true'] .jc-who {
+  display: flex;
+  gap: 14px;
+  min-width: 0;
+}
+html[data-nec-workspace='true'] .jc-ava {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--lime-soft);
+  color: var(--forest-mid);
+  font-weight: 700;
+  font-size: 13px;
+}
+html[data-nec-workspace='true'] .jc-ava img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+html[data-nec-workspace='true'] .jc-text {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+html[data-nec-workspace='true'] .jc-name {
+  all: unset;
+  cursor: pointer;
+  justify-self: start;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--primary);
+}
+html[data-nec-workspace='true'] .jc-name:hover {
+  text-decoration: underline;
+}
+html[data-nec-workspace='true'] .jc-name:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+html[data-nec-workspace='true'] .jc-desc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+html[data-nec-workspace='true'] .jc-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+/* Middle: stage bar + when */
+html[data-nec-workspace='true'] .jc-mid {
+  display: grid;
+  gap: 10px;
+  align-content: center;
+  min-width: 0;
+}
+html[data-nec-workspace='true'] .jc-stages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+html[data-nec-workspace='true'] .jc-stages li {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+html[data-nec-workspace='true'] .jc-stages i {
+  height: 5px;
+  border-radius: 99px;
+  background: var(--line);
+}
+html[data-nec-workspace='true'] .jc-stages span {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html[data-nec-workspace='true'] .jc-stages li.done i,
+html[data-nec-workspace='true'] .jc-stages li.now i {
+  background: var(--primary);
+}
+html[data-nec-workspace='true'] .jc-stages li.now span {
+  color: var(--ink);
+  font-weight: 650;
+}
+html[data-nec-workspace='true'] .jc-timer {
+  height: 5px;
+  border-radius: 99px;
+  background: var(--line);
+  overflow: hidden;
+}
+html[data-nec-workspace='true'] .jc-timer b {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+}
+html[data-nec-workspace='true'] .jc-timer.soon b {
+  background: var(--danger);
+}
+html[data-nec-workspace='true'] .jc-timer.soon + .jc-when {
+  color: var(--danger);
+  font-weight: 600;
+}
+html[data-nec-workspace='true'] .jc-when {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+html[data-nec-workspace='true'] .jc-when.is-late {
+  color: var(--danger);
+  font-weight: 600;
+}
+html[data-nec-workspace='true'] .jc-when svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+/* Right: fee on top, actions at the bottom */
+html[data-nec-workspace='true'] .jc-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 14px;
+}
+html[data-nec-workspace='true'] .jc-fee {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+}
+html[data-nec-workspace='true'] .jc-fee small {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+html[data-nec-workspace='true'] .jc-fee b {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+html[data-nec-workspace='true'] .jc-fee b.off {
+  color: var(--muted);
+  font-weight: 600;
+}
+html[data-nec-workspace='true'] .jc-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+/* Finished: month labels between cards */
+html[data-nec-workspace='true'] .jc-month {
+  display: grid;
+  gap: 10px;
+}
+html[data-nec-workspace='true'] .jc-month + .jc-month {
+  margin-top: 10px;
+}
+html[data-nec-workspace='true'] .jc-month-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 4px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+html[data-nec-workspace='true'] .jc-month-head span:first-child {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--ink);
+}
+html[data-nec-workspace='true'] .jc-month-head b {
+  color: var(--ink);
+  font-weight: 650;
+}
+html[data-nec-workspace='true'] .jc.is-done .jc-desc {
+  -webkit-line-clamp: 1;
+}
+
+/* Search + filter (Finished) */
+html[data-nec-workspace='true'] .jb-search {
+  position: relative;
+  width: 260px;
+}
+html[data-nec-workspace='true'] .jb-search svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  translate: 0 -50%;
+  width: 16px;
+  height: 16px;
+  stroke: var(--muted);
+  pointer-events: none;
+}
+html[data-nec-workspace='true'] .jb-search .input {
+  width: 100%;
+  padding-left: 36px;
+  min-height: 38px;
+}
+html[data-nec-workspace='true'] .jb-seg-sm button {
+  font-size: 12.5px;
+}
+html[data-nec-workspace='true'] .jb-more {
+  display: flex;
+  justify-content: center;
+  padding: 6px 0;
+}
+
+/* Compact empty state */
+html[data-nec-workspace='true'] .jb-empty {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 20px;
+}
+html[data-nec-workspace='true'] .jb-empty-icon {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--lime-soft);
+  color: var(--forest-mid);
+}
+html[data-nec-workspace='true'] .jb-empty-icon svg {
+  width: 20px;
+  height: 20px;
+}
+html[data-nec-workspace='true'] .jb-empty strong {
+  color: var(--ink);
+  font-size: 15px;
+}
+html[data-nec-workspace='true'] .jb-empty p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  max-width: 60ch;
+}
+html[data-nec-workspace='true'] .jb-empty-actions {
+  margin-top: 10px;
+}
+
+/* Tablet: progress drops under the customer */
+@media (max-width: 1180px) {
+  html[data-nec-workspace='true'] .jc {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 14px 24px;
+  }
+  html[data-nec-workspace='true'] .jc-mid {
+    grid-column: 1;
+    grid-row: 2;
+    padding-left: 56px;
+  }
+  html[data-nec-workspace='true'] .jc-side {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
+/* Phone */
+@media (max-width: 760px) {
+  html[data-nec-workspace='true'] .jc-head {
+    margin-top: 24px;
+  }
+  html[data-nec-workspace='true'] .jc-head-right {
+    width: 100%;
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 8px;
+  }
+  html[data-nec-workspace='true'] .jc-head-right .seg {
+    width: 100%;
+  }
+  html[data-nec-workspace='true'] .jc-head-right .seg button {
+    flex: 1;
+    justify-content: center;
+  }
+  html[data-nec-workspace='true'] .jc-tiles {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  html[data-nec-workspace='true'] .jc-tile {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 2px 12px;
+    padding: 12px 14px;
+  }
+  html[data-nec-workspace='true'] .jc-tile-value {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    font-size: 19px;
+  }
+  html[data-nec-workspace='true'] .jc {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 16px;
+  }
+  html[data-nec-workspace='true'] .jc-mid {
+    grid-row: auto;
+    padding-left: 0;
+  }
+  html[data-nec-workspace='true'] .jc-side {
+    grid-column: 1;
+    grid-row: auto;
+    flex-direction: row;
+    align-items: center;
+    padding-top: 12px;
+    border-top: 1px solid var(--line-soft);
+  }
+  html[data-nec-workspace='true'] .jc-fee {
+    justify-items: start;
+  }
+  html[data-nec-workspace='true'] .jc-fee b {
+    font-size: 18px;
+  }
+  html[data-nec-workspace='true'] .jc-actions .btn:not(.btn-primary):not(.btn-ghost-danger) {
+    font-size: 0;
+    gap: 0;
+    padding-inline: 10px;
+  }
+  html[data-nec-workspace='true'] .jc-actions .btn-ghost-danger {
+    font-size: 13px;
+    padding-inline: 12px;
+  }
+  html[data-nec-workspace='true'] .jc-tools,
+  html[data-nec-workspace='true'] .jb-search {
+    width: 100%;
+  }
+  html[data-nec-workspace='true'] .jb-seg-sm {
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  html[data-nec-workspace='true'] .jb-seg-sm button {
+    flex: 1 0 auto;
+    white-space: nowrap;
+  }
+}
+
+/* Finished: sticky toolbar + result line */
+html[data-nec-workspace='true'] .jc-toolbar {
+  position: sticky;
+  top: 59px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  margin: 0 -2px;
+  background: color-mix(in srgb, var(--surface-raised) 92%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-card);
+}
+html[data-nec-workspace='true'] .jc-toolbar .jb-search {
+  flex: 1 1 auto;
+  max-width: 420px;
+  width: auto;
+}
+html[data-nec-workspace='true'] .jc-toolbar .seg-count {
+  margin-left: 6px;
+}
+html[data-nec-workspace='true'] .jc-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 28px;
+  padding: 0 4px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+html[data-nec-workspace='true'] .jc-result b {
+  color: var(--ink);
+  font-weight: 600;
+}
+html[data-nec-workspace='true'] .jc-result-sub {
+  color: var(--muted);
+}
+html[data-nec-workspace='true'] .jc-clear {
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary);
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+html[data-nec-workspace='true'] .jc-clear:hover {
+  background: color-mix(in srgb, var(--primary) 9%, transparent);
+}
+@media (max-width: 760px) {
+  html[data-nec-workspace='true'] .jc-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 8px;
+  }
+  html[data-nec-workspace='true'] .jc-toolbar .jb-search {
+    max-width: none;
+  }
+  html[data-nec-workspace='true'] .jc-toolbar .jb-seg-sm {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    overflow: visible;
+  }
+  html[data-nec-workspace='true'] .jc-toolbar .jb-seg-sm button {
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 2px;
+    font-size: 12px;
+  }
+  html[data-nec-workspace='true'] .jc-toolbar .seg-count {
+    margin-left: 0;
+  }
+}
+
+/* Tabs: secondary nav bar between the summary cards and the list */
+html[data-nec-workspace='true'] .jc-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  margin-top: 4px;
+  border-bottom: 1px solid var(--line-strong);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+html[data-nec-workspace='true'] .jc-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 10px 16px 12px;
+  border: 0;
+  border-radius: 10px 10px 0 0;
+  background: transparent;
+  font: inherit;
+  color: var(--ink-soft);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+html[data-nec-workspace='true'] .jc-tab:hover {
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  color: var(--ink);
+}
+html[data-nec-workspace='true'] .jc-tab-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+html[data-nec-workspace='true'] .jc-tab-count {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 650;
+  text-align: center;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink-soft);
+}
+html[data-nec-workspace='true'] .jc-tab-hint {
+  display: none;
+}
+html[data-nec-workspace='true'] .jc-tab.is-alert .jc-tab-count,
+html[data-nec-workspace='true'] .jc-tab.is-on .jc-tab-count {
+  background: var(--primary);
+  color: var(--primary-ink);
+}
+html[data-nec-workspace='true'] .jc-tab.is-on {
+  color: var(--primary);
+}
+html[data-nec-workspace='true'] .jc-tab.is-on::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--primary);
+}
+html[data-nec-workspace='true'] .jc-tab:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+@media (max-width: 760px) {
+  html[data-nec-workspace='true'] .jc-tabs {
+    gap: 0;
+  }
+  html[data-nec-workspace='true'] .jc-tab {
+    flex: 1 1 0;
+    justify-content: center;
+    padding: 10px 6px 12px;
+  }
+  html[data-nec-workspace='true'] .jc-tab-top {
+    font-size: 13.5px;
+    gap: 6px;
+  }
+}
