@@ -8,16 +8,16 @@ import {
 } from './themeCatalog';
 
 describe('theme catalogue', () => {
-  it('offers 16 themes with Flamingo Noir first and as the default', () => {
-    expect(THEME_CATALOG).toHaveLength(16);
-    expect(THEME_CATALOG[0].id).toBe('flamingo-noir');
-    expect(WORKSPACE_DEFAULT_THEME).toBe('flamingo-noir');
-    expect(PUBLIC_DEFAULT_THEME).toBe('flamingo-noir');
+  it('offers 41 themes with Flamingo Wine first and as the default', () => {
+    expect(THEME_CATALOG).toHaveLength(41);
+    expect(THEME_CATALOG[0].id).toBe('flamingo-wine');
+    expect(WORKSPACE_DEFAULT_THEME).toBe('flamingo-wine');
+    expect(PUBLIC_DEFAULT_THEME).toBe('flamingo-wine');
     const groups = THEME_CATALOG.reduce<Record<string, number>>(
       (acc, t) => ({ ...acc, [t.group]: (acc[t.group] ?? 0) + 1 }),
       {},
     );
-    expect(groups).toEqual({ dusk: 5, oled: 4, light: 7 });
+    expect(groups).toEqual({ dusk: 5, oled: 14, light: 12, mono: 10 });
   });
 
   it('gives every theme a primary and a distinct matching secondary accent', () => {
@@ -30,11 +30,12 @@ describe('theme catalogue', () => {
 
   it('maps every retired theme id to a current theme so saved choices keep working', () => {
     const ids = new Set(THEME_CATALOG.map((t) => t.id));
-    expect(Object.keys(LEGACY_THEME_IDS)).toHaveLength(42);
+    expect(Object.keys(LEGACY_THEME_IDS)).toHaveLength(56);
     for (const target of Object.values(LEGACY_THEME_IDS)) expect(ids.has(target)).toBe(true);
-    expect(resolveThemeId('flamingo-noir', PUBLIC_DEFAULT_THEME)).toBe('flamingo-noir');
-    expect(resolveThemeId('nyeri-coffee', WORKSPACE_DEFAULT_THEME)).toBe('copper-noir');
-    expect(resolveThemeId('maasai-shuka', WORKSPACE_DEFAULT_THEME)).toBe('flamingo-noir');
+    expect(resolveThemeId('flamingo-wine', PUBLIC_DEFAULT_THEME)).toBe('flamingo-wine');
+    expect(resolveThemeId('flamingo-noir', PUBLIC_DEFAULT_THEME)).toBe('flamingo-wine');
+    expect(resolveThemeId('nyeri-coffee', WORKSPACE_DEFAULT_THEME)).toBe('ember-noir');
+    expect(resolveThemeId('maasai-shuka', WORKSPACE_DEFAULT_THEME)).toBe('flamingo-wine');
     expect(resolveThemeId('not-a-theme', WORKSPACE_DEFAULT_THEME)).toBe(WORKSPACE_DEFAULT_THEME);
     expect(resolveThemeId(null, PUBLIC_DEFAULT_THEME)).toBe(PUBLIC_DEFAULT_THEME);
   });

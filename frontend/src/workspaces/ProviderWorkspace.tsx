@@ -1687,7 +1687,7 @@ export const ProviderWorkspace: React.FC = () => {
       const pending = st === 'pending';
       const cName = jobDetailData?.customer?.name || customerNameOf(e);
       const cPhone = jobDetailData?.customer?.phone || '';
-      const canSeeContact = ['accepted', 'in_progress', 'completed', 'confirmed'].includes(st);
+      const canSeeContact = ['accepted', 'in_progress', 'completed'].includes(st);
       const commAmt = e.commissionAmount ?? Math.floor((e.serviceFee + 5) / 10);
       const parsedBrief = parseErrandDescription(e);
 
@@ -1799,7 +1799,11 @@ export const ProviderWorkspace: React.FC = () => {
                   <div>
                     <dt>Phone</dt>
                     <dd className="num">
-                      {canSeeContact ? cPhone || 'Coordinate in Chat' : maskPhone(cPhone)}
+                      {canSeeContact
+                        ? cPhone || 'Coordinate in Chat'
+                        : st === 'pending'
+                          ? maskPhone(cPhone)
+                          : 'Hidden'}
                     </dd>
                   </div>
                   <div>
@@ -1809,7 +1813,9 @@ export const ProviderWorkspace: React.FC = () => {
                 </dl>
                 {!canSeeContact && (
                   <p className="note detail-contact-note">
-                    The full phone number and private Chat open when you accept this request.
+                    {st === 'pending'
+                      ? 'The full phone number and private Chat open when you accept this request.'
+                      : 'Phone numbers are hidden once an errand is finished, to protect both sides.'}
                   </p>
                 )}
               </section>

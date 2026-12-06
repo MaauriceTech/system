@@ -195,7 +195,7 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
     );
 
     expect(document.documentElement.getAttribute('data-nec-workspace')).toBe('true');
-    expect(document.documentElement.getAttribute('data-theme')).toBe('flamingo-noir');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('flamingo-wine');
 
     await waitFor(() => {
       expect(screen.getByText(/John/i)).toBeInTheDocument();
@@ -205,12 +205,14 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
     expect(themeTrigger).toBeTruthy();
     fireEvent.click(themeTrigger);
     await waitFor(() => {
-      expect(document.querySelectorAll('[data-theme-choice]').length).toBe(16);
+      expect(document.querySelectorAll('[data-theme-choice]').length).toBe(41);
     });
 
-    // Retired themes (all earlier sets) are gone; Flamingo Noir is back as theme one
+    // Retired themes (all earlier sets, including Flamingo Noir) are gone
     for (const oldTheme of [
       'midnight',
+      'flamingo-noir',
+      'sage-linen',
       'mauve-dusk',
       'mint-noir',
       'nairobi-night',
@@ -229,23 +231,48 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
       expect(document.querySelector(`[data-theme-choice="${oldTheme}"]`)).toBeNull();
     }
 
-    // 16 themes: Flamingo Noir + 5 soft dark + 3 true black + 7 light, each one colour family
-    expect(document.querySelectorAll('[data-theme-choice]').length).toBe(16);
+    // 41 themes: 14 true black (10 all-black) + 5 soft dark + 12 white (10 all-white) + 10 black & white
+    expect(document.querySelectorAll('[data-theme-choice]').length).toBe(41);
     for (const nextTheme of [
-      'flamingo-noir',
-      'lamu-lagoon',
-      'malindi-midnight',
-      'jacaranda-dusk',
-      'laikipia-olive',
-      'chalbi-dunes',
-      'avocado-noir',
-      'glacier-noir',
-      'copper-noir',
-      'terracotta-clay',
-      'burgundy-linen',
-      'plum-paper',
-      'marigold-sun',
-      'sage-linen',
+      'flamingo-wine',
+      'volt-noir',
+      'ember-noir',
+      'jade-gold',
+      'ice-tangerine',
+      'mint-coral',
+      'silver-crimson',
+      'rose-teal',
+      'sky-fuchsia',
+      'lilac-orange',
+      'lime-violet',
+      'sand-sky',
+      'gold-emerald',
+      'aqua-rose',
+      'midnight-saffron',
+      'plum-mint',
+      'pine-coral',
+      'kahawa-cyan',
+      'lagoon-magenta',
+      'navy-tangerine',
+      'emerald-coral',
+      'graphite-crimson',
+      'wine-teal',
+      'cobalt-fuchsia',
+      'plum-orange',
+      'indigo-emerald',
+      'cocoa-sky',
+      'slate-violet',
+      'pine-rose',
+      'mono-tangerine',
+      'mono-crimson',
+      'mono-emerald',
+      'mono-cobalt',
+      'mono-violet',
+      'mono-fuchsia',
+      'mono-teal',
+      'mono-amber',
+      'mono-rose',
+      'mono-sky',
       'cornflower-field',
       'paper-slate',
     ]) {
@@ -1077,8 +1104,10 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
     expect(menuBtn.getAttribute('aria-expanded')).toBe('false');
     expect(sideNav.classList.contains('is-open')).toBe(false);
 
-    // Customer opens profile photo modal and uploads a PNG file
-    fireEvent.click(screen.getByRole('button', { name: /Add photo/i }));
+    // Overview hero offers Find a runner (no photo button); photo modal opens from the top-bar avatar
+    expect(screen.queryByRole('button', { name: /Add photo/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /Find a runner/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Manage profile photo/i }));
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: /Profile photo/i })).toBeInTheDocument();
     });
