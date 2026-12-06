@@ -1133,32 +1133,36 @@ export const CustomerWorkspace: React.FC = () => {
     () => errands.filter((e) => e.status === 'completed'),
     [errands],
   );
-  const monthCommitted = useMemo(() => {
+  // Spending counts finished errands only (confirmed by the customer or auto-confirmed), dated
+  // by when the runner completed them — never requests that could still be declined or cancelled.
+  const spentErrands = useMemo(
+    () => errands.filter((e) => e.status === 'confirmed' && e.completedAt),
+    [errands],
+  );
+
+  const monthSpent = useMemo(() => {
     const now = new Date();
-    return errands
+    return spentErrands
       .filter((e) => {
-        if (e.status === 'cancelled' || e.status === 'rejected') return false;
-        const d = new Date(e.createdAt);
+        const d = new Date(e.completedAt!);
         return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
       })
       .reduce((sum, e) => sum + e.serviceFee, 0);
-  }, [errands]);
+  }, [spentErrands]);
 
   const weeklySpendSeries = useMemo(() => {
     const monday = getNairobiMondayUtc();
     return Array.from({ length: 8 }, (_, idx) => {
       const start = monday.getTime() - (7 - idx) * 7 * MS_DAY;
       const end = start + 7 * MS_DAY;
-      const value = errands
-        .filter((e) => {
-          if (e.status === 'cancelled' || e.status === 'rejected') return false;
-          const t = Date.parse(e.createdAt);
-          return t >= start && t < end;
-        })
-        .reduce((s, e) => s + e.serviceFee, 0);
-      return { label: fmt.dm.format(new Date(start)), value };
+      const inWeek = spentErrands.filter((e) => {
+        const t = Date.parse(e.completedAt!);
+        return t >= start && t < end;
+      });
+      const value = inWeek.reduce((s, e) => s + e.serviceFee, 0);
+      return { label: fmt.dm.format(new Date(start)), value, count: inWeek.length };
     });
-  }, [errands]);
+  }, [spentErrands]);
 
   const noticeItems = useMemo((): WorkspaceNoticeItem[] => {
     const list: WorkspaceNoticeItem[] = [];
@@ -1407,19 +1411,14 @@ export const CustomerWorkspace: React.FC = () => {
           errands={errands}
           providers={providers}
           savedIds={savedIds}
-          hasPhoto={Boolean(customerPhoto)}
           busyId={busyId}
           weekly={weeklySpendSeries}
-          monthCommitted={monthCommitted}
+          monthSpent={monthSpent}
           providerName={getProviderName}
           providerAvatar={getProviderAvatar}
           hasRated={hasRated}
           replyLeftMs={replyLeftMs}
           onNavigate={navigate}
-          onAddPhoto={() => {
-            setPhotoStatus({ text: '' });
-            setPhotoModalOpen(true);
-          }}
           onConfirmHandover={handleConfirmHandover}
           onRate={handleOpenRating}
           onRebook={handleRebook}
@@ -1558,7 +1557,7 @@ export const CustomerWorkspace: React.FC = () => {
       const pCompleted = pProf?.completedCount ?? pCard?.completedCount ?? 0;
       const pVerified = pProf?.adminVerified ?? pCard?.adminVerified ?? false;
       const pExpressEligible = pProf?.expressEligible ?? pCard?.expressEligible ?? false;
-      const canSeeContact = ['accepted', 'in_progress', 'completed', 'confirmed'].includes(
+      const canSeeContact = ['accepted', 'in_progress', 'completed'].includes(
         e.status,
       );
       const rated = detailData?.rating?.score || hasRated(e);
@@ -1893,7 +1892,11 @@ export const CustomerWorkspace: React.FC = () => {
                 <div>
                   <dt>Phone</dt>
                   <dd className="num">
-                    {canSeeContact ? pPhone || 'Shared in Chat' : maskPhone(pPhone)}
+                    {canSeeContact
+                      ? pPhone || 'Shared in Chat'
+                      : e.status === 'pending'
+                        ? maskPhone(pPhone)
+                        : 'Hidden'}
                   </dd>
                 </div>
                 <div>
@@ -1907,7 +1910,9 @@ export const CustomerWorkspace: React.FC = () => {
               </dl>
               {!canSeeContact && (
                 <p className="note" style={{ marginTop: 7 }}>
-                  The full phone number and private chat unlock when the errand is accepted.
+                  {e.status === 'pending'
+                    ? 'The full phone number and private chat unlock when the errand is accepted.'
+                    : 'Phone numbers are hidden once an errand is finished, to protect both sides.'}
                 </p>
               )}
             </section>

@@ -475,6 +475,8 @@ describe.skipIf(!hasDb)('Phase 4: Errands endpoints (T-4.1 to T-4.5 DB integrati
     expect(acceptRes.status).toBe(200);
     expect(acceptRes.body.status).toBe('accepted');
     expect(acceptRes.body.chatOpen).toBe(true);
+    // While the errand is live the customer can see the runner's phone number
+    expect(acceptRes.body.provider.phone).toBe('+254710000002');
 
     // Provider2 starts -> status = 'in_progress'
     const startRes = await request(app)
@@ -570,6 +572,16 @@ describe.skipIf(!hasDb)('Phase 4: Errands endpoints (T-4.1 to T-4.5 DB integrati
       canRate: true,
       allowedActions: [],
     });
+    // Once confirmed, phone numbers are hidden again from both parties (admins keep access)
+    expect(confirmRes.body.provider.phone).toBeUndefined();
+    const custAfterConfirm = await request(app)
+      .get(`/api/errands/${activeErrandId}`)
+      .set('Authorization', `Bearer ${customer1Id}`);
+    expect(custAfterConfirm.body.provider.phone).toBeUndefined();
+    const adminAfterConfirm = await request(app)
+      .get(`/api/errands/${activeErrandId}`)
+      .set('Authorization', `Bearer ${adminId}`);
+    expect(adminAfterConfirm.body.provider.phone).toBe('+254710000002');
 
     const profAfter = await pool.query<{
       commission_owed: number;

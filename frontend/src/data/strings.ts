@@ -182,10 +182,10 @@ export const STRINGS = {
     namePlaceholder: 'e.g. Wangari Maathai',
     emailLabel: 'Email Address',
     emailPlaceholder: 'you@example.com',
-    phoneLabel: 'M-Pesa / Kenyan Phone Number',
+    phoneLabel: 'Phone number',
     phonePlaceholder: '0712345678 or +254712345678',
-    phoneOptionalCustomer: 'Optional - enter your M-Pesa number for errand coordination (no charges on sign-up).',
-    phoneRequiredProvider: 'Kenyan phone number is required for providers to coordinate errands.',
+    phoneOptionalCustomer:
+      'Optional. Shown to your runner only while they are doing your errand. Never charged.',
     passwordLabel: 'Password',
     passwordPlaceholder: 'At least 8 characters',
     confirmPasswordLabel: 'Confirm Password',

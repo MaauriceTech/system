@@ -33,159 +33,57 @@ const PREVIEW_FILE = previewIdx > -1 ? process.argv[previewIdx + 1] : null;
 // tonal accent
 // exact (optional): token values that replace the derived ones (still contrast-checked)
 const THEMES = [
-  // 1 — the original look from the first dashboards preview, reproduced token-for-token.
-  {
-    id: 'flamingo-noir',
-    name: 'Flamingo Noir',
-    tone: 'True black, flamingo pink & soft rose',
-    group: 'oled',
-    base: '#8A2A45',
-    primary: '#FB7185',
-    pop: '#FDA4AF',
-    exact: {
-      canvas: '#000000',
-      'canvas-deep': '#000000',
-      surface: '#0C0709',
-      'surface-raised': '#160C11',
-      forest: '#000000',
-      'forest-deep': '#08080A',
-      line: '#321A24',
-      'line-soft': '#231219',
-      'line-strong': '#542B3C',
-      ink: '#FFFFFF',
-      'ink-soft': '#E5E7EB',
-      muted: '#A1A1AA',
-      'muted-2': '#8A8A93',
-      'rail-ink': '#FFFFFF',
-      'rail-muted': '#D4D4D8',
-      'rail-subtle': '#8E8E99',
-      'rail-hover': '#170D12',
-      'rail-current': '#361321',
-      'rail-line': '#2B151F',
-      'rail-tint': '#421627',
-      'rail-accent': '#FB7185',
-      'forest-mid': '#FDA4AF',
-      primary: '#FB7185',
-      'primary-ink': '#21040B',
-      lime: '#FB7185',
-      'lime-soft': '#33121D',
-      'lime-ink': '#21040B',
-      chart: '#F43F5E',
-      'amber-soft': '#3B3021',
-      'danger-soft': '#42272B',
-      'ok-soft': '#213E33',
-      'info-soft': '#243653',
-      'shadow-card': '0 1px 2px rgba(0, 0, 0, .78)',
-      'shadow-float': '0 24px 56px -14px rgba(0, 0, 0, .92)',
-    },
-  },
-  // Soft dark — tinted night surfaces
-  {
-    id: 'lamu-lagoon',
-    name: 'Lamu Lagoon',
-    tone: 'Deep lagoon, turquoise & sea green',
-    group: 'dusk',
-    base: '#1F5C5C',
-    primary: '#4FD1C5',
-  },
-  {
-    id: 'malindi-midnight',
-    name: 'Malindi Midnight',
-    tone: 'Ocean navy, cobalt & cornflower',
-    group: 'dusk',
-    base: '#27407A',
-    primary: '#7AA2FF',
-  },
-  {
-    id: 'jacaranda-dusk',
-    name: 'Jacaranda Dusk',
-    tone: 'Twilight violet, jacaranda & lilac',
-    group: 'dusk',
-    base: '#4F4280',
-    primary: '#B79CFF',
-  },
-  {
-    id: 'laikipia-olive',
-    name: 'Laikipia Olive',
-    tone: 'Olive night, khaki & dry grass',
-    group: 'dusk',
-    base: '#55552C',
-    primary: '#CFCB6A',
-  },
-  {
-    id: 'chalbi-dunes',
-    name: 'Chalbi Dunes',
-    tone: 'Desert dusk, sand & warm wheat',
-    group: 'dusk',
-    base: '#6B5A3E',
-    primary: '#E6C690',
-  },
-  // True black — OLED
-  {
-    id: 'avocado-noir',
-    name: 'Avocado Noir',
-    tone: 'True black, avocado & lime',
-    group: 'oled',
-    base: '#3F5A22',
-    primary: '#A3E635',
-  },
-  {
-    id: 'glacier-noir',
-    name: 'Glacier Noir',
-    tone: 'True black, glacier ice & aqua',
-    group: 'oled',
-    base: '#1E4E5C',
-    primary: '#67E8F9',
-  },
-  {
-    id: 'copper-noir',
-    name: 'Copper Noir',
-    tone: 'True black, copper & apricot',
-    group: 'oled',
-    base: '#6A3A1E',
-    primary: '#FB923C',
-  },
-  // Light — paper
-  {
-    id: 'terracotta-clay',
-    name: 'Terracotta Clay',
-    tone: 'Sandstone paper, terracotta & rust',
-    group: 'light',
-    base: '#C08A64',
-    primary: '#A4482A',
-  },
-  {
-    id: 'burgundy-linen',
-    name: 'Burgundy Linen',
-    tone: 'Warm linen, burgundy & mulberry',
-    group: 'light',
-    base: '#B88A8E',
-    primary: '#7A1F3D',
-  },
-  {
-    id: 'plum-paper',
-    name: 'Plum Paper',
-    tone: 'Lilac paper, plum & orchid',
-    group: 'light',
-    base: '#9C86A8',
-    primary: '#6B2D6B',
-  },
-  {
-    id: 'marigold-sun',
-    name: 'Marigold Sun',
-    tone: 'Butter paper, marigold & bronze',
-    group: 'light',
-    base: '#C9A84A',
-    primary: '#8A5A00',
-  },
-  {
-    id: 'sage-linen',
-    name: 'Sage Linen',
-    tone: 'Sage paper, olive & fern',
-    group: 'light',
-    base: '#8FA382',
-    primary: '#4A6328',
-  },
+  // 60 / 30 / 10 themes: `main` fills ~60% (page, cards, top bar), `second` ~30% (sidebar, brand
+  // tile, avatar, secondary chart series) and `loud` the last ~10% (buttons, active states, badges,
+  // the key chart series). Text, lines and status colours are derived and contrast-checked below.
+  // True black
+  { id: 'flamingo-wine', name: 'Flamingo Wine', tone: 'True black, deep wine & flamingo', group: 'oled', main: '#000000', second: '#3A0F27', loud: '#FF5C8A' },
+  { id: 'volt-noir', name: 'Volt Noir', tone: 'True black, deep navy & volt', group: 'oled', main: '#000000', second: '#0F2440', loud: '#C6F432' },
+  { id: 'ember-noir', name: 'Ember Noir', tone: 'True black, burnt umber & ember', group: 'oled', main: '#000000', second: '#2E1709', loud: '#FF7A1A' },
+  { id: 'jade-gold', name: 'Jade Gold', tone: 'True black, deep jade & gold', group: 'oled', main: '#000000', second: '#06302B', loud: '#FFC53D' },
+  // All-black (the dark twin of the all-white set): black page, sidebar and cards. `second` (30 %)
+  // colours selection, counters, badges, icons and headings; `loud` (10 %) buttons and links.
+  { id: 'ice-tangerine', name: 'Ice Tangerine', tone: 'Black, ice blue & tangerine', group: 'oled', black: true, second: '#9DB4FF', loud: '#FF8A3D' },
+  { id: 'mint-coral', name: 'Mint Coral', tone: 'Black, mint & coral', group: 'oled', black: true, second: '#6EE7B7', loud: '#FF6B6B' },
+  { id: 'silver-crimson', name: 'Silver Crimson', tone: 'Black, silver & crimson', group: 'oled', black: true, second: '#C9CED6', loud: '#FF4D5E' },
+  { id: 'rose-teal', name: 'Rose Teal', tone: 'Black, rose & teal', group: 'oled', black: true, second: '#F9A8C9', loud: '#2DD4BF' },
+  { id: 'sky-fuchsia', name: 'Sky Fuchsia', tone: 'Black, sky & fuchsia', group: 'oled', black: true, second: '#7DD3FC', loud: '#E879F9' },
+  { id: 'lilac-orange', name: 'Lilac Orange', tone: 'Black, lilac & orange', group: 'oled', black: true, second: '#C4B5FD', loud: '#FB923C' },
+  { id: 'lime-violet', name: 'Lime Violet', tone: 'Black, lime & violet', group: 'oled', black: true, second: '#BEF264', loud: '#A78BFA' },
+  { id: 'sand-sky', name: 'Sand Sky', tone: 'Black, sand & sky blue', group: 'oled', black: true, second: '#E7C9A9', loud: '#38BDF8' },
+  { id: 'gold-emerald', name: 'Gold Emerald', tone: 'Black, gold & emerald', group: 'oled', black: true, second: '#FCD34D', loud: '#34D399' },
+  { id: 'aqua-rose', name: 'Aqua Rose', tone: 'Black, aqua & rose', group: 'oled', black: true, second: '#67E8F9', loud: '#FB7185' },
+  // Soft dark
+  { id: 'midnight-saffron', name: 'Midnight Saffron', tone: 'Ink navy, indigo & saffron', group: 'dusk', main: '#11141C', second: '#1E2C52', loud: '#FFB020' },
+  { id: 'plum-mint', name: 'Plum Mint', tone: 'Night violet, plum & mint', group: 'dusk', main: '#15111B', second: '#3A1F4D', loud: '#3EE6B0' },
+  { id: 'pine-coral', name: 'Pine Coral', tone: 'Forest night, pine & coral', group: 'dusk', main: '#0F1714', second: '#1B3D33', loud: '#FF6B57' },
+  { id: 'kahawa-cyan', name: 'Kahawa Cyan', tone: 'Dark roast, espresso & cyan', group: 'dusk', main: '#17120F', second: '#3D2A1E', loud: '#2BD9F0' },
+  { id: 'lagoon-magenta', name: 'Lagoon Magenta', tone: 'Deep sea, lagoon & magenta', group: 'dusk', main: '#0D1720', second: '#0F3B4C', loud: '#FF4FA3' },
+  // All-white (like Paper Slate): white page, sidebar and cards. `second` (30 %) colours the
+  // details — selected nav item, counters, badges, icons, headings, secondary chart series;
+  // `loud` (10 %) colours buttons, links and the key chart series.
+  { id: 'navy-tangerine', name: 'Navy Tangerine', tone: 'White, navy & tangerine', group: 'light', white: true, second: '#14213D', loud: '#E85D04' },
+  { id: 'emerald-coral', name: 'Emerald Coral', tone: 'White, emerald & coral', group: 'light', white: true, second: '#065F46', loud: '#E5484D' },
+  { id: 'graphite-crimson', name: 'Graphite Crimson', tone: 'White, graphite & crimson', group: 'light', white: true, second: '#1F2328', loud: '#D7263D' },
+  { id: 'wine-teal', name: 'Wine Teal', tone: 'White, wine & teal', group: 'light', white: true, second: '#6B1A35', loud: '#0F8B8D' },
+  { id: 'cobalt-fuchsia', name: 'Cobalt Fuchsia', tone: 'White, cobalt & fuchsia', group: 'light', white: true, second: '#1E40AF', loud: '#C026D3' },
+  { id: 'plum-orange', name: 'Plum Orange', tone: 'White, plum & orange', group: 'light', white: true, second: '#4C1D95', loud: '#EA580C' },
+  { id: 'indigo-emerald', name: 'Indigo Emerald', tone: 'White, indigo & emerald', group: 'light', white: true, second: '#312E81', loud: '#059669' },
+  { id: 'cocoa-sky', name: 'Cocoa Sky', tone: 'White, cocoa & sky blue', group: 'light', white: true, second: '#4A2C1D', loud: '#0284C7' },
+  { id: 'slate-violet', name: 'Slate Violet', tone: 'White, slate & violet', group: 'light', white: true, second: '#334155', loud: '#7C3AED' },
+  { id: 'pine-rose', name: 'Pine Rose', tone: 'White, pine & rose', group: 'light', white: true, second: '#1F4D3A', loud: '#DB2777' },
+  // Black & white: white page and cards (60 %), black sidebar (30 %), one loud colour (10 %) for
+  // buttons, links, the selected-item marker and the key chart series.
+  { id: 'mono-tangerine', name: 'Mono Tangerine', tone: 'White, black sidebar & tangerine', group: 'mono', mono: true, second: '#0B0B0D', loud: '#F26B1D' },
+  { id: 'mono-crimson', name: 'Mono Crimson', tone: 'White, black sidebar & crimson', group: 'mono', mono: true, second: '#0B0B0D', loud: '#E11D48' },
+  { id: 'mono-emerald', name: 'Mono Emerald', tone: 'White, black sidebar & emerald', group: 'mono', mono: true, second: '#0B0B0D', loud: '#10B981' },
+  { id: 'mono-cobalt', name: 'Mono Cobalt', tone: 'White, black sidebar & cobalt', group: 'mono', mono: true, second: '#0B0B0D', loud: '#2563EB' },
+  { id: 'mono-violet', name: 'Mono Violet', tone: 'White, black sidebar & violet', group: 'mono', mono: true, second: '#0B0B0D', loud: '#7C3AED' },
+  { id: 'mono-fuchsia', name: 'Mono Fuchsia', tone: 'White, black sidebar & fuchsia', group: 'mono', mono: true, second: '#0B0B0D', loud: '#D946EF' },
+  { id: 'mono-teal', name: 'Mono Teal', tone: 'White, black sidebar & teal', group: 'mono', mono: true, second: '#0B0B0D', loud: '#0D9488' },
+  { id: 'mono-amber', name: 'Mono Amber', tone: 'White, black sidebar & amber', group: 'mono', mono: true, second: '#0B0B0D', loud: '#F59E0B' },
+  { id: 'mono-rose', name: 'Mono Rose', tone: 'White, black sidebar & rose', group: 'mono', mono: true, second: '#0B0B0D', loud: '#F43F5E' },
+  { id: 'mono-sky', name: 'Mono Sky', tone: 'White, black sidebar & sky blue', group: 'mono', mono: true, second: '#0B0B0D', loud: '#0EA5E9' },
   {
     id: 'cornflower-field',
     name: 'Cornflower Field',
@@ -226,11 +124,29 @@ const THEMES = [
   },
 ];
 
-const WORKSPACE_DEFAULT = 'flamingo-noir';
-const PUBLIC_DEFAULT = 'flamingo-noir';
+const WORKSPACE_DEFAULT = 'flamingo-wine';
+const PUBLIC_DEFAULT = 'flamingo-wine';
+
+// The 14 themes replaced by the 60 / 30 / 10 set → their closest successor.
+const RETIRED = {
+  'flamingo-noir': 'flamingo-wine',
+  'avocado-noir': 'volt-noir',
+  'glacier-noir': 'jade-gold',
+  'copper-noir': 'ember-noir',
+  'lamu-lagoon': 'lagoon-magenta',
+  'malindi-midnight': 'midnight-saffron',
+  'jacaranda-dusk': 'plum-mint',
+  'laikipia-olive': 'pine-coral',
+  'chalbi-dunes': 'kahawa-cyan',
+  'terracotta-clay': 'navy-tangerine',
+  'burgundy-linen': 'wine-teal',
+  'plum-paper': 'cobalt-fuchsia',
+  'marigold-sun': 'navy-tangerine',
+  'sage-linen': 'emerald-coral',
+};
 
 // Retired theme ids → closest current theme, so saved preferences keep working.
-const LEGACY = {
+const LEGACY_SOURCE = {
   // Previous set (replaced)
   'nyeri-coffee': 'copper-noir',
   'aberdare-mist': 'avocado-noir',
@@ -275,6 +191,10 @@ const LEGACY = {
   'lilac-teal': 'plum-paper',
   'savanna-sunset': 'terracotta-clay',
   'porcelain-coral': 'terracotta-clay',
+};
+const LEGACY = {
+  ...Object.fromEntries(Object.entries(LEGACY_SOURCE).map(([k, v]) => [k, RETIRED[v] ?? v])),
+  ...RETIRED,
 };
 
 /* ------------------------------------------------------------------ */
@@ -348,10 +268,126 @@ function check(theme, label, fg, bg, min) {
   if (r < min) failures.push(`${theme.id}: ${label} ${fg} on ${bg} = ${r.toFixed(2)} (< ${min})`);
 }
 
+/** 60 / 30 / 10 tokens: all-white / all-black themes colour the details; the rest colour the sidebar. */
+function scheme603010(t) {
+  const { main, second, loud, group } = t;
+  const e = {};
+  if (t.white) {
+    // All-white: near-white page (2.5 % of the second colour), white sidebar and cards; the
+    // second colour carries selection, counters, badges, icons and headings.
+    const K = mix('#0A0A0F', second, 0.1);
+    const page = mix('#F8F8F8', second, 0.025);
+    const pop = ensure(second, ['#FFFFFF', page], 4.6, '#000000');
+    return Object.assign(e, {
+      canvas: page,
+      'canvas-deep': mix(page, '#000000', 0.03),
+      surface: '#FFFFFF',
+      'surface-raised': '#FFFFFF',
+      forest: '#FFFFFF',
+      'forest-deep': page,
+      'rail-ink': K,
+      'rail-muted': mix(K, '#FFFFFF', 0.18),
+      'rail-subtle': ensure(mix(K, '#FFFFFF', 0.45), ['#FFFFFF', mix('#FFFFFF', second, 0.12)], 4.6, K),
+      'rail-hover': mix('#FFFFFF', second, 0.06),
+      'rail-current': mix('#FFFFFF', second, 0.12),
+      'rail-tint': mix('#FFFFFF', second, 0.09),
+      'rail-accent': pop,
+      pop,
+      'pop-text': pop,
+      'pop-soft': mix('#FFFFFF', second, 0.1),
+      'pop-ink': inkOn(pop),
+      'forest-mid': pop,
+    });
+  }
+  if (t.mono) {
+    // Black & white: near-white page, white cards, black sidebar; ink-black details, the loud
+    // colour marks the selected item in the sidebar.
+    const page = '#F6F6F7';
+    const accent = ensure(loud, [second, mix(second, '#FFFFFF', 0.12)], 4.6, '#FFFFFF');
+    const pop = '#18181B';
+    return Object.assign(e, {
+      canvas: page,
+      'canvas-deep': '#EFEFF1',
+      surface: '#FFFFFF',
+      'surface-raised': '#FFFFFF',
+      forest: second,
+      'forest-deep': '#000000',
+      'rail-ink': '#FFFFFF',
+      'rail-muted': '#D4D4D8',
+      'rail-subtle': ensure('#8E8E99', [second, mix(second, '#FFFFFF', 0.12)], 4.6, '#FFFFFF'),
+      'rail-hover': mix(second, '#FFFFFF', 0.07),
+      'rail-current': mix(second, '#FFFFFF', 0.12),
+      'rail-tint': mix(second, accent, 0.25),
+      'rail-accent': accent,
+      pop,
+      'pop-text': pop,
+      'pop-soft': '#F1F1F3',
+      'pop-ink': '#FFFFFF',
+      'forest-mid': pop,
+    });
+  }
+  if (t.black) {
+    // All-black: black page and sidebar, near-black cards; the second colour carries the details.
+    const card = lineAt('#000000', 1.15, mix('#26262A', second, 0.05));
+    const surface = mix('#000000', card, 0.6);
+    const pop = ensure(second, [card, surface], 4.6, '#FFFFFF');
+    return Object.assign(e, {
+      canvas: '#000000',
+      'canvas-deep': '#000000',
+      surface,
+      'surface-raised': card,
+      forest: '#000000',
+      'forest-deep': surface,
+      'rail-ink': '#FFFFFF',
+      'rail-muted': '#D4D4D8',
+      'rail-subtle': ensure('#8E8E99', ['#000000', mix('#000000', second, 0.18)], 4.6, '#FFFFFF'),
+      'rail-hover': mix('#000000', second, 0.08),
+      'rail-current': mix('#000000', second, 0.18),
+      'rail-tint': mix('#000000', second, 0.14),
+      'rail-accent': pop,
+      pop,
+      'pop-text': pop,
+      'pop-soft': mix(card, second, 0.14),
+      'pop-ink': inkOn(pop),
+      'forest-mid': pop,
+    });
+  }
+  // Dark: `main` page and cards, `second` sidebar with the loud accent on it.
+  e.canvas = main;
+  e['canvas-deep'] = main;
+  e['surface-raised'] = lineAt(main, group === 'oled' ? 1.13 : 1.14, mix(second, '#FFFFFF', 0.12));
+  e.surface = mix(main, e['surface-raised'], 0.55);
+  const railAccent = ensure(loud, [second], 4.5, '#FFFFFF');
+  let current = mix(second, railAccent, 0.3);
+  for (let k = 0.3; k > 0.05 && contrast('#FFFFFF', current) < 4.5; k -= 0.03) {
+    current = mix(second, railAccent, k);
+  }
+  return Object.assign(e, {
+    forest: second,
+    'forest-deep': mix(second, '#000000', 0.18),
+    'rail-ink': '#FFFFFF',
+    'rail-muted': mix('#FFFFFF', second, 0.2),
+    'rail-subtle': ensure(mix('#FFFFFF', second, 0.42), [second, current], 4.5, '#FFFFFF'),
+    'rail-hover': mix(second, '#FFFFFF', 0.08),
+    'rail-current': current,
+    'rail-tint': mix(second, railAccent, 0.38),
+    'rail-accent': railAccent,
+  });
+}
+
+const isLight = (g) => g === 'light' || g === 'mono';
+
 function derive(t) {
-  const { base, group } = t;
+  const { group } = t;
+  // 60/30/10 themes tint text and lines with a mid-tone of their second colour.
+  // All-black themes use a dark grey with a hint of it (their second colours are light pastels).
+  const base = t.black
+    ? mix('#4A4A52', t.second, 0.18)
+    : t.second
+      ? mix(t.second, '#FFFFFF', isLight(group) ? 0.45 : 0.25)
+      : t.base;
   const v = {};
-  if (group === 'light') {
+  if (isLight(group)) {
     v['color-scheme'] = 'light';
     // Page is tinted clearly darker than the white cards so every card reads as a panel.
     v.canvas = mix('#F4F4F6', base, 0.13);
@@ -368,7 +404,7 @@ function derive(t) {
     v['ink-soft'] = ensure(mix(K, base, 0.25), [v.surface, '#FFFFFF', v.forest], 9, K);
     v.muted = ensure(mix(K, base, 0.62), [v.surface, '#FFFFFF', v.canvas, v.forest], 5.4, K);
     v['muted-2'] = ensure(mix(K, base, 0.7), [v.surface, '#FFFFFF'], 4.6, K);
-    v.primary = ensure(t.primary, ['#FFFFFF', v.surface], 4.8, '#000000');
+    v.primary = ensure(t.loud ?? t.primary, ['#FFFFFF', v.surface], 4.8, '#000000');
     v.pop = ensure(t.pop ?? mix(v.primary, '#000000', 0.3), ['#FFFFFF', v.surface], 4.5, '#000000');
     v['pop-text'] = v.pop;
     v['forest-mid'] = ensure(mix(v.primary, '#000000', 0.12), [v.surface, '#FFFFFF'], 5, '#000000');
@@ -439,7 +475,7 @@ function derive(t) {
       4.6,
       '#FFFFFF',
     );
-    v.primary = ensure(t.primary, [v['surface-raised'], v.surface], 6, '#FFFFFF');
+    v.primary = ensure(t.loud ?? t.primary, [v['surface-raised'], v.surface], 6, '#FFFFFF');
     v.pop = ensure(
       t.pop ?? mix(v.primary, '#FFFFFF', 0.4),
       [v['surface-raised'], v.surface],
@@ -484,20 +520,25 @@ function derive(t) {
   v['primary-ink'] = inkOn(v.primary);
   v['lime-ink'] = v['primary-ink'];
   v['pop-ink'] = inkOn(v.pop);
-  // A theme may pin exact token values (used to reproduce the original Flamingo Noir look).
+  if (t.second) {
+    Object.assign(v, scheme603010(t));
+    check(t, 'rail-ink on current', v['rail-ink'], v['rail-current'], 4.5);
+  }
+  // A theme may pin exact token values (used for the Paper Slate look).
   if (t.exact) Object.assign(v, t.exact);
 
   // Boundaries: borders get a guaranteed minimum contrast against the card colour, for every
   // theme (including pinned ones), so cards, tables and inputs never melt into the page.
-  const light = group === 'light';
+  const light = isLight(group);
   const edge = light ? mix('#0A0A0F', base, 0.45) : mix('#FFFFFF', base, 0.4);
   const card = v['surface-raised'];
   v['line-soft'] = lineAt(card, light ? 1.32 : 1.3, edge);
   v.line = lineAt(card, light ? 1.6 : 1.55, edge);
   v['line-strong'] = lineAt(card, light ? 2.2 : 2.1, edge);
-  v['rail-line'] = light ? v.line : v['line-soft'];
+  v['rail-line'] = t.mono ? v.forest : light ? v.line : v['line-soft'];
   check(t, 'line', v.line, card, light ? 1.6 : 1.55);
-  if (!t.exact) check(t, 'card vs page', card, v.canvas, light ? 1.12 : 1.1);
+  // White themes rely on the enforced borders (like Paper Slate) rather than a tinted page.
+  if (!t.exact && !t.white && !t.mono) check(t, 'card vs page', card, v.canvas, light ? 1.12 : 1.1);
 
   // Chart colours: tones (lighter / deeper shades) of the ONE theme colour — never a different
   // hue — so status bars, paired series and rating bands always belong together.
@@ -517,6 +558,15 @@ function derive(t) {
     v['ch-s5'] = mix(P, '#FFFFFF', 0.58);
   }
   v['ch-s4'] = P;
+  if (t.second) {
+    // 30 % colour carries the secondary series; steps run from it to the loud accent.
+    const S = light || t.black ? t.second : mix(t.second, '#FFFFFF', 0.4);
+    v['chart-2'] = S;
+    v['ch-s1'] = mix(S, card, 0.55);
+    v['ch-s2'] = S;
+    v['ch-s3'] = mix(S, P, 0.5);
+    v['ch-s5'] = mix(P, '#FFFFFF', light ? 0.45 : 0.4);
+  }
   v['ch-neutral'] = mix(v.muted, card, 0.35);
 
   // WCAG checks: body text 4.5:1, large/UI 3:1
@@ -594,11 +644,11 @@ const publicCss = [
     const sel = [`${P}[data-theme="${t.id}"]`, `${P} .pub-theme-swatch[data-sample="${t.id}"]`];
     if (t.id === PUBLIC_DEFAULT) sel.unshift(P);
     const vars = Object.fromEntries(pubKeys.map((k) => [k, t.v[k]]));
-    return `/* ${t.name} */\n${sel.join(',\n')} {\n${t.group === 'light' ? '  color-scheme: light;\n' : '  color-scheme: dark;\n'}${decls(vars, 'pub-')}\n}`;
+    return `/* ${t.name} */\n${sel.join(',\n')} {\n${isLight(t.group) ? '  color-scheme: light;\n' : '  color-scheme: dark;\n'}${decls(vars, 'pub-')}\n}`;
   }),
 ].join('\n\n');
 
-const lightIds = derived.filter((t) => t.group === 'light').map((t) => t.id);
+const lightIds = derived.filter((t) => isLight(t.group)).map((t) => t.id);
 const lightSel = (suffix) => lightIds.map((id) => `${P}[data-theme="${id}"] ${suffix}`).join(',\n');
 const publicLightCss = `/* Generated: soft shadows for light themes. */
 ${lightSel('.pub-theme-panel')} {
@@ -641,7 +691,7 @@ replaceRegion('src/styles/publicTheme.css', 'generated-public-light', publicLigh
 /* ------------------------------------------------------------------ */
 const ts = `/* Generated by scripts/generate-themes.mjs — do not edit by hand. */
 
-export type ThemeGroup = 'dusk' | 'light' | 'oled';
+export type ThemeGroup = 'dusk' | 'light' | 'mono' | 'oled';
 
 export const THEME_CATALOG = [
 ${derived
@@ -675,7 +725,8 @@ ${Object.entries(LEGACY)
 export const THEME_GROUPS: ReadonlyArray<{ group: ThemeGroup; title: string; ariaLabel: string }> = [
   { group: 'dusk', title: 'Soft dark · tinted night', ariaLabel: 'Soft dark themes' },
   { group: 'oled', title: 'True black · OLED', ariaLabel: 'True black OLED themes' },
-  { group: 'light', title: 'Light · paper', ariaLabel: 'Light themes' },
+  { group: 'light', title: 'Light · white', ariaLabel: 'Light themes' },
+  { group: 'mono', title: 'Black & white', ariaLabel: 'Black and white themes' },
 ];
 
 /** Resolve any stored or URL theme id (including retired ones) to a current theme id. */

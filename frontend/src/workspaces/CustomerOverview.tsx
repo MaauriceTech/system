@@ -22,16 +22,16 @@ export interface CustomerOverviewProps {
   errands: Errand[];
   providers: ProviderCardItem[];
   savedIds: string[];
-  hasPhoto: boolean;
   busyId: string | null;
-  weekly: Array<{ label: string; value: number }>;
-  monthCommitted: number;
+  /** Finished (confirmed) errands per week, by completion date. */
+  weekly: Array<{ label: string; value: number; count: number }>;
+  /** Fees of errands finished this month. */
+  monthSpent: number;
   providerName: (e: Errand) => string;
   providerAvatar: (e: Errand) => string | null;
   hasRated: (e: Errand) => number;
   replyLeftMs: (e: Errand) => number;
   onNavigate: (to: string) => void;
-  onAddPhoto: () => void;
   onConfirmHandover: (e: Errand) => void;
   onRate: (e: Errand) => void;
   onRebook: (e: Errand, asRetry?: boolean) => void;
@@ -314,10 +314,9 @@ export const CustomerOverview: React.FC<CustomerOverviewProps> = (p) => {
     .slice(0, 3);
 
   const total8 = p.weekly.reduce((s, w) => s + w.value, 0);
-  const counted = p.errands.filter(
-    (e) => e.status !== 'cancelled' && e.status !== 'rejected',
-  ).length;
-  const avg = Math.round(total8 / Math.max(1, counted));
+  const count8 = p.weekly.reduce((s, w) => s + w.count, 0);
+  const avg = count8 ? Math.round(total8 / count8) : 0;
+  const paidTotal = p.errands.filter((e) => e.status === 'confirmed').length;
 
   const summary =
     liveCount === 0
@@ -345,8 +344,8 @@ export const CustomerOverview: React.FC<CustomerOverviewProps> = (p) => {
         >
           New errand <Icon name="arrow" />
         </button>
-        <button type="button" className="btn" onClick={p.onAddPhoto}>
-          {p.hasPhoto ? 'Profile photo' : 'Add photo'}
+        <button type="button" className="btn" onClick={() => p.onNavigate('/providers')}>
+          Find a runner
         </button>
       </OverviewHero>
 
@@ -658,9 +657,9 @@ export const CustomerOverview: React.FC<CustomerOverviewProps> = (p) => {
           Spending
         </h2>
         <p className="ow-spend">
-          <b className="num">{fmt.kes(p.monthCommitted)}</b> this month
+          <b className="num">{fmt.kes(p.monthSpent)}</b> spent this month
           <small>
-            Including active errands · {counted} errand{counted === 1 ? '' : 's'} in total
+            Finished errands only · {paidTotal} paid for in total
           </small>
         </p>
         <div className="ow-panel ow-chart-card">

@@ -256,12 +256,14 @@ async function mapErrandRow(
     proofUrl = await storage.createSignedProofUrl(row.proof_path);
   }
 
+  // Phone numbers are shared only while the errand is live (accepted -> awaiting
+  // confirmation). Once it is confirmed, cancelled or declined they are hidden again
+  // (Data Protection Act 2019: keep personal data no longer than needed). Admins keep access.
   const canSharePhones =
     caller.role === 'admin' ||
     row.status === 'accepted' ||
     row.status === 'in_progress' ||
-    row.status === 'completed' ||
-    row.status === 'confirmed';
+    row.status === 'completed';
 
   return {
     id: row.id,

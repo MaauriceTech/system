@@ -30,14 +30,14 @@ describe('RegisterPage (T-2.3)', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows required phone notice when toggling to Provider', () => {
+  it('makes phone required with no hint when toggling to Provider', () => {
     renderComponent();
+    expect(screen.getByText(/Shown to your runner only while/i)).toBeInTheDocument();
     const providerToggle = screen.getByRole('button', { name: /Provider/i });
     fireEvent.click(providerToggle);
 
-    expect(
-      screen.getByText(/Kenyan phone number is required for providers to coordinate errands./i),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Phone number').parentElement).toHaveTextContent('*');
+    expect(screen.queryByText(/Shown to your runner only while/i)).not.toBeInTheDocument();
   });
 
   it('shows inline validation error when passwords do not match', async () => {
@@ -60,7 +60,7 @@ describe('RegisterPage (T-2.3)', () => {
 
     fireEvent.change(screen.getByLabelText(/Full Name/i), { target: { value: 'Mumbi Wambui' } });
     fireEvent.change(screen.getByLabelText(/Email Address/i), { target: { value: 'mumbi@example.com' } });
-    fireEvent.change(screen.getByLabelText(/Kenyan Phone Number/i), { target: { value: '0712345678' } });
+    fireEvent.change(screen.getByLabelText(/^Phone number/i), { target: { value: '0712345678' } });
     fireEvent.change(screen.getByLabelText(/^Password/i), { target: { value: 'SecretPass@123' } });
     fireEvent.change(screen.getByLabelText(/Confirm Password/i), { target: { value: 'SecretPass@123' } });
 
@@ -95,7 +95,7 @@ describe('RegisterPage (T-2.3)', () => {
 
     fireEvent.change(screen.getByLabelText(/Full Name/i), { target: { value: 'Kariuki Njuguna' } });
     fireEvent.change(screen.getByLabelText(/Email Address/i), { target: { value: 'kariuki@example.com' } });
-    fireEvent.change(screen.getByLabelText(/M-Pesa \/ Kenyan Phone Number/i), {
+    fireEvent.change(screen.getByLabelText(/^Phone number/i), {
       target: { value: '0712345678' },
     });
     fireEvent.change(screen.getByLabelText(/^Password/i), { target: { value: 'SecretPass@123' } });

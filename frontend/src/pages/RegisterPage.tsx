@@ -342,11 +342,7 @@ export const RegisterPage: React.FC = () => {
                     id="phone"
                     label={STRINGS.auth.phoneLabel}
                     error={errors.phone}
-                    hint={
-                      role === 'provider'
-                        ? STRINGS.auth.phoneRequiredProvider
-                        : STRINGS.auth.phoneOptionalCustomer
-                    }
+                    hint={role === 'provider' ? undefined : STRINGS.auth.phoneOptionalCustomer}
                     required={role === 'provider'}
                   >
                     <input
