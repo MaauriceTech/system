@@ -101,7 +101,25 @@ export interface Errand {
   rating?: { score: number; comment: string | null } | null;
   canRate?: boolean;
   isUnresponsive?: boolean;
+  /** Pending request whose runner can't take new errands right now (reason not shown to customers). */
+  providerPaused?: boolean;
+  /** Confirmed errands: last moment a problem can be reported (7 days after confirmation). */
+  reportOpenUntil?: string | null;
   responseDueAt?: string;
+  /** A: when the runner accepted, and the time they must tap Start by. */
+  acceptedAt?: string | null;
+  startDueAt?: string | null;
+  startOverdue?: boolean;
+  /** G / C: cancelling (customer) or handing back (runner) right now is free. */
+  cancelIsFree?: boolean;
+  handbackIsFree?: boolean;
+  /** Who ended a cancelled/declined errand and why. */
+  endedBy?: 'customer' | 'provider' | 'admin' | 'system' | null;
+  endedReason?: string | null;
+  /** B: when the runner tapped Start, and when the customer's Get help button opens (3 h later). */
+  startedAt?: string | null;
+  helpAvailableAt?: string | null;
+  canGetHelp?: boolean;
 }
 
 export interface Message {
@@ -170,6 +188,8 @@ export interface SupportTicket {
   subject: string;
   description: string;
   status: SupportTicketStatus;
+  /** B: opened from Get help on an errand that is taking too long. */
+  urgent?: boolean;
   messageCount: number;
   lastMessageAt: string | null;
   createdAt: string;
@@ -201,6 +221,12 @@ export interface Report {
     id: string;
     name: string;
   };
+  /** H: 'customer' when a runner reported the customer. */
+  againstRole?: 'provider' | 'customer';
+  category?: string | null;
+  customer?: { id: string; name: string };
+  /** Admin review target (48 h after the report). */
+  reviewDueAt?: string;
 }
 
 export type PaymentStatus = 'pending' | 'success' | 'failed' | 'cancelled';
@@ -226,7 +252,19 @@ export type NotificationKind =
   | 'verification_requested'
   | 'errand_reported'
   | 'support_ticket_created'
-  | 'support_ticket_reply';
+  | 'support_ticket_reply'
+  | 'start_reminder'
+  | 'start_overdue'
+  | 'errand_handed_back'
+  | 'errand_cancelled'
+  | 'runner_unavailable'
+  | 'auto_offline'
+  | 'commission_reminder'
+  | 'conduct_warning'
+  | 'conduct_review'
+  | 'errand_help_requested'
+  | 'strike_added'
+  | 'strike_removed';
 
 export interface Notification {
   id: string;
@@ -250,6 +288,11 @@ export type ErrorCode =
   | 'DUPLICATE_REQUEST'
   | 'PROVIDER_NO_LONGER_AVAILABLE'
   | 'NOT_ELIGIBLE_FOR_EXPRESS'
+  | 'COMMISSION_LIMIT_REACHED'
+  | 'REQUEST_EXPIRED'
+  | 'REPORT_WINDOW_CLOSED'
+  | 'EXPRESS_BLOCKED'
+  | 'LISTING_PAUSED'
   | 'PAYMENT_EXCEEDS_BALANCE'
   | 'RATE_LIMITED';
 
@@ -293,6 +336,8 @@ export interface ProviderStats {
   /** Commission accrued vs settled per week. */
   weeklyCommission?: WeeklyCommissionPoint[];
   weeklyRatings?: WeeklyRatingPoint[];
+  /** F: requests answered in time over the last 30 days. */
+  responseRate?: { answered: number; received: number; rate: number | null };
 }
 
 /** Outcome groups used by the dashboards: still moving / confirmed / rejected-or-cancelled. */
@@ -352,6 +397,8 @@ export interface ProviderRatingRow {
   completedCount?: number;
   serviceType?: ServiceType;
   area?: Area;
+  /** F: 30-day response rate in % (null = no requests). */
+  responseRate?: number | null;
 }
 
 export interface AdminStats {
@@ -380,11 +427,45 @@ export interface StatsQuery {
   weeks?: number;
 }
 
+/** Provider strikes: 1 = warning, 2 = Express off 30 days, 3 = hidden 7 days. Each lasts 90 days. */
+export interface Strike {
+  id: string;
+  providerId: string;
+  reportId: string | null;
+  errandId: string | null;
+  reason: string;
+  createdAt: string;
+  expiresAt: string;
+  removedAt: string | null;
+  active: boolean;
+}
+
+export interface StrikeSummary {
+  activeCount: number;
+  level: 0 | 1 | 2 | 3;
+  expressOffUntil: string | null;
+  pausedUntil: string | null;
+  /** 3 strikes: hidden until an admin clears the account, even after the 7 days. */
+  reviewPending: boolean;
+  /** True while hidden from customers (7-day pause running or waiting for review). */
+  hidden: boolean;
+  strikes: Strike[];
+}
+
+export type ReportSeverity = 'minor' | 'standard' | 'severe';
+
 export type ErrandLifecycleAction =
   | 'accept'
   | 'reject'
   | 'start'
   | 'complete'
   | 'confirm'
-  | 'cancel';
+  | 'cancel'
+  | 'handback';
+
+/** Extra details for a hand-back (C) or a late cancel (G). */
+export interface StatusActionDetails {
+  reason?: string;
+  note?: string;
+}
 

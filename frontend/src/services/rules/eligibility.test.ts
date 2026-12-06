@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { calculateExpressEligibility, applyEligibilityUpdate } from './eligibility';
 import { ProviderProfile, User } from '../../types';
-import { createTestUser, createTestProfile, createTestReport } from '../../test/factories';
+import { createTestUser, createTestProfile } from '../../test/factories';
 
 describe('T-5.4: Provider Express Eligibility & Automatic Reset Rules', () => {
   const baseUser = createTestUser({
@@ -26,7 +26,7 @@ describe('T-5.4: Provider Express Eligibility & Automatic Reset Rules', () => {
         rating: 4.0,
         ratingCount: 5,
       };
-      expect(calculateExpressEligibility(baseUser, profile, [])).toBe(true);
+      expect(calculateExpressEligibility(baseUser, profile)).toBe(true);
     });
 
     it('denies eligibility when 5 ratings average 3.9 (below 4.0 threshold)', () => {
@@ -35,7 +35,7 @@ describe('T-5.4: Provider Express Eligibility & Automatic Reset Rules', () => {
         rating: 3.9,
         ratingCount: 5,
       };
-      expect(calculateExpressEligibility(baseUser, profile, [])).toBe(false);
+      expect(calculateExpressEligibility(baseUser, profile)).toBe(false);
     });
 
     it('denies eligibility when rating is 4.9 but ratingCount is 4 (below minimum 5 ratings)', () => {
@@ -44,7 +44,7 @@ describe('T-5.4: Provider Express Eligibility & Automatic Reset Rules', () => {
         rating: 4.9,
         ratingCount: 4,
       };
-      expect(calculateExpressEligibility(baseUser, profile, [])).toBe(false);
+      expect(calculateExpressEligibility(baseUser, profile)).toBe(false);
     });
 
     it('grants eligibility via admin verification even with low rating and low ratingCount', () => {
@@ -54,35 +54,27 @@ describe('T-5.4: Provider Express Eligibility & Automatic Reset Rules', () => {
         ratingCount: 1,
         adminVerified: true,
       };
-      expect(calculateExpressEligibility(baseUser, profile, [])).toBe(true);
+      expect(calculateExpressEligibility(baseUser, profile)).toBe(true);
     });
 
-    it('upheld report permanently overrides both 5.0 rating and admin verification', () => {
+    it('2+ strikes (Express off) override both a 5.0 rating and admin verification', () => {
       const profile: ProviderProfile = {
         ...baseProfile,
         rating: 5.0,
         ratingCount: 20,
         adminVerified: true,
       };
-      const upheldReport = createTestReport({
-        errandId: 'err_report_1',
-        reporterId: 'usr_cust_1',
-        status: 'upheld',
-      });
-
-      expect(calculateExpressEligibility(baseUser, profile, [upheldReport])).toBe(false);
+      expect(calculateExpressEligibility(baseUser, profile, true)).toBe(false);
     });
 
-    it('open and dismissed reports have no effect on express eligibility', () => {
+    it('Express comes back once the strike penalty ends (not permanent)', () => {
       const profile: ProviderProfile = {
         ...baseProfile,
         rating: 4.5,
         ratingCount: 8,
       };
-      const openReport = createTestReport({ status: 'open' });
-      const dismissedReport = createTestReport({ status: 'dismissed' });
-
-      expect(calculateExpressEligibility(baseUser, profile, [openReport, dismissedReport])).toBe(true);
+      expect(calculateExpressEligibility(baseUser, profile, true)).toBe(false);
+      expect(calculateExpressEligibility(baseUser, profile, false)).toBe(true);
     });
 
     it('denies eligibility if provider account status is suspended', () => {
@@ -93,7 +85,7 @@ describe('T-5.4: Provider Express Eligibility & Automatic Reset Rules', () => {
         ratingCount: 10,
         adminVerified: true,
       };
-      expect(calculateExpressEligibility(suspendedUser, profile, [])).toBe(false);
+      expect(calculateExpressEligibility(suspendedUser, profile)).toBe(false);
     });
   });
 
@@ -109,7 +101,7 @@ describe('T-5.4: Provider Express Eligibility & Automatic Reset Rules', () => {
 
       // Rating drops below 4.0
       const degradedProfile = { ...profile, rating: 3.8 };
-      const updated = applyEligibilityUpdate(baseUser, degradedProfile, []);
+      const updated = applyEligibilityUpdate(baseUser, degradedProfile);
       expect(updated.expressEligible).toBe(false);
       expect(updated.acceptsExpress).toBe(false);
     });
@@ -122,7 +114,7 @@ describe('T-5.4: Provider Express Eligibility & Automatic Reset Rules', () => {
         expressEligible: true,
         acceptsExpress: true,
       };
-      const updated = applyEligibilityUpdate(baseUser, profile, []);
+      const updated = applyEligibilityUpdate(baseUser, profile);
       expect(updated.expressEligible).toBe(true);
       expect(updated.acceptsExpress).toBe(true);
     });
@@ -137,12 +129,12 @@ describe('T-5.4: Provider Express Eligibility & Automatic Reset Rules', () => {
         expressEligible: true,
         acceptsExpress: true,
       };
-      const updated = applyEligibilityUpdate(baseUser, profile, []);
+      const updated = applyEligibilityUpdate(baseUser, profile);
       expect(updated.expressEligible).toBe(false);
       expect(updated.acceptsExpress).toBe(false);
     });
 
-    it('Call Site 2 (Report review): revokes eligibility when report is upheld', () => {
+    it('Call Site 2 (Report review): a 2nd strike turns Express off and resets the toggle', () => {
       const profile: ProviderProfile = {
         ...baseProfile,
         rating: 4.8,
@@ -150,8 +142,7 @@ describe('T-5.4: Provider Express Eligibility & Automatic Reset Rules', () => {
         expressEligible: true,
         acceptsExpress: true,
       };
-      const upheldReport = createTestReport({ status: 'upheld' });
-      const updated = applyEligibilityUpdate(baseUser, profile, [upheldReport]);
+      const updated = applyEligibilityUpdate(baseUser, profile, true);
       expect(updated.expressEligible).toBe(false);
       expect(updated.acceptsExpress).toBe(false);
     });
@@ -166,7 +157,7 @@ describe('T-5.4: Provider Express Eligibility & Automatic Reset Rules', () => {
         acceptsExpress: false,
       };
       const verifiedProfile = { ...unverifiedProfile, adminVerified: true };
-      const updated = applyEligibilityUpdate(baseUser, verifiedProfile, []);
+      const updated = applyEligibilityUpdate(baseUser, verifiedProfile);
       expect(updated.expressEligible).toBe(true);
     });
   });

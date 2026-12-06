@@ -45,7 +45,7 @@ const PROTECTION_RULES = [
   },
   {
     title: 'Response times',
-    desc: 'Providers should answer Express requests within 30 minutes and standard ones within 12 hours. If not, you can re-send to others.',
+    desc: 'Providers should answer Express requests within 15 minutes and standard ones within 1 hour 30 minutes. If not, you can re-send to others.',
     Icon: Clock,
   },
   {
@@ -60,12 +60,12 @@ const PROTECTION_RULES = [
   },
   {
     title: 'Scheduled errands',
-    desc: 'Schedule at least 1 hour ahead. Both sides get in-app reminders 24 hours and 1 hour before.',
+    desc: 'Schedule at least 4 hours ahead. Both sides get in-app reminders 24 hours and 1 hour before.',
     Icon: Calendar,
   },
   {
     title: 'Problem reports',
-    desc: 'Describe the issue in 10 to 500 characters. An admin upholds or dismisses it. Upheld reports remove Express eligibility.',
+    desc: 'Describe the issue in 10 to 500 characters. An admin upholds or dismisses it. Serious reports give the runner a strike: 2 strikes turn Express off for 30 days, 3 hide them for at least 7 days, until the Nyeri team has reviewed them.',
     Icon: Flag,
   },
 ] as const;
@@ -211,7 +211,7 @@ export const HowItWorksPage: React.FC = () => {
               </h3>
               <p className="text-base pub-ink-soft font-medium max-w-[540px] leading-relaxed">
                 No subscription. A provider qualifies with a 4.0+ rating across at least 5 rated
-                errands, or by admin verification, and must have no upheld report. They then choose
+                errands, or by admin verification, and must have fewer than 2 active strikes. They then choose
                 whether to accept Express. Drop below 4.0 without verification and eligibility ends
                 automatically.
               </p>

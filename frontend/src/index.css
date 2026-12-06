@@ -6,6 +6,7 @@
 @import '@fontsource/inter/700.css';
 @import '@fontsource/inter/800.css';
 @import './styles/publicTheme.css';
+@import './styles/pickFonts.css';
 
 @tailwind base;
 @tailwind components;

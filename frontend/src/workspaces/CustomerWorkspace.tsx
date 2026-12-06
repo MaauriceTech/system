@@ -2,7 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { BrandLogo } from '../components/common/BrandLogo';
 import { mockApi } from '../services/mockApi';
+import { CANCEL_REASONS, cancelIsFree, endedLine, helpState, startState } from '../services/rules/conduct';
 import { realtime } from '../services/realtime';
+import { replyWindowLabel, requestDueMs } from '../services/rules/lifecycle';
+
+const REPORT_WINDOW_DAYS = 7;
 import { useAppStore } from '../store';
 import {
   AppError,
@@ -48,6 +52,8 @@ import {
   useWorkspaceTheme,
   useWorkspaceToasts,
   WorkspaceConfirmDialog,
+  ReasonDialog,
+  type ReasonDialogState,
   WorkspaceNoticeItem,
   WorkspaceSupportDesk,
   WorkspaceToastRegion,
@@ -182,6 +188,9 @@ export const CustomerWorkspace: React.FC = () => {
   const [filter, setFilter] = useState<ErrandFilter>('active');
   const [prefill, setPrefill] = useState<PrefillDraft | null>(null);
   const [confirmModal, setConfirmModal] = useState<ConfirmModalState | null>(null);
+  const [reasonModal, setReasonModal] = useState<ReasonDialogState | null>(null);
+  // A: errands where the customer chose "Keep waiting" on the late-start banner.
+  const [keepWaiting, setKeepWaiting] = useState<string[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   // Saved provider IDs per customer
@@ -686,7 +695,7 @@ export const CustomerWorkspace: React.FC = () => {
   }, []);
 
   const replyLeftMs = (e: Errand): number =>
-    Date.parse(e.createdAt) + (e.urgency === 'express' ? 30 : 720) * MS_MIN - Date.now();
+    requestDueMs(e) - Date.now();
 
   const statusNote = (e: Errand): string => {
     const pName = getProviderName(e);
@@ -738,11 +747,76 @@ export const CustomerWorkspace: React.FC = () => {
     });
   };
 
-  const handleCancelErrand = (e: Errand) => {
+  const refreshAfterCancel = async (e: Errand) => {
+    await loadWorkspace(true);
+    if (routeInfo.route === 'errand' && routeInfo.key === e.id) {
+      const refreshed = await mockApi.getErrand(e.id);
+      setDetailData(refreshed);
+    }
+  };
+
+  /**
+   * G: cancelling an accepted errand is free within 5 min (Express) / 10 min (Standard) of the
+   * runner accepting, until 2 h before a Scheduled start, or any time the runner is late to start.
+   * Later cancels need a reason (no fee). `thenRematch` opens Find another runner afterwards.
+   */
+  const handleCancelErrand = (e: Errand, thenRematch = false) => {
     const pName = getProviderName(e);
+    const first = pName.split(' ')[0];
+    const late = startState(e).overdue;
+    if (e.status === 'accepted' && !cancelIsFree(e)) {
+      setReasonModal({
+        kicker: 'Cancel errand',
+        title: `${first} has already set off`,
+        body: `${first} accepted this errand and may already be on the way. You can still cancel. There is no fee, but please tell them why. Frequent late cancellations can pause Express on your account.`,
+        reasons: CANCEL_REASONS,
+        okLabel: 'Cancel errand',
+        withNote: true,
+        notePlaceholder: `A short note for ${first}`,
+        onSubmit: async (reason, note) => {
+          try {
+            setBusyId(e.id);
+            await mockApi.updateErrandStatus(e.id, 'cancel', { reason, ...(note ? { note } : {}) });
+            toast('Errand cancelled.');
+            await refreshAfterCancel(e);
+            if (thenRematch) handleRebook(e, true);
+          } catch (err) {
+            toast((err as AppError)?.message || 'Could not cancel errand.', true);
+          } finally {
+            setBusyId(null);
+          }
+        },
+      });
+      return;
+    }
+    if (late) {
+      setConfirmModal({
+        title: 'Cancel and find another runner?',
+        body: `${first} hasn't started yet, so cancelling is free and doesn't count against you. ${first} won't be suggested for this errand again.`,
+        okLabel: thenRematch ? 'Cancel & find another' : 'Cancel errand',
+        danger: true,
+        onConfirm: async () => {
+          try {
+            setBusyId(e.id);
+            await mockApi.updateErrandStatus(e.id, 'cancel');
+            toast('Errand cancelled. No charge.');
+            await refreshAfterCancel(e);
+            if (thenRematch) handleRebook(e, true);
+          } catch (err) {
+            toast((err as AppError)?.message || 'Could not cancel errand.', true);
+          } finally {
+            setBusyId(null);
+          }
+        },
+      });
+      return;
+    }
     setConfirmModal({
       title: 'Cancel this request?',
-      body: `${pName} will be notified that the errand is no longer needed.`,
+      body:
+        e.status === 'accepted'
+          ? `${pName} will be told the errand is no longer needed. Cancelling now is free.`
+          : `${pName} will be notified that the errand is no longer needed.`,
       okLabel: 'Cancel request',
       danger: true,
       onConfirm: async () => {
@@ -757,6 +831,29 @@ export const CustomerWorkspace: React.FC = () => {
           }
         } catch (err) {
           toast((err as AppError)?.message || 'Could not cancel request.', true);
+        } finally {
+          setBusyId(null);
+        }
+      },
+    });
+  };
+
+  /** B (small): ask the Nyeri team for help on an in-progress errand that is taking too long. */
+  const handleGetHelp = (e: Errand) => {
+    const first = getProviderName(e).split(' ')[0];
+    setConfirmModal({
+      title: 'Ask the Nyeri team for help?',
+      body: `We'll open an urgent support ticket for this errand and call you and ${first}. ${first} is also told you asked. If the errand can't be finished, the team can cancel it for you.`,
+      okLabel: 'Get help',
+      danger: false,
+      onConfirm: async () => {
+        try {
+          setBusyId(e.id);
+          const ticket = await mockApi.requestErrandHelp(e.id);
+          toast('The Nyeri team has been told. They will call you shortly.');
+          navigate(`/support/${ticket.id}`);
+        } catch (err) {
+          toast((err as AppError)?.message || 'Could not reach the team. Try a support ticket.', true);
         } finally {
           setBusyId(null);
         }
@@ -973,8 +1070,8 @@ export const CustomerWorkspace: React.FC = () => {
     let scheduledIso: string | null = null;
     if (neScheduled) {
       const parsedDate = new Date(neScheduled);
-      if (Number.isNaN(parsedDate.getTime()) || parsedDate.getTime() < Date.now() + 55 * MS_MIN) {
-        toast('Scheduled errands must be at least 1 hour in the future.', true);
+      if (Number.isNaN(parsedDate.getTime()) || parsedDate.getTime() < Date.now() + (4 * 60 - 5) * MS_MIN) {
+        toast('Scheduled errands must be booked at least 4 hours ahead. Need it sooner? Choose Express.', true);
         return;
       }
       scheduledIso = parsedDate.toISOString();
@@ -1037,7 +1134,7 @@ export const CustomerWorkspace: React.FC = () => {
         providers.find((p) => p.userId === neProvider)?.name || 'your selected provider';
       clearNewErrandDraft();
       toast(
-        `Request sent to ${chosenName}. They have ${urgency === 'express' ? '30 minutes' : '12 hours'} to reply.`,
+        `Request sent to ${chosenName}. They have ${replyWindowLabel(urgency)} to reply.`,
       );
       await loadWorkspace(true);
       navigate(`/errands/${created.id}`);
@@ -1082,7 +1179,7 @@ export const CustomerWorkspace: React.FC = () => {
       });
       clearNewErrandDraft();
       toast(
-        `Request sent to ${chosen.name}. They have ${matchCriteria.urgency === 'express' ? '30 minutes' : '12 hours'} to reply.`,
+        `Request sent to ${chosen.name}. They have ${replyWindowLabel(matchCriteria.urgency)} to reply.`,
       );
       await loadWorkspace(true);
       navigate(`/errands/${created.id}`);
@@ -1263,7 +1360,8 @@ export const CustomerWorkspace: React.FC = () => {
     const parsed = parseErrandDescription(e);
     const pName = getProviderName(e);
     const rated = hasRated(e);
-    const unresponsive = e.status === 'pending' && replyLeftMs(e) <= 0;
+    const unresponsive =
+      e.status === 'pending' && (replyLeftMs(e) <= 0 || Boolean(e.providerPaused));
 
     return (
       <li key={e.id} className="desk-row">
@@ -1561,7 +1659,21 @@ export const CustomerWorkspace: React.FC = () => {
         e.status,
       );
       const rated = detailData?.rating?.score || hasRated(e);
-      const unresponsive = detailData?.isUnresponsive || (e.status === 'pending' && replyLeftMs(e) <= 0);
+      const runnerPaused = e.status === 'pending' && Boolean(e.providerPaused);
+      // Problem reports close 7 days after confirmation (server enforces this too).
+      const reportUntil =
+        e.status === 'confirmed' ? (detailData?.errand?.reportOpenUntil ?? e.reportOpenUntil ?? null) : null;
+      const reportClosed = Boolean(reportUntil && Date.parse(reportUntil) < Date.now());
+      const unresponsive =
+        detailData?.isUnresponsive || runnerPaused || (e.status === 'pending' && replyLeftMs(e) <= 0);
+      // A: start deadline after the runner accepts. C/D: runner handed back or was removed.
+      const start = startState(e);
+      const help = helpState(e);
+      const ended = endedLine(e);
+      const canRematch =
+        unresponsive ||
+        ((e.status === 'cancelled' || e.status === 'rejected') &&
+          (e.endedBy === 'provider' || e.endedBy === 'admin'));
 
       const timelineRows: Array<[string, string | null | undefined]> = [
         ['Request sent', e.createdAt],
@@ -1606,9 +1718,84 @@ export const CustomerWorkspace: React.FC = () => {
                 </div>
               </div>
 
+              {e.status === 'accepted' && start.due && (
+                start.overdue && !keepWaiting.includes(e.id) ? (
+                  <div className="start-banner is-late" role="status">
+                    <div>
+                      <b>{pName.split(' ')[0]} hasn't started yet</b>
+                      <span className="note">
+                        They were due to start by {fmt.when(start.due)}. You can keep waiting, message them, or cancel for free and pick someone else.
+                      </span>
+                    </div>
+                    <div className="start-banner-actions">
+                      <button type="button" className="btn" onClick={() => setKeepWaiting((k) => [...k, e.id])}>
+                        Keep waiting
+                      </button>
+                      <button type="button" className="btn" onClick={() => navigate(`/messages/${e.id}`)}>
+                        <Icon name="chat" />
+                        Message
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        disabled={busyId === e.id}
+                        onClick={() => handleCancelErrand(e, true)}
+                      >
+                        Cancel &amp; find another
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="note">
+                    {start.overdue
+                      ? `${pName.split(' ')[0]} is running late. You can still cancel for free.`
+                      : `${pName.split(' ')[0]} will start by ${fmt.when(start.due)}.`}
+                    {!start.overdue && (cancelIsFree(e)
+                      ? ' Cancelling right now is free.'
+                      : ' If you cancel now, please tell them why.')}
+                  </p>
+                )
+              )}
+
+              {ended && <p className="note">{ended}</p>}
+
+              {e.status === 'in_progress' && help.at && (
+                help.open ? (
+                  <div className="start-banner is-late" role="status">
+                    <div>
+                      <b>Taking longer than expected?</b>
+                      <span className="note">
+                        {pName.split(' ')[0]} started {fmt.when(e.startedAt ?? e.acceptedAt ?? null)}. Message them first. If they don't reply, the Nyeri team can step in.
+                      </span>
+                    </div>
+                    <div className="start-banner-actions">
+                      <button type="button" className="btn" onClick={() => navigate(`/messages/${e.id}`)}>
+                        <Icon name="chat" />
+                        Message
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        disabled={busyId === e.id}
+                        onClick={() => handleGetHelp(e)}
+                      >
+                        <Icon name="support" />
+                        Get help
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="note">
+                    If {pName.split(' ')[0]} goes quiet, message them in Chat. From {fmt.when(help.at)} you can also ask the Nyeri team for help here.
+                  </p>
+                )
+              )}
+
               {e.status === 'pending' && (
                 <p className="note">
-                  {replyLeftMs(e) > 0
+                  {runnerPaused
+                    ? `${pName} can't take this request right now. Choose another runner, or wait - this request times out in ${fmt.dur(Math.max(0, replyLeftMs(e)))}.`
+                    : replyLeftMs(e) > 0
                     ? `${pName} has ${fmt.dur(replyLeftMs(e))} to reply.`
                     : 'The reply window has closed - you can re-match to another provider.'}
                 </p>
@@ -1728,6 +1915,14 @@ export const CustomerWorkspace: React.FC = () => {
                 </p>
               </section>
 
+              {reportUntil && !detailData?.report && (
+                <p className="note">
+                  {reportClosed
+                    ? `Problem reports close ${REPORT_WINDOW_DAYS} days after an errand is confirmed. For anything else about this errand, open a support ticket.`
+                    : `You can report a problem until ${fmt.when(new Date(reportUntil))}.`}
+                </p>
+              )}
+
               <div className="detail-actions">
                 {['pending', 'accepted'].includes(e.status) && (
                   <button
@@ -1740,7 +1935,8 @@ export const CustomerWorkspace: React.FC = () => {
                   </button>
                 )}
                 {['in_progress', 'completed', 'confirmed'].includes(e.status) &&
-                  !detailData?.report && (
+                  !detailData?.report &&
+                  !reportClosed && (
                     <button
                       type="button"
                       className="btn btn-ghost-danger"
@@ -1782,13 +1978,13 @@ export const CustomerWorkspace: React.FC = () => {
                       : `Chat with ${pName.split(' ')[0]}`}
                   </button>
                 )}
-                {unresponsive && (
+                {canRematch && (
                   <button
                     type="button"
                     className="btn btn-primary"
                     onClick={() => handleRebook(e, true)}
                   >
-                    Find another provider
+                    {unresponsive ? 'Find another provider' : 'Find another runner'}
                   </button>
                 )}
                 {e.status === 'completed' && (
@@ -1901,7 +2097,9 @@ export const CustomerWorkspace: React.FC = () => {
                 </div>
                 <div>
                   <dt>Reply window</dt>
-                  <dd>{e.urgency === 'express' ? '30 min' : '12 hours'}</dd>
+                  <dd>
+                    {e.urgency === 'express' ? '15 min' : '1 h 30 min'}
+                  </dd>
                 </div>
                 <div>
                   <dt>Auto-confirm</dt>
@@ -2136,7 +2334,8 @@ export const CustomerWorkspace: React.FC = () => {
                     onChange={(ev) => setNeScheduled(ev.target.value)}
                   />
                   <span className="hint">
-                    Book at least 1 hour ahead, or leave blank for immediate dispatch.
+                    Book at least 4 hours ahead, or leave blank to start as soon as accepted. Need it sooner?
+                    Choose Express.
                   </span>
                 </div>
 
@@ -2162,7 +2361,7 @@ export const CustomerWorkspace: React.FC = () => {
                   }}
                 />
                 <span>
-                  <b>Express request</b> - Express-eligible runners reply within 30 minutes for urgent tasks.
+                  <b>Express request</b> - Express-eligible runners reply within 15 minutes for urgent tasks.
                 </span>
               </label>
             </div>
@@ -2189,7 +2388,10 @@ export const CustomerWorkspace: React.FC = () => {
                   <Icon name="clock" />
                   Reply window
                 </h3>
-                <p>Standard requests hold a 12-hour reply window. Express requests hold 30 minutes.</p>
+                <p>
+                  Standard and Scheduled requests hold a 1 h 30 min reply window. Express requests hold 15 minutes.
+                  Scheduled errands are booked at least 4 hours ahead.
+                </p>
               </div>
               <div className="info-card">
                 <h3>
@@ -2498,7 +2700,7 @@ export const CustomerWorkspace: React.FC = () => {
                         <Icon name="clock" />
                         Switch to Standard
                       </h3>
-                      <p>All active runners in the area appear under standard 12-hour timing.</p>
+                      <p>All active runners in the area appear under standard 1 h 30 min timing.</p>
                       <button
                         type="button"
                         className="btn btn-sm"
@@ -3102,7 +3304,7 @@ export const CustomerWorkspace: React.FC = () => {
               Express &amp; ratings
             </h3>
             <p>
-              Ratings come strictly from confirmed handovers. Express 30-minute eligibility requires a 4.0★+ average across 5+ rated errands or county admin Express approval.
+              Ratings come strictly from confirmed handovers. Express eligibility requires a 4.0★+ average across 5+ rated errands or county admin Express approval.
             </p>
           </div>
         </div>
@@ -3344,6 +3546,7 @@ export const CustomerWorkspace: React.FC = () => {
 
       <WorkspaceToastRegion toasts={toasts} />
       <WorkspaceConfirmDialog modal={confirmModal} onClose={() => setConfirmModal(null)} />
+      <ReasonDialog modal={reasonModal} onClose={() => setReasonModal(null)} />
 
       {/* Rating Dialog */}
       {ratingTargetId && (
@@ -3438,7 +3641,7 @@ export const CustomerWorkspace: React.FC = () => {
             <span className="kicker">Trust &amp; safety</span>
             <h2 id="drep-title">Report an issue with this errand</h2>
             <p>
-              County operations review every report using your statement and any proof photos. Upheld reports remove Express access.
+              County operations review every report using your statement and any proof photos. If we uphold it, the runner gets a warning or a strike, depending on how serious it was.
             </p>
             <div className="field">
               <label htmlFor="rep-reason">What went wrong?</label>

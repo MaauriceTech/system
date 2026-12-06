@@ -4,6 +4,7 @@ import { AREAS, SERVICE_TYPES, type Area, type ServiceType } from '../config/con
 import { clock } from '../lib/clock.js';
 import { AppError, parseInput } from '../lib/errors.js';
 import type { AuthUser } from '../middleware/auth.js';
+import { responseRates, type ResponseRate } from './conductService.js';
 import { autoConfirmDue, type ErrandStatus } from './errandService.js';
 
 const EAT_OFFSET_MS = 3 * 3_600_000;
@@ -112,6 +113,8 @@ export interface ProviderStatsResponse {
   /** Commission accrued vs. settled by this provider per week. */
   commissionPerWeek: WeeklyCommission[];
   ratingsPerWeek: WeeklyRating[];
+  /** F: share of requests in the last 30 days answered before they timed out. */
+  responseRate: ResponseRate;
 }
 
 export interface AdminStatsResponse {
@@ -134,6 +137,8 @@ export interface AdminStatsResponse {
     completedCount: number;
     serviceType: ServiceType;
     area: Area;
+    /** F: 30-day response rate (null when they had no requests). */
+    responseRate: number | null;
   }[];
   providerRatingDistribution: { score: number; count: number }[];
   commissionPerWeek: WeeklyCommission[];
@@ -509,6 +514,11 @@ export async function getProviderStats(
     earningsPerWeek,
     commissionPerWeek,
     ratingsPerWeek,
+    responseRate: (await responseRates(pool, now.toISOString(), caller.id)).get(caller.id) ?? {
+      answered: 0,
+      received: 0,
+      rate: null,
+    },
   };
 }
 
@@ -590,6 +600,7 @@ export async function getAdminStats(
      where p.rating_count >= 1
      order by p.rating desc, p.rating_count desc, p.user_id asc`,
   );
+  const rates = await responseRates(pool, clock.now().toISOString());
   const providerRatings = providerRatingsRes.rows.map((row) => ({
     userId: row.user_id,
     name: row.name,
@@ -598,6 +609,7 @@ export async function getAdminStats(
     completedCount: row.completed_count,
     serviceType: row.service_type,
     area: row.area,
+    responseRate: rates.get(row.user_id)?.rate ?? null,
   }));
 
   // 5b. Individual rating distribution (1..5 stars across all confirmed ratings)

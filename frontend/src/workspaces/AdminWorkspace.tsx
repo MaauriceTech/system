@@ -9,6 +9,7 @@ import { Sparkline } from '../components/analytics/Sparkline';
 import { lastNWeekStarts, weeklyVolume } from '../services/rules/analytics';
 import { mockApi } from '../services/mockApi';
 import { realtime } from '../services/realtime';
+import { requestDueMs } from '../services/rules/lifecycle';
 import { useAppStore } from '../store';
 import {
   AdminStats,
@@ -24,6 +25,9 @@ import {
   SupportTicket,
   SupportTicketStatus,
   User,
+  Strike,
+  StrikeSummary,
+  ReportSeverity,
 } from '../types';
 import {
   AvatarContent,
@@ -39,12 +43,11 @@ import {
   Icon,
   maskPhone,
   MS_DAY,
-  MS_MIN,
   NotificationsDropdown,
   parseErrandDescription,
-  REPLY_WINDOW_MIN,
   REPORT_STATUS_META,
   SUPPORT_CATEGORY_LABEL,
+  SUPPORT_CATEGORY_SHORT,
   SUPPORT_STATUS_META,
   ThemePickerDropdown,
   FontPickerDropdown,
@@ -54,6 +57,8 @@ import {
   useWorkspaceTheme,
   useWorkspaceToasts,
   WorkspaceConfirmDialog,
+  ReasonDialog,
+  ReasonDialogState,
   WorkspaceNoticeItem,
   WorkspaceToastRegion,
   EmptyNote,
@@ -67,6 +72,8 @@ import {
   AdminSettlementsList,
 } from './AdminCalmLists';
 import './workspace.css';
+import { AdminStrikeCard } from './StrikePanels';
+import { strikeDay } from './strikeDates';
 import { CountUp } from '../components/common/CountUp';
 
 type AdminRoute =
@@ -219,7 +226,10 @@ export const AdminWorkspace: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [supportTab, setSupportTab] = useState<'all' | 'tickets' | 'reports'>('all');
+  const [supportQuery, setSupportQuery] = useState('');
+  const [supportStatus, setSupportStatus] = useState<'all' | SupportTicketStatus>('all');
+  const [supportFrom, setSupportFrom] = useState<'all' | 'customer' | 'provider'>('all');
+  const [supportShown, setSupportShown] = useState(8);
   const [activeTicketDetail, setActiveTicketDetail] = useState<SupportTicket | null>(null);
   const [ticketDetailLoading, setTicketDetailLoading] = useState(false);
   const [adminReplyBody, setAdminReplyBody] = useState('');
@@ -231,6 +241,9 @@ export const AdminWorkspace: React.FC = () => {
   const [providerQuery, setProviderQuery] = useState('');
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [confirmModal, setConfirmModal] = useState<ConfirmModalState | null>(null);
+  const [reasonModal, setReasonModal] = useState<ReasonDialogState | null>(null);
+  const [strikeSummary, setStrikeSummary] = useState<StrikeSummary | null>(null);
+  const [strikeBusy, setStrikeBusy] = useState<string | null>(null);
 
   const [adminErrandDetail, setAdminErrandDetail] = useState<{
     errand: Errand;
@@ -519,6 +532,67 @@ export const AdminWorkspace: React.FC = () => {
     };
   }, [routeInfo.route, routeInfo.key, providerRows]);
 
+  useEffect(() => {
+    setStrikeSummary(null);
+    if (routeInfo.route !== 'provider' || !routeInfo.key) return;
+    let cancelled = false;
+    mockApi
+      .getProviderStrikes(routeInfo.key)
+      .then((res) => {
+        if (!cancelled) setStrikeSummary(res);
+      })
+      .catch(() => {
+        if (!cancelled)
+          setStrikeSummary({ activeCount: 0, level: 0, expressOffUntil: null, pausedUntil: null, reviewPending: false, hidden: false, strikes: [] });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [routeInfo.route, routeInfo.key]);
+
+  const handleClearStrikeReview = (providerId: string) => {
+    const until = strikeSummary?.pausedUntil;
+    setConfirmModal({
+      title: 'Clear this runner after review?',
+      body: until
+        ? `They stay hidden until the 7-day pause ends on ${strikeDay(until)}, then come back automatically. Their strikes stay on record. They get a notification.`
+        : 'Their listing comes back straight away. Their strikes stay on record. They get a notification.',
+      okLabel: 'Clear runner',
+      onConfirm: async () => {
+        try {
+          setStrikeBusy('review');
+          setStrikeSummary(await mockApi.clearStrikeReview(providerId));
+          toast(until ? `Cleared. Back on ${strikeDay(until)}.` : 'Cleared. The runner is visible again.');
+          await loadAdminWorkspace(true);
+        } catch (err) {
+          toast((err as AppError)?.message || 'Could not clear the review.', true);
+        } finally {
+          setStrikeBusy(null);
+        }
+      },
+    });
+  };
+
+  const handleRemoveStrike = (s: Strike) => {
+    setConfirmModal({
+      title: 'Remove this strike?',
+      body: `"${s.reason}" will stop counting. If the runner drops below 2 strikes Express comes back, and below 3 the listing pause lifts. They get a notification.`,
+      okLabel: 'Remove strike',
+      onConfirm: async () => {
+        try {
+          setStrikeBusy(s.id);
+          setStrikeSummary(await mockApi.removeStrike(s.id));
+          toast('Strike removed.');
+          await loadAdminWorkspace(true);
+        } catch (err) {
+          toast((err as AppError)?.message || 'Could not remove strike.', true);
+        } finally {
+          setStrikeBusy(null);
+        }
+      },
+    });
+  };
+
   const getCustomerName = useCallback(
     (e: Errand): string =>
       e.customer?.name || users.find((u) => u.id === e.customerId)?.name || 'Customer',
@@ -551,9 +625,7 @@ export const AdminWorkspace: React.FC = () => {
   const isErrandUnresponsive = (e: Errand): boolean => {
     if (e.isUnresponsive) return true;
     if (e.status !== 'pending') return false;
-    const windowMs =
-      (e.urgency === 'express' ? REPLY_WINDOW_MIN.express : REPLY_WINDOW_MIN.standard) * MS_MIN;
-    return Date.now() - Date.parse(e.createdAt) >= windowMs;
+    return Date.now() >= requestDueMs(e);
   };
 
   const errandFlagOf = useCallback(
@@ -663,26 +735,57 @@ export const AdminWorkspace: React.FC = () => {
   };
 
   const handleReviewReport = (r: Report, outcome: 'uphold' | 'dismiss') => {
+    const submit = async (severity?: ReportSeverity) => {
+      try {
+        setBusyKey(`rep-${r.id}`);
+        await mockApi.reviewReport(r.id, outcome, severity);
+        toast(
+          outcome === 'dismiss'
+            ? 'Report dismissed.'
+            : severity === 'minor'
+              ? 'Report upheld. The runner got a warning, no strike.'
+              : severity === 'severe'
+                ? 'Report upheld. The runner is suspended.'
+                : severity === 'standard'
+                  ? 'Report upheld. 1 strike added.'
+                  : 'Report upheld.',
+        );
+        await loadAdminWorkspace(true);
+      } catch (err) {
+        toast((err as AppError)?.message || 'Could not review report.', true);
+      } finally {
+        setBusyKey(null);
+      }
+    };
+    if (outcome === 'uphold' && r.againstRole !== 'customer') {
+      setReasonModal({
+        kicker: 'Uphold report',
+        title: 'How serious was it?',
+        body: 'Strikes count for 90 days. 1 = warning only, 2 = Express off for 30 days, 3 = hidden for 7 days and you review the account. Jobs already accepted continue.',
+        reasons: [
+          { id: 'minor', label: 'Minor: warning message only, no strike', hint: 'e.g. a little late, forgot to update the status, short reply' },
+          { id: 'standard', label: 'Standard: 1 strike', hint: 'e.g. wrong item and refused to fix it, rude to the customer, no-show after accepting' },
+          { id: 'severe', label: 'Severe: suspend immediately', hint: 'e.g. kept the money, threats or harassment, faked delivery' },
+        ],
+        okLabel: 'Uphold report',
+        danger: true,
+        onSubmit: (sev) => submit(sev as ReportSeverity),
+      });
+      return;
+    }
     setConfirmModal({
       title: outcome === 'uphold' ? 'Uphold this incident report?' : 'Dismiss this report?',
       body:
-        outcome === 'uphold'
-          ? 'Upholding permanently revokes Express eligibility for the reported provider.'
-          : 'Dismissing closes this report with no penalty to the provider.',
+        r.againstRole === 'customer'
+          ? outcome === 'uphold'
+            ? `Upholding counts against ${r.customer?.name || 'the customer'}: 2 in 30 days sends a warning, 3 pauses their Express requests for 14 days, 5 sends the account for review. Refused to pay, Abusive and Unsafe location also go straight to account review.`
+            : 'Dismissing closes this report with no effect on the customer.'
+          : outcome === 'uphold'
+            ? 'Upholding counts against the provider.'
+            : 'Dismissing closes this report with no penalty to the provider.',
       okLabel: outcome === 'uphold' ? 'Uphold report' : 'Dismiss report',
       danger: outcome === 'uphold',
-      onConfirm: async () => {
-        try {
-          setBusyKey(`rep-${r.id}`);
-          await mockApi.reviewReport(r.id, outcome);
-          toast(outcome === 'uphold' ? 'Report upheld.' : 'Report dismissed.');
-          await loadAdminWorkspace(true);
-        } catch (err) {
-          toast((err as AppError)?.message || 'Could not review report.', true);
-        } finally {
-          setBusyKey(null);
-        }
-      },
+      onConfirm: () => submit(),
     });
   };
 
@@ -1543,6 +1646,14 @@ export const AdminWorkspace: React.FC = () => {
                             ) : (
                               <span className="note">-</span>
                             )}
+                            {(() => {
+                              const rr = stats?.providerRatings?.find((x) => x.userId === p.id)?.responseRate;
+                              return rr == null ? null : (
+                                <div className="sub" title="Requests answered before they timed out, last 30 days">
+                                  Replies {rr}%
+                                </div>
+                              );
+                            })()}
                           </td>
                           <td>
                             <span className="num amount">{fmt.kes(p.owedKes)}</span>
@@ -2401,6 +2512,13 @@ export const AdminWorkspace: React.FC = () => {
               )}
             </section>
 
+            <AdminStrikeCard
+              summary={strikeSummary}
+              busyId={strikeBusy}
+              onRemove={handleRemoveStrike}
+              onClearReview={() => routeInfo.key && handleClearStrikeReview(routeInfo.key)}
+            />
+
             <section className="card" aria-labelledby="h-provider-errands">
               <div className="card-head">
                 <div>
@@ -2479,7 +2597,7 @@ export const AdminWorkspace: React.FC = () => {
                 Verification
               </h1>
               <p className="masthead-sub">
-                Review provider verification requests to unlock Express 30-minute eligibility.
+                Review provider verification requests to unlock Express eligibility.
               </p>
             </div>
             <button
@@ -2488,7 +2606,7 @@ export const AdminWorkspace: React.FC = () => {
               onClick={() =>
                 setConfirmModal({
                   title: 'Express approval checklist',
-                  body: 'Approve only when the provider listing, Kenyan phone number, and track record are reliable for 30-minute Express dispatch. Providers with upheld incident reports remain ineligible for Express even if approved.',
+                  body: 'Approve only when the provider listing, Kenyan phone number, and track record are reliable for urgent Express dispatch (15-minute reply). Runners with 2 or more active strikes stay without Express until the date shown, even if approved.',
                   infoOnly: true,
                 })
               }
@@ -2562,7 +2680,7 @@ export const AdminWorkspace: React.FC = () => {
                 </div>
                 <div className="kpi-value"><CountUp text={String(openReports.length)} /></div>
                 <div className="kpi-foot">
-                  <span className="kpi-note">Upheld reports revoke Express</span>
+                  <span className="kpi-note">2+ strikes turn Express off</span>
                 </div>
               </section>
             </div>
@@ -2646,7 +2764,7 @@ export const AdminWorkspace: React.FC = () => {
               Review standard
             </h3>
             <p>
-              Approve to grant Express 30-minute dispatch manually. Providers also earn Express automatically once they reach a 4.0★+ average across 5+ rated errands with zero upheld incident reports.
+              Approve to grant Express dispatch manually. Providers also earn Express automatically once they reach a 4.0★+ average across 5+ rated errands, as long as they have fewer than 2 active strikes.
             </p>
           </div>
         </>
@@ -2830,17 +2948,37 @@ export const AdminWorkspace: React.FC = () => {
 
     /* ==================== 8. SUPPORT / INCIDENT REPORTS ==================== */
     if (routeInfo.route === 'support') {
-      const upheldCount = reports.filter((r) => r.status === 'upheld').length;
-      const dismissedCount = reports.filter((r) => r.status === 'dismissed').length;
-      const resolvedTicketCount = supportTickets.filter((t) => t.status === 'resolved').length;
-      const sortedTickets = supportTickets
-        .slice()
+      const openCount = supportTickets.filter((t) => t.status === 'open').length;
+      const reviewCount = supportTickets.filter((t) => t.status === 'in_progress').length;
+      const resolvedCount = supportTickets.filter((t) => t.status === 'resolved').length;
+      const fromCustomers = supportTickets.filter((t) => t.requesterRole !== 'provider').length;
+      const fromProviders = supportTickets.length - fromCustomers;
+      const ticketTime = (t: SupportTicket) => Date.parse(t.lastMessageAt || t.updatedAt);
+      const q = supportQuery.trim().toLowerCase();
+      const visibleTickets = supportTickets
+        .filter((t) => supportStatus === 'all' || t.status === supportStatus)
+        .filter(
+          (t) =>
+            supportFrom === 'all' ||
+            (supportFrom === 'provider' ? t.requesterRole === 'provider' : t.requesterRole !== 'provider'),
+        )
+        .filter(
+          (t) =>
+            !q ||
+            [t.subject, t.requesterName, t.id, SUPPORT_CATEGORY_LABEL[t.category], t.errand?.serviceType, t.errand?.area]
+              .filter(Boolean)
+              .some((x) => String(x).toLowerCase().includes(q)),
+        )
         .sort(
           (a, b) =>
             Number(a.status === 'resolved') - Number(b.status === 'resolved') ||
-            Date.parse(b.lastMessageAt || b.updatedAt) -
-            Date.parse(a.lastMessageAt || a.updatedAt),
+            ticketTime(b) - ticketTime(a),
         );
+      const shownTickets = visibleTickets.slice(0, supportShown);
+      const waiting = supportTickets
+        .filter((t) => t.status !== 'resolved')
+        .sort((a, b) => ticketTime(a) - ticketTime(b))
+        .slice(0, 4);
       const sortedReports = reports
         .slice()
         .sort(
@@ -2848,9 +2986,32 @@ export const AdminWorkspace: React.FC = () => {
             Number(a.status !== 'open') - Number(b.status !== 'open') ||
             Date.parse(b.createdAt) - Date.parse(a.createdAt),
         );
+      const dayFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
+      const ticketState: Record<string, [string, string]> = {
+        open: ['warn', 'Open'],
+        in_progress: ['soft', 'In review'],
+        resolved: ['off', 'Resolved'],
+      };
+      const reportState: Record<string, [string, string]> = {
+        open: ['warn', 'Open'],
+        upheld: ['bad', 'Upheld'],
+        dismissed: ['off', 'Dismissed'],
+      };
+      const stats: Array<{ label: string; value: number; note: string; icon: keyof typeof I; tone: string }> = [
+        { label: 'Open tickets', value: openCount, note: 'need a reply', icon: 'support', tone: openCount ? 'warn' : 'muted' },
+        { label: 'In review', value: reviewCount, note: 'being handled', icon: 'pulse', tone: 'muted' },
+        { label: 'Resolved', value: resolvedCount, note: 'closed', icon: 'check', tone: 'muted' },
+        {
+          label: 'Incident reports',
+          value: openReports.length,
+          note: openReports.length ? 'open to review' : `${reports.length} filed in total`,
+          icon: 'alert',
+          tone: openReports.length ? 'warn' : 'muted',
+        },
+      ];
 
       return (
-        <>
+        <div className="sd-page sd-admin">
           <div className="page-head">
             <div>
               <div className="eyebrow">Customers &amp; providers</div>
@@ -2858,7 +3019,7 @@ export const AdminWorkspace: React.FC = () => {
                 Support
               </h1>
               <p className="masthead-sub">
-                Customer &amp; provider support tickets, incident reports, disputed handovers and trust enforcement across Nyeri County.
+                Reply to customer and provider tickets and review formal incident reports across Nyeri County.
               </p>
             </div>
             <button type="button" className="btn" onClick={() => navigate('/admin/errands')}>
@@ -2866,248 +3027,283 @@ export const AdminWorkspace: React.FC = () => {
             </button>
           </div>
 
-          <div
-            className="kpi-strip"
-            style={{ marginBottom: 16 }}
-            role="group"
-            aria-label="Support summary"
-          >
-            <div data-w="">
-              <section className="card kpi-card">
-                <div className="kpi-head">
-                  <span className="kpi-label">Open queue</span>
-                  <span className="kpi-icon">
-                    <Icon name="support" />
+          <section className="card sd-stats" role="group" aria-label="Support summary">
+            {stats.map((st) => (
+              <div key={st.label} className="sd-stat">
+                <span className={`sd-stat-icon t-${st.tone}`} aria-hidden="true">
+                  <Icon name={st.icon} />
+                </span>
+                <div className="sd-stat-copy">
+                  <span className="sd-stat-label">{st.label}</span>
+                  <span className="sd-stat-value">
+                    <b>
+                      <CountUp text={String(st.value)} />
+                    </b>
+                    <small>{st.note}</small>
                   </span>
                 </div>
-                <div className="kpi-value"><CountUp text={String(openSupportTotal)} /></div>
-                <div className="kpi-foot">
-                  <span className="kpi-note">
-                    {openSupportTickets.length} tickets · {openReports.length} reports
-                  </span>
-                </div>
-              </section>
-            </div>
-            <div data-w="">
-              <section className="card kpi-card">
-                <div className="kpi-head">
-                  <span className="kpi-label">Support tickets</span>
-                  <span className="kpi-icon">
-                    <Icon name="chat" />
-                  </span>
-                </div>
-                <div className="kpi-value"><CountUp text={String(supportTickets.length)} /></div>
-                <div className="kpi-foot">
-                  <span className="kpi-note">
-                    {resolvedTicketCount} resolved · {openSupportTickets.length} active
-                  </span>
-                </div>
-              </section>
-            </div>
-            <div data-w="">
-              <section className="card kpi-card">
-                <div className="kpi-head">
-                  <span className="kpi-label">Upheld strikes</span>
-                  <span className="kpi-icon">
-                    <Icon name="alert" />
-                  </span>
-                </div>
-                <div className="kpi-value"><CountUp text={String(upheldCount)} /></div>
-                <div className="kpi-foot">
-                  <span className="kpi-note">{dismissedCount} reports dismissed</span>
-                </div>
-              </section>
-            </div>
-            <div data-w="">
-              <section className="card kpi-card">
-                <div className="kpi-head">
-                  <span className="kpi-label">Incident reports</span>
-                  <span className="kpi-icon">
-                    <Icon name="inbox" />
-                  </span>
-                </div>
-                <div className="kpi-value"><CountUp text={String(reports.length)} /></div>
-                <div className="kpi-foot">
-                  <span className="kpi-note">Formal compliance filings</span>
-                </div>
-              </section>
-            </div>
-          </div>
+              </div>
+            ))}
+          </section>
 
-          <div className="ops-toolbar">
-            <div className="seg" role="group" aria-label="Filter support items">
-              <button
-                type="button"
-                aria-pressed={supportTab === 'all'}
-                onClick={() => setSupportTab('all')}
-              >
-                All ({supportTickets.length + reports.length})
-              </button>
-              <button
-                type="button"
-                aria-pressed={supportTab === 'tickets'}
-                onClick={() => setSupportTab('tickets')}
-              >
-                Support tickets ({supportTickets.length})
-              </button>
-              <button
-                type="button"
-                aria-pressed={supportTab === 'reports'}
-                onClick={() => setSupportTab('reports')}
-              >
-                Incident reports ({reports.length})
-              </button>
-            </div>
-          </div>
+          <div className="sd-grid">
+            <div className="sd-main">
+              <section className="card sd-tickets" aria-labelledby="h-support-tickets">
+                <div className="sd-tickets-head">
+                  <h2 id="h-support-tickets">Support tickets</h2>
+                  <label className="sd-search">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="11" cy="11" r="7" />
+                      <path d="m20 20-3.5-3.5" />
+                    </svg>
+                    <span className="sr-only">Search tickets</span>
+                    <input
+                      type="search"
+                      className="input"
+                      placeholder="Search name, subject or #ID"
+                      value={supportQuery}
+                      onChange={(ev) => {
+                        setSupportQuery(ev.target.value);
+                        setSupportShown(8);
+                      }}
+                    />
+                  </label>
+                </div>
 
-          <div className="stack">
-            {(supportTab === 'all' || supportTab === 'tickets') && (
-              <section className="card" aria-labelledby="h-support-tickets">
-                <div className="card-head">
-                  <div>
-                    <h2 id="h-support-tickets">Customer &amp; provider support tickets</h2>
-                    <p className="sub">Direct help requests and live two-way threads</p>
+                <div className="sd-filters">
+                  <div className="seg sd-seg" role="group" aria-label="Filter support tickets by status">
+                    {(
+                      [
+                        ['all', 'All', supportTickets.length],
+                        ['open', 'Open', openCount],
+                        ['in_progress', 'In review', reviewCount],
+                        ['resolved', 'Resolved', resolvedCount],
+                      ] as const
+                    ).map(([val, label, n]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        aria-pressed={supportStatus === val}
+                        onClick={() => {
+                          setSupportStatus(val);
+                          setSupportShown(8);
+                        }}
+                      >
+                        {label}
+                        <span className="seg-count">{n}</span>
+                      </button>
+                    ))}
                   </div>
-                  <span className="count">{openSupportTickets.length}</span>
+                  <div className="seg sd-seg" role="group" aria-label="Filter support tickets by requester">
+                    {(
+                      [
+                        ['all', 'Everyone'],
+                        ['customer', 'Customers'],
+                        ['provider', 'Providers'],
+                      ] as const
+                    ).map(([val, label]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        aria-pressed={supportFrom === val}
+                        onClick={() => {
+                          setSupportFrom(val);
+                          setSupportShown(8);
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                {sortedTickets.length > 0 ? (
-                  <ul className="support-list">
-                    {sortedTickets.map((t) => {
-                      const stRow = SUPPORT_STATUS_META[t.status] || ['c-muted', 'info', t.status];
+                {shownTickets.length > 0 ? (
+                  <ul className="sd-list">
+                    {shownTickets.map((t) => {
+                      const [tone, label] =
+                        t.urgent && t.status !== 'resolved'
+                          ? ['bad', 'Urgent']
+                          : ticketState[t.status] || ['off', t.status];
                       return (
-                        <li key={t.id} className="support-row">
-                          <div className="support-copy">
-                            <strong>{t.subject}</strong>
-                            <p>
-                              {t.requesterName} ({t.requesterRole === 'provider' ? 'Provider' : 'Customer'}) ·{' '}
-                              {SUPPORT_CATEGORY_LABEL[t.category]}
-                              {t.errand ? ` · ${t.errand.serviceType} (${t.errand.area})` : ''} ·{' '}
-                              {t.messageCount} {t.messageCount === 1 ? 'message' : 'messages'}
-                            </p>
-                          </div>
-                          <div className="desk-state">
-                            <span className={`chip ${stRow[0]}`}>
-                              <Icon name={stRow[1]} />
-                              {stRow[2]}
+                        <li key={t.id}>
+                          <button
+                            type="button"
+                            className="sd-row"
+                            onClick={() => navigate(`/admin/support/tickets/${t.id}`)}
+                          >
+                            <span className="sd-row-copy">
+                              <strong>{t.subject}</strong>
+                              <small>
+                                #{t.id.slice(0, 8).toUpperCase()} · {t.requesterName} (
+                                {t.requesterRole === 'provider' ? 'Provider' : 'Customer'}) ·{' '}
+                                {SUPPORT_CATEGORY_SHORT[t.category]}
+                                {t.errand ? ` · ${t.errand.serviceType}, ${t.errand.area}` : ''}
+                              </small>
                             </span>
-                            <small>Updated {timeAgo(t.lastMessageAt || t.updatedAt)}</small>
-                          </div>
-                          <div className="desk-actions">
-                            <button
-                              type="button"
-                              className="btn"
-                              onClick={() => navigate(`/admin/support/tickets/${t.id}`)}
+                            <span className="sd-row-status">
+                              <span className={`ac-state is-${tone}`}>
+                                <i aria-hidden="true" />
+                                {label}
+                              </span>
+                            </span>
+                            <span className="sd-row-date" title={`Updated ${timeAgo(t.lastMessageAt || t.updatedAt)}`}>
+                              {dayFmt.format(new Date(t.lastMessageAt || t.updatedAt))}
+                            </span>
+                            <span
+                              className={`sd-row-msgs${t.messageCount ? '' : ' none'}`}
+                              aria-label={`${t.messageCount} ${t.messageCount === 1 ? 'message' : 'messages'}`}
                             >
-                              Open
-                            </button>
-                          </div>
+                              <Icon name="chat" />
+                              {t.messageCount}
+                            </span>
+                            <span className="sd-row-chev" aria-hidden="true">
+                              <Icon name="chevron" />
+                            </span>
+                          </button>
                         </li>
                       );
                     })}
                   </ul>
                 ) : (
-                  <div className="page-empty">
-                    <div className="state">
-                      <span className="state-icon">
-                        <Icon name="support" />
-                      </span>
-                      <div>
-                        <strong>No support tickets yet</strong>
-                        <p>
-                          Issues submitted by customers or providers from their Support desk will appear here.
-                        </p>
-                      </div>
+                  <div className="sd-empty">
+                    <span className="sd-stat-icon t-muted" aria-hidden="true">
+                      <Icon name="support" />
+                    </span>
+                    <div>
+                      <strong>{supportTickets.length ? 'No tickets match' : 'No support tickets yet'}</strong>
+                      <p>
+                        {supportTickets.length
+                          ? 'Try another search or filter.'
+                          : 'Issues submitted by customers or providers from their Support desk will appear here.'}
+                      </p>
                     </div>
                   </div>
                 )}
-              </section>
-            )}
 
-            {(supportTab === 'all' || supportTab === 'reports') && (
-              <section className="card" aria-labelledby="h-support">
-                <div className="card-head">
+                {visibleTickets.length > 0 && (
+                  <div className="sd-foot">
+                    <span>
+                      Showing {shownTickets.length} of {visibleTickets.length}{' '}
+                      {visibleTickets.length === 1 ? 'ticket' : 'tickets'}
+                    </span>
+                    {visibleTickets.length > supportShown && (
+                      <button type="button" className="btn btn-sm" onClick={() => setSupportShown((n) => n + 8)}>
+                        Show more
+                      </button>
+                    )}
+                  </div>
+                )}
+              </section>
+
+              <section className="card sd-tickets" aria-labelledby="h-support-reports">
+                <div className="sd-tickets-head">
                   <div>
-                    <h2 id="h-support">Threads &amp; incident reports</h2>
-                    <p className="sub">Formal errand compliance strikes (open reports first)</p>
+                    <h2 id="h-support-reports">Incident reports</h2>
+                    <p className="sd-sub">Formal errand complaints filed by customers · open first</p>
                   </div>
                   <span className="count">{openReports.length}</span>
                 </div>
-
                 {sortedReports.length > 0 ? (
-                  <ul className="support-list">
+                  <ul className="sd-list">
                     {sortedReports.map((r) => {
-                      const stRow = REPORT_STATUS_META[r.status] || ['c-muted', 'info', r.status];
+                      // H: every report should be reviewed within 48 hours; older open ones turn red.
+                      const dueMs = r.reviewDueAt ? Date.parse(r.reviewDueAt) : Date.parse(r.createdAt) + 48 * 3_600_000;
+                      const overdue = r.status === 'open' && Date.now() > dueMs;
+                      const [tone, label] = overdue ? ['bad', 'Over 48 h'] : reportState[r.status] || ['off', r.status];
+                      const aboutCustomer = r.againstRole === 'customer';
                       return (
-                        <li key={r.id} className="support-row">
-                          <div className="support-copy">
-                            <strong>{r.reason}</strong>
-                            <p>
-                              {r.reporter?.name || 'Customer'} · {r.provider?.name || 'Provider'} ·{' '}
-                              {r.id.slice(0, 8).toUpperCase()}
-                            </p>
-                          </div>
-                          <div className="desk-state">
-                            <span className={`chip ${stRow[0]}`}>
-                              <Icon name={stRow[1]} />
-                              {stRow[2]}
+                        <li key={r.id}>
+                          <button
+                            type="button"
+                            className="sd-row sd-row-report"
+                            onClick={() => navigate(`/admin/support/${r.id}`)}
+                          >
+                            <span className="sd-row-copy">
+                              <strong>{r.reason}</strong>
+                              <small>
+                                #{r.id.slice(0, 8).toUpperCase()} ·{' '}
+                                {aboutCustomer
+                                  ? `${r.reporter?.name || 'Runner'} (runner) about ${r.customer?.name || 'customer'}${r.category ? ` · ${r.category.replace(/_/g, ' ')}` : ''}`
+                                  : `${r.reporter?.name || 'Customer'} about ${r.provider?.name || 'provider'}`}
+                              </small>
                             </span>
-                            <small>Filed {timeAgo(r.createdAt)}</small>
-                          </div>
-                          <div className="desk-actions">
-                            <button
-                              type="button"
-                              className="btn"
-                              onClick={() => navigate(`/admin/support/${r.id}`)}
-                            >
-                              Open
-                            </button>
-                          </div>
+                            <span className="sd-row-status">
+                              <span className={`ac-state is-${tone}`}>
+                                <i aria-hidden="true" />
+                                {label}
+                              </span>
+                            </span>
+                            <span className={`sd-row-date${overdue ? ' report-overdue' : ''}`}>{dayFmt.format(new Date(r.createdAt))}</span>
+                            <span className="sd-row-chev" aria-hidden="true">
+                              <Icon name="chevron" />
+                            </span>
+                          </button>
                         </li>
                       );
                     })}
                   </ul>
                 ) : (
-                  <div className="page-empty">
-                    <div className="state">
-                      <span className="state-icon">
-                        <Icon name="support" />
-                      </span>
-                      <div>
-                        <strong>No incident reports</strong>
-                        <p>Customer and provider reports will collect here for investigation.</p>
-                      </div>
-                    </div>
-                  </div>
+                  <p className="note sd-note">
+                    No incident reports. Customers can report a runner, and runners can report a customer, from Accept until 7 days after confirmation.
+                  </p>
                 )}
               </section>
-            )}
-          </div>
+            </div>
 
-          <div className="grid g3" style={{ marginTop: 16 }}>
-            <div className="info-card">
-              <h3>
-                <Icon name="clock" />
-                Prompt review
-              </h3>
-              <p>Reply to support tickets and review open incident reports promptly so trustworthy runners keep clear standing.</p>
-            </div>
-            <div className="info-card">
-              <h3>
-                <Icon name="receipt" />
-                Evidence first
-              </h3>
-              <p>Inspect errand timelines, M-Pesa codes and handover proof photos before resolving disputes.</p>
-            </div>
-            <div className="info-card">
-              <h3>
-                <Icon name="check" />
-                Merit protection
-              </h3>
-              <p>Upholding a formal incident report permanently revokes Express 30-minute access for that provider.</p>
-            </div>
+            <aside className="sd-side">
+              <section className="card sd-compose" aria-labelledby="h-support-waiting">
+                <h2 id="h-support-waiting">Waiting longest</h2>
+                <p className="sd-sub">Unresolved tickets, oldest activity first</p>
+                {waiting.length > 0 ? (
+                  <ul className="sd-wait">
+                    {waiting.map((t) => {
+                      const late = Date.now() - ticketTime(t) > MS_DAY;
+                      return (
+                        <li key={t.id}>
+                          <button type="button" onClick={() => navigate(`/admin/support/tickets/${t.id}`)}>
+                            <span>
+                              <strong>{t.subject}</strong>
+                              <small>
+                                {t.requesterName} · {t.requesterRole === 'provider' ? 'Provider' : 'Customer'}
+                              </small>
+                            </span>
+                            <em className={late ? 'is-late' : undefined}>{timeAgo(t.lastMessageAt || t.updatedAt)}</em>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="note sd-note">Nothing waiting. Every ticket is resolved.</p>
+                )}
+
+                <dl className="sd-split">
+                  <div>
+                    <dt>From customers</dt>
+                    <dd>{fromCustomers}</dd>
+                  </div>
+                  <div>
+                    <dt>From providers</dt>
+                    <dd>{fromProviders}</dd>
+                  </div>
+                </dl>
+
+                <div className="sd-rules">
+                  <h3>Desk rules</h3>
+                  <p>
+                    <Icon name="clock" /> Reply within a day so trustworthy runners keep clear standing.
+                  </p>
+                  <p>
+                    <Icon name="receipt" /> Check the errand timeline, M-Pesa codes and handover proof first.
+                  </p>
+                  <p>
+                    <Icon name="check" /> Upholding a report about a runner: Minor warns, Standard adds a strike, Severe suspends.
+                  </p>
+                </div>
+              </section>
+            </aside>
           </div>
-        </>
+        </div>
       );
     }
 
@@ -3159,6 +3355,33 @@ export const AdminWorkspace: React.FC = () => {
       const linkedTicketErrand = ticket.errandId
         ? errands.find((e) => e.id === ticket.errandId)
         : undefined;
+      // B (small): urgent "Get help" tickets let the admin cancel the errand with no commission.
+      const helpErrandStatus = linkedTicketErrand?.status ?? ticket.errand?.status;
+      const canCancelHelpErrand =
+        Boolean(ticket.urgent && ticket.errandId) &&
+        (helpErrandStatus === 'in_progress' || helpErrandStatus === 'accepted');
+      const handleAdminCancelErrand = () => {
+        const runner = linkedTicketErrand?.provider?.name || 'the runner';
+        setConfirmModal({
+          title: 'Cancel this errand?',
+          body: `Only do this after calling ${ticket.requesterName} and ${runner}. The errand ends now, no commission is charged, both sides are told, and the customer can choose another runner. This ticket is marked resolved.`,
+          okLabel: 'Cancel errand',
+          danger: true,
+          onConfirm: async () => {
+            try {
+              setBusyKey(`sup-${ticket.id}`);
+              await mockApi.adminCancelErrand(ticket.errandId!);
+              toast('Errand cancelled. No commission charged.');
+              await loadAdminWorkspace(true);
+              setActiveTicketDetail(await mockApi.getSupportTicket(ticket.id));
+            } catch (err) {
+              toast((err as AppError)?.message || 'Could not cancel the errand.', true);
+            } finally {
+              setBusyKey(null);
+            }
+          },
+        });
+      };
 
       const handleAdminTicketStatus = async (nextStatus: SupportTicketStatus) => {
         try {
@@ -3226,6 +3449,12 @@ export const AdminWorkspace: React.FC = () => {
                   <p className="sub">Submitted {fmt.when(ticket.createdAt)}</p>
                 </div>
                 <div className="detail-badges">
+                  {ticket.urgent && ticket.status !== 'resolved' && (
+                    <span className="chip c-danger">
+                      <Icon name="alert" />
+                      Urgent
+                    </span>
+                  )}
                   <span className={`chip ${stRow[0]}`}>
                     <Icon name={stRow[1]} />
                     {stRow[2]}
@@ -3237,7 +3466,28 @@ export const AdminWorkspace: React.FC = () => {
                 <b>Requester details:</b> {ticket.description}
               </div>
 
+              {ticket.urgent && (
+                <div className="support-note">
+                  <b>Errand taking too long.</b> Call both sides:{' '}
+                  {ticket.requesterName} {ticket.requesterPhone || ''}
+                  {linkedTicketErrand?.provider?.name
+                    ? ` · runner ${linkedTicketErrand.provider.name} ${linkedTicketErrand.provider.phone || ''}`
+                    : ''}
+                  . If it can be finished, let it continue and resolve this ticket. If not, cancel the errand (no commission).
+                </div>
+              )}
+
               <div className="detail-actions">
+                {canCancelHelpErrand && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost-danger"
+                    disabled={busyKey === `sup-${ticket.id}`}
+                    onClick={handleAdminCancelErrand}
+                  >
+                    Cancel errand (no commission)
+                  </button>
+                )}
                 {ticket.status === 'open' && (
                   <button
                     type="button"
@@ -3599,7 +3849,7 @@ export const AdminWorkspace: React.FC = () => {
           <div className="rail-card">
             <p className="kicker">Policy reminder</p>
             <p>
-              Admin approval grants Express 30-minute access before 5 rated errands. Commission blocks lift automatically upon M-Pesa settlement.
+              Admin approval grants Express access before 5 rated errands. Commission blocks lift automatically upon M-Pesa settlement.
             </p>
             <button
               type="button"
@@ -3607,7 +3857,7 @@ export const AdminWorkspace: React.FC = () => {
                 closeDrawer();
                 setConfirmModal({
                   title: 'Operations governance checklist',
-                  body: '1. Review provider phone & track record before granting Express access.\n2. Commission cap pauses listings at KES 500.\n3. Upheld incident reports permanently remove Express eligibility.',
+                  body: '1. Review provider phone & track record before granting Express access.\n2. Commission cap pauses listings at KES 500.\n3. Uphold reports as Minor (warning), Standard (strike) or Severe (suspend).',
                   infoOnly: true,
                 });
               }}
@@ -3738,6 +3988,7 @@ export const AdminWorkspace: React.FC = () => {
 
       <WorkspaceToastRegion toasts={toasts} />
       <WorkspaceConfirmDialog modal={confirmModal} onClose={() => setConfirmModal(null)} />
+      <ReasonDialog modal={reasonModal} onClose={() => setReasonModal(null)} />
     </div>
   );
 };

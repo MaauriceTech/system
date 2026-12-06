@@ -346,7 +346,7 @@ export function validateMatchProvidersInput(raw: unknown): ValidatedMatchInput {
     const targetTime = new Date(scheduledFor).getTime();
     const minFutureTime = clock.now().getTime() + SCHEDULE_MIN_LEAD_HOURS * 60 * 60 * 1000;
     if (Number.isNaN(targetTime) || targetTime < minFutureTime) {
-      fields.scheduledFor = 'Scheduled time must be at least 1 hour in the future.';
+      fields.scheduledFor = 'Scheduled errands must be booked at least 4 hours ahead. Need it sooner? Choose Express.';
     }
   } else if (data.urgency !== 'scheduled' && scheduledFor !== null) {
     fields.scheduledFor = 'scheduledFor is only allowed for scheduled errands.';
@@ -418,7 +418,7 @@ export function validateCreateErrandInput(raw: unknown): ValidatedCreateErrandIn
       const targetTime = new Date(rawScheduled).getTime();
       const minFutureTime = clock.now().getTime() + SCHEDULE_MIN_LEAD_HOURS * 60 * 60 * 1000;
       if (Number.isNaN(targetTime) || targetTime < minFutureTime) {
-        fields.scheduledFor = 'Scheduled time must be at least 1 hour in the future.';
+        fields.scheduledFor = 'Scheduled errands must be booked at least 4 hours ahead. Need it sooner? Choose Express.';
       } else {
         normalizedScheduledFor = new Date(targetTime).toISOString();
       }
@@ -449,14 +449,20 @@ export const ERRAND_ACTIONS = [
   'complete',
   'confirm',
   'cancel',
+  'handback',
 ] as const;
 
 export type ErrandAction = (typeof ERRAND_ACTIONS)[number];
 
+export const HANDBACK_REASONS = ['emergency', 'cant_reach_customer', 'item_unavailable', 'other'] as const;
+
 export const updateErrandStatusSchema = z.object({
   action: z.enum(ERRAND_ACTIONS, {
-    error: 'Action must be accept, reject, start, complete, confirm or cancel.',
+    error: 'Action must be accept, reject, start, complete, confirm, cancel or handback.',
   }),
+  // handback: why the provider is giving the errand back. cancel: why a late cancel happens.
+  reason: z.string().trim().min(2, 'Please choose a reason.').max(60).optional(),
+  note: z.string().trim().max(200, 'Keep the note under 200 characters.').optional(),
 });
 
 export function validateUpdateErrandStatusInput(
@@ -504,7 +510,17 @@ export function validateSubmitRatingInput(raw: unknown): ValidatedRatingInput {
   };
 }
 
+export const CUSTOMER_REPORT_CATEGORIES = [
+  'no_show',
+  'abusive',
+  'unsafe_location',
+  'refused_to_pay',
+  'other',
+] as const;
+
 export const reportErrandSchema = z.object({
+  // Required when a provider reports a customer (fix H).
+  category: z.enum(CUSTOMER_REPORT_CATEGORIES).optional(),
   reason: z
     .string({ error: 'Report reason is required.' })
     .trim()
@@ -520,6 +536,8 @@ export const reviewReportSchema = z.object({
   decision: z.enum(['uphold', 'dismiss'], {
     error: 'Decision must be uphold or dismiss.',
   }),
+  // Upholding a report about a provider: minor = warning, standard = 1 strike, severe = suspend.
+  severity: z.enum(['minor', 'standard', 'severe']).optional(),
 });
 
 export function validateReviewReportInput(raw: unknown): z.infer<typeof reviewReportSchema> {

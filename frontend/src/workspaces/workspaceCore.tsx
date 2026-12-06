@@ -1,5 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { NOTIFICATION_TITLES } from '../services/rules/conduct';
 import {
   THEME_CATALOG,
   THEME_GROUPS,
@@ -21,6 +22,7 @@ import {
 } from '../types';
 import { CountUp } from '../components/common/CountUp';
 import './workspaceFonts.css';
+import { applyFont, FONTS, readFont, saveFont, type FontId } from '../lib/fonts';
 
 export const TIME_ZONE = 'Africa/Nairobi';
 export const MS_MIN = 60_000;
@@ -28,8 +30,10 @@ export const MS_HOUR = 60 * MS_MIN;
 export const MS_DAY = 24 * MS_HOUR;
 export const COMMISSION_RATE = 0.1;
 export const COMMISSION_BLOCK_LIMIT_KES = 500;
+/** Commission reminders: gentle at 250, warning at 400, listing paused at 500. */
+export const COMMISSION_REMIND_KES = 250;
 export const COMMISSION_WARN_KES = 400;
-export const REPLY_WINDOW_MIN = { express: 30, standard: 720 } as const;
+export const REPLY_WINDOW_MIN = { express: 15, standard: 90 } as const;
 export const AUTO_CONFIRM_HOURS = 48;
 export const FEE_MIN_KES = 50;
 export const FEE_MAX_KES = 5000;
@@ -413,40 +417,8 @@ export const THEMES = THEME_CATALOG;
 export type WorkspaceThemeId = ThemeId;
 
 /* ===================== WORKSPACE FONTS (Google Fonts, self-hosted) ===================== */
-export const FONT_KEY = 'nyeri-workspace-font';
-export const FONTS = [
-  { id: 'inter', name: 'Inter', family: 'Inter', note: 'Current, neutral' },
-  { id: 'roboto-mono', name: 'Roboto Mono', family: 'Roboto Mono', note: 'Monospace, techy' },
-  { id: 'roboto-condensed', name: 'Roboto Condensed', family: 'Roboto Condensed', note: 'Narrow, fits more' },
-  { id: 'merriweather', name: 'Merriweather', family: 'Merriweather', note: 'Classic serif, bookish' },
-  { id: 'share-tech', name: 'Share Tech', family: 'Share Tech', note: 'Futuristic, squared' },
-  { id: 'playwrite', name: 'Playwrite', family: 'Playwrite US Trad', note: 'Handwriting, personal' },
-  { id: 'space-mono', name: 'Space Mono', family: 'Space Mono', note: 'Retro monospace' },
-  { id: 'lora', name: 'Lora', family: 'Lora', note: 'Elegant serif' },
-  { id: 'oswald', name: 'Oswald', family: 'Oswald', note: 'Tall, bold headlines' },
-  { id: 'comfortaa', name: 'Comfortaa', family: 'Comfortaa', note: 'Rounded, playful' },
-  { id: 'poppins', name: 'Poppins', family: 'Poppins', note: 'Geometric, friendly' },
-] as const;
-export type WorkspaceFontId = (typeof FONTS)[number]['id'];
-const DEFAULT_FONT: WorkspaceFontId = 'inter';
-
-function readFont(): WorkspaceFontId {
-  try {
-    const fromUrl = new URLSearchParams(window.location.search).get('font');
-    const saved = fromUrl || localStorage.getItem(FONT_KEY);
-    const hit = FONTS.find((f) => f.id === saved);
-    if (hit) return hit.id;
-  } catch {
-    // ignore storage access issues
-  }
-  return DEFAULT_FONT;
-}
-
-function applyFont(id: WorkspaceFontId) {
-  const root = document.documentElement;
-  if (id === DEFAULT_FONT) delete root.dataset.font;
-  else root.dataset.font = id;
-}
+export { FONT_KEY, FONTS } from '../lib/fonts';
+export type WorkspaceFontId = FontId;
 
 function resolveTheme(val?: string | null): (typeof THEMES)[number] {
   const id = resolveThemeId(val, WORKSPACE_DEFAULT_THEME);
@@ -1159,7 +1131,127 @@ export interface ConfirmModalState {
   infoOnly?: boolean;
   danger?: boolean;
   onConfirm?: () => void | Promise<void>;
+  /** Runs after the dialog closes via the cancel button (e.g. "Accept anyway"). */
+  onCancel?: () => void | Promise<void>;
 }
+
+export interface ReasonDialogState {
+  kicker?: string;
+  title: string;
+  body: string;
+  reasons: ReadonlyArray<{ id: string; label: string; hint?: string }>;
+  okLabel: string;
+  /** Show a free-text box; `noteRequired` makes it mandatory (min 10 characters). */
+  withNote?: boolean;
+  noteRequired?: boolean;
+  notePlaceholder?: string;
+  danger?: boolean;
+  onSubmit: (reason: string, note: string) => void | Promise<void>;
+}
+
+/** Pick-a-reason dialog used for hand-backs (C), late cancels (G) and runner reports (H). */
+export const ReasonDialog: React.FC<{ modal: ReasonDialogState | null; onClose: () => void }> = ({
+  modal,
+  onClose,
+}) => {
+  const dlgRef = useRef<HTMLDialogElement>(null);
+  const [reason, setReason] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setReason('');
+    setNote('');
+    setBusy(false);
+    const dlg = dlgRef.current;
+    if (!dlg) return;
+    if (modal) {
+      if (typeof dlg.showModal === 'function') {
+        if (!dlg.open) dlg.showModal();
+      } else dlg.setAttribute('open', '');
+    } else if (typeof dlg.close === 'function' && dlg.open) dlg.close();
+    else dlg.removeAttribute('open');
+  }, [modal]);
+
+  if (!modal) return null;
+  const noteOk = !modal.noteRequired || note.trim().length >= 10;
+  const ready = Boolean(reason) && noteOk && !busy;
+
+  return (
+    <dialog
+      ref={dlgRef}
+      id="dlg-reason"
+      aria-labelledby="dr-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+    >
+      <form
+        className="dlg"
+        onSubmit={async (ev) => {
+          ev.preventDefault();
+          if (!ready) return;
+          setBusy(true);
+          try {
+            await modal.onSubmit(reason, note.trim());
+            onClose();
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <span className="kicker">{modal.kicker ?? 'One moment'}</span>
+        <h2 id="dr-title">{modal.title}</h2>
+        <p>{modal.body}</p>
+        <fieldset className="reason-list">
+          <legend className="sr-only">Reason</legend>
+          {modal.reasons.map((r) => (
+            <label key={r.id} className={`reason-opt${reason === r.id ? ' is-on' : ''}`}>
+              <input
+                type="radio"
+                name="reason"
+                value={r.id}
+                checked={reason === r.id}
+                onChange={() => setReason(r.id)}
+              />
+              <span>
+                {r.label}
+                {r.hint && <small className="reason-hint">{r.hint}</small>}
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        {modal.withNote && (
+          <div className="field">
+            <label htmlFor="dr-note">{modal.noteRequired ? 'What happened?' : 'Add a note (optional)'}</label>
+            <textarea
+              id="dr-note"
+              className="input"
+              rows={3}
+              maxLength={modal.noteRequired ? 500 : 200}
+              placeholder={modal.notePlaceholder}
+              value={note}
+              onChange={(ev) => setNote(ev.target.value)}
+            />
+          </div>
+        )}
+        <div className="dlg-actions">
+          <button type="button" className="btn btn-quiet" onClick={onClose}>
+            Keep it
+          </button>
+          <button
+            type="submit"
+            className={`btn ${modal.danger === false ? 'btn-primary' : 'btn-danger'}`}
+            disabled={!ready}
+          >
+            {modal.okLabel}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
+};
 
 export const WorkspaceConfirmDialog: React.FC<{
   modal: ConfirmModalState | null;
@@ -1202,7 +1294,11 @@ export const WorkspaceConfirmDialog: React.FC<{
           <button
             type="button"
             className="btn btn-quiet"
-            onClick={onClose}
+            onClick={async () => {
+              const cb = modal.onCancel;
+              onClose();
+              if (cb) await cb();
+            }}
           >
             {modal.infoOnly ? 'Close' : modal.cancelLabel || 'Keep it'}
           </button>
@@ -1332,11 +1428,7 @@ export const FontPickerDropdown: React.FC = React.memo(() => {
   const chooseFont = (id: WorkspaceFontId) => {
     setFontId(id);
     applyFont(id);
-    try {
-      localStorage.setItem(FONT_KEY, id);
-    } catch {
-      // ignore storage errors
-    }
+    saveFont(id);
   };
 
   useEffect(() => {
@@ -1503,7 +1595,7 @@ export const NotificationsDropdown: React.FC<{
                 >
                   <Icon name="info" />
                   <span>
-                    <strong>{n.kind.replace(/_/g, ' ')}</strong>
+                    <strong>{NOTIFICATION_TITLES[n.kind] ?? n.kind.replace(/_/g, ' ')}</strong>
                     <small>{n.message}</small>
                   </span>
                 </a>

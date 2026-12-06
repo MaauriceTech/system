@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   evaluateLifecycleTransition,
   isErrandUnresponsive,
+  requestDueMs,
   shouldAutoConfirm,
 } from './lifecycle';
 import { Errand } from '../../types';
@@ -107,44 +108,35 @@ describe('Lifecycle Rules (T-4.1)', () => {
       expect(isErrandUnresponsive(acceptedErrand, futureTime)).toBe(false);
     });
 
-    it('identifies unresponsive express errands at 30 minutes', () => {
+    it('identifies unresponsive express errands at 15 minutes', () => {
       const expressErrand: Errand = {
         ...baseErrand,
         urgency: 'express',
         createdAt: '2026-10-31T10:00:00Z',
       };
-
-      // 29 minutes elapsed -> false
-      const time29m = new Date('2026-10-31T10:29:00Z');
-      expect(isErrandUnresponsive(expressErrand, time29m)).toBe(false);
-
-      // 30 minutes elapsed -> true
-      const time30m = new Date('2026-10-31T10:30:00Z');
-      expect(isErrandUnresponsive(expressErrand, time30m)).toBe(true);
-
-      // 45 minutes elapsed -> true
-      const time45m = new Date('2026-10-31T10:45:00Z');
-      expect(isErrandUnresponsive(expressErrand, time45m)).toBe(true);
+      expect(isErrandUnresponsive(expressErrand, new Date('2026-10-31T10:14:00Z'))).toBe(false);
+      expect(isErrandUnresponsive(expressErrand, new Date('2026-10-31T10:15:00Z'))).toBe(true);
+      expect(isErrandUnresponsive(expressErrand, new Date('2026-10-31T10:45:00Z'))).toBe(true);
     });
 
-    it('identifies unresponsive standard/scheduled errands at 12 hours', () => {
+    it('identifies unresponsive standard errands at 1 h 30 min', () => {
       const standardErrand: Errand = {
         ...baseErrand,
         urgency: 'standard',
         createdAt: '2026-10-31T10:00:00Z',
       };
+      expect(isErrandUnresponsive(standardErrand, new Date('2026-10-31T11:29:00Z'))).toBe(false);
+      expect(isErrandUnresponsive(standardErrand, new Date('2026-10-31T11:30:00Z'))).toBe(true);
+    });
 
-      // 11.5 hours elapsed -> false
-      const time11h = new Date('2026-10-31T21:30:00Z');
-      expect(isErrandUnresponsive(standardErrand, time11h)).toBe(false);
-
-      // 12 hours elapsed -> true
-      const time12h = new Date('2026-10-31T22:00:00Z');
-      expect(isErrandUnresponsive(standardErrand, time12h)).toBe(true);
-
-      // 15 hours elapsed -> true
-      const time15h = new Date('2026-11-01T01:00:00Z');
-      expect(isErrandUnresponsive(standardErrand, time15h)).toBe(true);
+    it('scheduled requests get the same 1 h 30 min as standard', () => {
+      const sched: Errand = {
+        ...baseErrand,
+        urgency: 'scheduled',
+        createdAt: '2026-10-31T10:00:00Z',
+        scheduledFor: '2026-10-31T16:00:00Z',
+      };
+      expect(requestDueMs(sched)).toBe(Date.parse('2026-10-31T11:30:00Z'));
     });
   });
 

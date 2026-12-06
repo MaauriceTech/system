@@ -140,7 +140,7 @@ export const SERVICE_DEEP_DIVES: readonly ServiceDeepDive[] = [
       },
       {
         heading: 'Scheduling',
-        body: 'Book at least 1 hour ahead. Both of you get reminders at 24 hours and 1 hour before.',
+        body: 'Book at least 4 hours ahead. Both of you get reminders at 24 hours and 1 hour before.',
       },
     ],
     typicalFee: 'KES 450+',
@@ -225,7 +225,7 @@ export const SAFEGUARDS = [
   {
     num: '6',
     title: 'Merit-earned Express tier',
-    desc: 'Fast 30-minute jobs require a 4.0★+ rating across 5+ errands or admin ID verification - never sold for cash.',
+    desc: 'Urgent Express jobs (15-minute reply) require a 4.0★+ rating across 5+ errands or admin ID verification - never sold for cash.',
   },
 ] as const;
 
@@ -277,15 +277,15 @@ export const HOME_FAQS: readonly AccordionItemData[] = [
   },
   {
     id: 'home-faq-4',
-    question: 'How does Express 30-minute priority work?',
+    question: 'How does Express 15-minute priority work?',
     answer:
-      'Express eligibility cannot be bought. Runners must maintain at least a 4.0★ average across 5+ rated errands with zero upheld incident reports, or complete admin ID verification.',
+      'Express eligibility cannot be bought. Runners need at least a 4.0★ average across 5+ rated errands, or admin ID verification, and fewer than 2 active strikes.',
   },
   {
     id: 'home-faq-5',
     question: 'What protects me if a runner does not respond or forgets confirmation?',
     answer:
-      'Unanswered requests trigger automatic fallback notifications (30 minutes for Express, 12 hours for Standard) with 1-click re-match. Completed jobs auto-confirm after 48 hours if left open.',
+      'Unanswered requests trigger automatic fallback notifications (15 minutes for Express, 1 hour 30 minutes for Standard) with 1-click re-match. Completed jobs auto-confirm after 48 hours if left open.',
   },
 ];
 
@@ -323,7 +323,7 @@ export const ALL_FAQS: readonly CategorizedFaqItem[] = [
     category: 'customers',
     question: 'What happens if a provider rejects or doesn’t reply?',
     answer:
-      'Express requests flag unresponsive after 30 minutes (12 hours for Standard). You immediately see options to pick another provider or edit details, automatically excluding anyone who already passed.',
+      'Express requests flag unresponsive after 15 minutes (1 hour 30 minutes for Standard and Scheduled). You immediately see options to pick another provider or edit details, automatically excluding anyone who already passed.',
   },
   {
     id: 'faq-cust-2',
@@ -337,7 +337,7 @@ export const ALL_FAQS: readonly CategorizedFaqItem[] = [
     category: 'customers',
     question: 'How far ahead can I book a Scheduled errand?',
     answer:
-      'At least 1 hour in advance. Both you and your provider receive automated in-app reminders 24 hours and 1 hour before the scheduled time.',
+      'At least 4 hours in advance (need it sooner? choose Express). Both you and your provider receive automated in-app reminders 24 hours and 1 hour before the scheduled time.',
   },
   {
     id: 'faq-cust-4',
@@ -351,7 +351,7 @@ export const ALL_FAQS: readonly CategorizedFaqItem[] = [
     category: 'providers',
     question: 'How do providers qualify for Express errands?',
     answer:
-      'Express eligibility is earned automatically once a provider reaches an average rating of 4.0★ or higher across at least 5 rated errands with zero upheld reports - or via Admin ID verification.',
+      'Express eligibility is earned automatically once a provider reaches an average rating of 4.0★ or higher across at least 5 rated errands, or via Admin ID verification, as long as they have fewer than 2 active strikes.',
   },
   {
     id: 'faq-prov-2',
@@ -372,6 +372,6 @@ export const ALL_FAQS: readonly CategorizedFaqItem[] = [
     category: 'safety',
     question: 'How do problem reports work?',
     answer:
-      'If something goes wrong, submit a report on the errand detail view (10–500 characters). County admins investigate and either uphold or dismiss it; upheld reports remove Express access.',
+      'If something goes wrong, submit a report on the errand detail view (10–500 characters). County admins investigate and either uphold or dismiss it. Serious reports give the runner a strike: 2 strikes turn Express off for 30 days, 3 hide them for at least 7 days, until the Nyeri team has reviewed them.',
   },
 ];

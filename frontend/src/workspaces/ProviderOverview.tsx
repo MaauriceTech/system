@@ -8,6 +8,7 @@
  *   3. Accepted errands that are ready to start (not a future booking): start.
  * Work in progress and handovers waiting on the customer stay in "On the go".
  */
+import { strikeDay } from './strikeDates';
 import React from 'react';
 import type { Errand } from '../types';
 import { AvatarContent, Icon, fmt, parseErrandDescription, timeAgo } from './workspaceCore';
@@ -29,6 +30,10 @@ export interface ProviderOverviewProps {
   isUpcoming: (e: Errand) => boolean;
   owedKes: number;
   commLevel: 'over' | 'warn' | 'ok';
+  /** Owes KES 250–399: gentle "halfway" reminder. */
+  commRemind?: boolean;
+  /** Strike banner (1 = warning, 2 = Express off, 3 = paused); hidden with no strikes. */
+  strikeNotice?: React.ReactNode;
   blockLimitKes: number;
   busyKey: string | null;
   customerName: (e: Errand) => string;
@@ -48,6 +53,8 @@ export interface ProviderOverviewProps {
   expressEligible: boolean;
   acceptsExpress: boolean;
   verificationRequested: boolean;
+  /** Set while 2+ strikes keep Express off (ISO date it comes back). */
+  expressOffUntil?: string | null;
   expressBusy?: boolean;
   onRequestExpress: () => void;
   onToggleExpress: () => void;
@@ -88,7 +95,7 @@ export const ProviderOverview: React.FC<ProviderOverviewProps> = (p) => {
       (a, b) =>
         Date.parse(a.scheduledFor || a.createdAt) - Date.parse(b.scheduledFor || b.createdAt),
     );
-  const commNeeds = p.commLevel !== 'ok';
+  const commNeeds = p.commLevel !== 'ok' || Boolean(p.commRemind);
   const needs = p.requests.length + ready.length + (commNeeds ? 1 : 0);
 
   const onTheGo = [
@@ -142,7 +149,9 @@ export const ProviderOverview: React.FC<ProviderOverviewProps> = (p) => {
       (a, b) => Date.parse(b.completedAt || b.createdAt) - Date.parse(a.completedAt || a.createdAt),
     )[0];
   // Idea 2: Express state.
-  const expressState = p.expressEligible
+  const expressState = p.expressOffUntil
+    ? 'strike'
+    : p.expressEligible
     ? p.acceptsExpress
       ? 'on'
       : 'off'
@@ -158,7 +167,7 @@ export const ProviderOverview: React.FC<ProviderOverviewProps> = (p) => {
   ].filter(Boolean);
   const summary =
     p.commLevel === 'over'
-      ? 'Your listing is paused until your commission is paid.'
+      ? "Your listing is paused and you can't accept new errands until your commission is paid."
       : !p.isAvailable
         ? "You're offline. Customers can't find you or send new requests."
         : parts.length
@@ -223,6 +232,8 @@ export const ProviderOverview: React.FC<ProviderOverviewProps> = (p) => {
         </button>
       </OverviewHero>
 
+      {p.strikeNotice}
+
       {/* Needs you */}
       <section className="ow-sec" aria-labelledby="ow-needs">
         <h2 className="ow-label" id="ow-needs">
@@ -240,7 +251,7 @@ export const ProviderOverview: React.FC<ProviderOverviewProps> = (p) => {
             {commNeeds && (
               <div className={`ow-panel ow-need${p.commLevel === 'over' ? ' is-alert' : ''}`}>
                 <span
-                  className={`ow-ico ${p.commLevel === 'over' ? 'is-red' : 'is-amber'}`}
+                  className={`ow-ico ${p.commLevel === 'over' ? 'is-red' : p.commLevel === 'warn' ? 'is-amber' : 'is-ok'}`}
                   aria-hidden="true"
                 >
                   <Icon name="alert" />
@@ -250,15 +261,22 @@ export const ProviderOverview: React.FC<ProviderOverviewProps> = (p) => {
                     <>
                       <b>Your listing is paused.</b> You owe{' '}
                       <b className="num">{fmt.kes(p.owedKes)}</b> in commission.
-                      <small>Customers can find you again as soon as it is paid.</small>
+                      <small>
+                        Customers can&rsquo;t find you and you can&rsquo;t accept new errands. Finish the ones
+                        you already accepted; everything opens again as soon as it is paid.
+                      </small>
+                    </>
+                  ) : p.commLevel === 'warn' ? (
+                    <>
+                      <b className="num">{fmt.kes(Math.max(0, p.blockLimitKes - p.owedKes))} to go</b> before
+                      your listing pauses. Clear it now.
+                      <small>You owe {fmt.kes(p.owedKes)} in commission.</small>
                     </>
                   ) : (
                     <>
-                      You owe <b className="num">{fmt.kes(p.owedKes)}</b> in commission.
-                      <small>
-                        At {fmt.kes(p.blockLimitKes)} your listing is paused. Paying now keeps you
-                        visible.
-                      </small>
+                      <b>Halfway there:</b> <b className="num">{fmt.kes(p.owedKes)}</b> owed. Clear it
+                      anytime.
+                      <small>Your listing pauses at {fmt.kes(p.blockLimitKes)}.</small>
                     </>
                   )}
                 </p>
@@ -569,7 +587,12 @@ export const ProviderOverview: React.FC<ProviderOverviewProps> = (p) => {
                 <span className="ow-ico" aria-hidden="true">
                   <Icon name="bolt" />
                 </span>
-                {expressState === 'off' ? (
+                {expressState === 'strike' ? (
+                  <p>
+                    <b>Express is off until {strikeDay(p.expressOffUntil as string)}</b>
+                    <small>Because of your strikes. It comes back by itself on that date; there is nothing to request.</small>
+                  </p>
+                ) : expressState === 'off' ? (
                   <p>
                     <b>You can take Express requests</b>
                     <small>Switch Express on to get urgent errands at your Express fee.</small>
@@ -604,7 +627,15 @@ export const ProviderOverview: React.FC<ProviderOverviewProps> = (p) => {
                   </p>
                 )}
                 <div className="ow-need-acts">
-                  {expressState === 'off' ? (
+                  {expressState === 'strike' ? (
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => p.onNavigate('/provider/performance#strikes')}
+                    >
+                      Why <Icon name="arrow" />
+                    </button>
+                  ) : expressState === 'off' ? (
                     <button
                       type="button"
                       className="btn btn-primary btn-sm"

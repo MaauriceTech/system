@@ -39,5 +39,9 @@ export function createSupportRouter(pool: pg.Pool, authDeps: AuthDeps): Router {
     ctrl.updateStatus,
   );
 
+  // B (small version): Get help on a long-running errand, and the admin's no-commission cancel.
+  router.post('/errands/:id/help', auth, requireRole('customer'), ctrl.errandHelp);
+  router.post('/admin/errands/:id/cancel', auth, requireRole('admin'), ctrl.adminCancelErrand);
+
   return router;
 }

@@ -25,62 +25,21 @@ describe('Phase 4 pure unit rules: commission, response window, lifecycle, auto-
     expect(calculateCommission(175)).toEqual({ commissionAmount: 18, providerEarnings: 157 });
   });
 
-  it('computes unresponsive flag at exact Express (30m) and Standard/Scheduled (12h) limits', () => {
+  it('computes the reply window: Express 15m, Standard and Scheduled 1h30m', () => {
     const createdAt = new Date('2026-05-01T10:00:00.000Z');
+    const at = (min: number) => new Date(createdAt.getTime() + min * 60_000);
+    const unresp = (urgency: 'express' | 'standard' | 'scheduled', min: number) =>
+      computeResponseWindow(createdAt, 'pending', urgency, at(min)).isUnresponsive;
 
-    // Express: 29m -> false, 30m -> true, 31m -> true
-    expect(
-      computeResponseWindow(
-        createdAt,
-        'pending',
-        'express',
-        new Date(createdAt.getTime() + 29 * 60_000),
-      ).isUnresponsive,
-    ).toBe(false);
-    expect(
-      computeResponseWindow(
-        createdAt,
-        'pending',
-        'express',
-        new Date(createdAt.getTime() + 30 * 60_000),
-      ).isUnresponsive,
-    ).toBe(true);
-    expect(
-      computeResponseWindow(
-        createdAt,
-        'pending',
-        'express',
-        new Date(createdAt.getTime() + 31 * 60_000),
-      ).isUnresponsive,
-    ).toBe(true);
-
-    // Standard: 11.5h -> false, 12h -> true
-    expect(
-      computeResponseWindow(
-        createdAt,
-        'pending',
-        'standard',
-        new Date(createdAt.getTime() + 11.5 * 3_600_000),
-      ).isUnresponsive,
-    ).toBe(false);
-    expect(
-      computeResponseWindow(
-        createdAt,
-        'pending',
-        'standard',
-        new Date(createdAt.getTime() + 12 * 3_600_000),
-      ).isUnresponsive,
-    ).toBe(true);
+    expect(unresp('express', 14)).toBe(false);
+    expect(unresp('express', 15)).toBe(true);
+    expect(unresp('standard', 89)).toBe(false);
+    expect(unresp('standard', 90)).toBe(true);
+    expect(unresp('scheduled', 89)).toBe(false);
+    expect(unresp('scheduled', 90)).toBe(true);
 
     // Non-pending status is never unresponsive
-    expect(
-      computeResponseWindow(
-        createdAt,
-        'accepted',
-        'express',
-        new Date(createdAt.getTime() + 120 * 60_000),
-      ).isUnresponsive,
-    ).toBe(false);
+    expect(computeResponseWindow(createdAt, 'accepted', 'express', at(120)).isUnresponsive).toBe(false);
   });
 
   it('evaluates auto-confirm grace period at 47h (false), 48h (true), and 49h (true)', () => {
@@ -118,7 +77,7 @@ describe('Phase 4 pure unit rules: commission, response window, lifecycle, auto-
     expect(getAllowedActions('pending', 'c1', 'p1', adm)).toEqual([]);
 
     expect(getAllowedActions('accepted', 'c1', 'p1', cust)).toEqual(['cancel']);
-    expect(getAllowedActions('accepted', 'c1', 'p1', prov)).toEqual(['start']);
+    expect(getAllowedActions('accepted', 'c1', 'p1', prov)).toEqual(['handback', 'start']);
 
     expect(getAllowedActions('in_progress', 'c1', 'p1', cust)).toEqual([]);
     expect(getAllowedActions('in_progress', 'c1', 'p1', prov)).toEqual(['complete']);
@@ -206,8 +165,8 @@ describe.skipIf(!hasDb)('Phase 4: Errands endpoints (T-4.1 to T-4.5 DB integrati
   });
 
   it('T-4.1: validates input, guards duplicate pending requests, re-checks provider availability, and handles retry chains', async () => {
-    // Scheduled errand with scheduledFor < 1h in the future -> 400 VALIDATION_FAILED
-    const tooSoon = new Date(Date.now() + 30 * 60_000).toISOString();
+    // Scheduled errand less than 4h ahead -> 400 VALIDATION_FAILED (anything sooner is Express)
+    const tooSoon = new Date(Date.now() + 3.5 * 3_600_000).toISOString();
     const badSched = await request(app)
       .post('/api/errands')
       .set('Authorization', `Bearer ${customer1Id}`)
@@ -278,7 +237,7 @@ describe.skipIf(!hasDb)('Phase 4: Errands endpoints (T-4.1 to T-4.5 DB integrati
     expect(prematureRetry.status).toBe(400);
     expect(prematureRetry.body.error.code).toBe('VALIDATION_FAILED');
 
-    // Move errand created_at back 35 minutes -> firstErrand becomes unresponsive
+    // Move errand created_at back 35 minutes -> firstErrand (Express, 15 min) becomes unresponsive
     await pool.query(
       "update public.errands set created_at = now() - interval '35 minutes' where id = $1",
       [firstErrandId],
@@ -598,6 +557,78 @@ describe.skipIf(!hasDb)('Phase 4: Errands endpoints (T-4.1 to T-4.5 DB integrati
       is_available: true, // availability is never changed by blocking
       completed_count: 9,
     });
+
+    // Blocked provider2 (owes 510) cannot accept ANY new errand, even a request sent before the block,
+    // but can still start and finish an errand accepted before the block.
+    const seeded = await pool.query<{ id: string; status: string }>(
+      `insert into public.errands (
+         customer_id, provider_id, service_type, area, urgency, description, status, service_fee
+       )
+       values
+         ($1, $2, 'Shopping', 'Nyeri CBD', 'standard', 'Pick up a parcel sent before the block', 'pending', 200),
+         ($1, $2, 'Shopping', 'Nyeri CBD', 'standard', 'Errand accepted before the block was hit', 'accepted', 200)
+       returning id, status`,
+      [customer2Id, provider2Id],
+    );
+    const pendingId = seeded.rows.find((r) => r.status === 'pending')!.id;
+    const acceptedId = seeded.rows.find((r) => r.status === 'accepted')!.id;
+
+    const blockedAccept = await request(app)
+      .post(`/api/errands/${pendingId}/status`)
+      .set('Authorization', `Bearer ${provider2Id}`)
+      .send({ action: 'accept' });
+    expect(blockedAccept.status).toBe(409);
+    expect(blockedAccept.body.error.code).toBe('COMMISSION_LIMIT_REACHED');
+    const stillPending = await pool.query<{ status: string }>(
+      'select status from public.errands where id = $1',
+      [pendingId],
+    );
+    expect(stillPending.rows[0]!.status).toBe('pending');
+
+    // The customer is told straight away that this runner can't take it, so they can pick another
+    const customerView = await request(app)
+      .get(`/api/errands/${pendingId}`)
+      .set('Authorization', `Bearer ${customer2Id}`);
+    expect(customerView.status).toBe(200);
+    expect(customerView.body.providerPaused).toBe(true);
+    expect(customerView.body.isUnresponsive).toBe(true);
+
+    // Declining is still allowed so the customer can move on quickly
+    const blockedReject = await request(app)
+      .post(`/api/errands/${pendingId}/status`)
+      .set('Authorization', `Bearer ${provider2Id}`)
+      .send({ action: 'reject' });
+    expect(blockedReject.status).toBe(200);
+
+    const startOld = await request(app)
+      .post(`/api/errands/${acceptedId}/status`)
+      .set('Authorization', `Bearer ${provider2Id}`)
+      .send({ action: 'start' });
+    expect(startOld.status).toBe(200);
+    expect(startOld.body.status).toBe('in_progress');
+    const completeOld = await request(app)
+      .post(`/api/errands/${acceptedId}/status`)
+      .set('Authorization', `Bearer ${provider2Id}`)
+      .send({ action: 'complete' });
+    expect(completeOld.status).toBe(200);
+    expect(completeOld.body.status).toBe('completed');
+
+    // Requests time out: a Standard request older than 1 h 30 min can no longer be accepted
+    const stale = await pool.query<{ id: string }>(
+      `insert into public.errands (
+         customer_id, provider_id, service_type, area, urgency, description, status, service_fee, created_at
+       )
+       values ($1, $2, 'Shopping', 'Nyeri CBD', 'standard', 'Request that nobody answered in time', 'pending', 200,
+               now() - interval '3 hours')
+       returning id`,
+      [customer1Id, provider1Id],
+    );
+    const lateAccept = await request(app)
+      .post(`/api/errands/${stale.rows[0]!.id}/status`)
+      .set('Authorization', `Bearer ${provider1Id}`)
+      .send({ action: 'accept' });
+    expect(lateAccept.status).toBe(409);
+    expect(lateAccept.body.error.code).toBe('REQUEST_EXPIRED');
   });
 
   it('T-4.5: lazy autoConfirmDue confirms completed errands after 48h (not at 47h) and is idempotent', async () => {

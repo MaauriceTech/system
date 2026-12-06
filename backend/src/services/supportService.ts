@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type pg from 'pg';
-import { DEFAULT_LIST_LIMIT } from '../config/constants.js';
+import { DEFAULT_LIST_LIMIT, HELP_AFTER_HOURS } from '../config/constants.js';
 import { withTransaction } from '../db/pool.js';
 import { clock } from '../lib/clock.js';
 import { AppError, parseInput } from '../lib/errors.js';
@@ -44,6 +44,8 @@ export interface SupportTicketResponse {
   subject: string;
   description: string;
   status: SupportTicketStatus;
+  /** B: opened from "Get help" on an errand that is taking too long. Shown first to admins. */
+  urgent: boolean;
   messageCount: number;
   lastMessageAt: string | null;
   createdAt: string;
@@ -53,6 +55,7 @@ export interface SupportTicketResponse {
 }
 
 const uuidSchema = z.string().uuid();
+const helpSchema = z.object({ note: z.string().trim().max(300).optional() });
 
 const createTicketSchema = z.object({
   category: z.enum([
@@ -112,6 +115,7 @@ interface DbSupportTicketRow {
   subject: string;
   description: string;
   status: SupportTicketStatus;
+  urgent: boolean;
   message_count: string | number;
   last_message_at: Date | string | null;
   created_at: Date | string;
@@ -123,7 +127,7 @@ const TICKET_SELECT_SQL = `
   select st.id, st.requester_id, st.requester_role,
          u.name as requester_name, u.email as requester_email, u.phone as requester_phone,
          st.errand_id, e.service_type as errand_service_type, e.area as errand_area, e.status as errand_status,
-         st.category, st.subject, st.description, st.status,
+         st.category, st.subject, st.description, st.status, st.urgent,
          coalesce((select count(*) from public.support_messages sm where sm.ticket_id = st.id), 0) as message_count,
          (select max(sm.created_at) from public.support_messages sm where sm.ticket_id = st.id) as last_message_at,
          st.created_at, st.updated_at, st.resolved_at
@@ -153,6 +157,7 @@ function mapTicketRow(row: DbSupportTicketRow): SupportTicketResponse {
     subject: row.subject,
     description: row.description,
     status: row.status,
+    urgent: Boolean(row.urgent),
     messageCount: Number(row.message_count ?? 0),
     lastMessageAt: toIso(row.last_message_at),
     createdAt: toIso(row.created_at)!,
@@ -240,6 +245,107 @@ export async function createSupportTicket(
 }
 
 /**
+ * B (small version): POST /api/errands/:id/help
+ * The customer of an in-progress errand can ask for help 3 hours after Start (straight away if the
+ * runner has been suspended). Opens one urgent support ticket linked to the errand, or returns the
+ * one already open. Admins and the runner are told.
+ */
+export async function requestErrandHelp(
+  pool: pg.Pool,
+  caller: AuthUser,
+  errandId: string,
+  rawBody: unknown,
+): Promise<SupportTicketResponse> {
+  if (caller.role !== 'customer') {
+    throw new AppError('FORBIDDEN', 'Only the customer can ask for help on an errand.');
+  }
+  if (!uuidSchema.safeParse(errandId).success) {
+    throw new AppError('NOT_FOUND', 'Errand not found.');
+  }
+  const { note } = parseInput(helpSchema, rawBody ?? {});
+  const now = clock.now();
+  const nowIso = now.toISOString();
+
+  const errandRes = await pool.query<{
+    id: string;
+    customer_id: string;
+    provider_id: string;
+    status: string;
+    service_type: string;
+    help_from: Date;
+    provider_name: string;
+    provider_status: string;
+  }>(
+    `select e.id, e.customer_id, e.provider_id, e.status, e.service_type,
+            coalesce(e.started_at, e.accepted_at, e.updated_at) as help_from,
+            p.name as provider_name, p.status as provider_status
+     from public.errands e join public.users p on p.id = e.provider_id
+     where e.id = $1`,
+    [errandId],
+  );
+  const errand = errandRes.rows[0];
+  if (!errand || errand.customer_id !== caller.id) {
+    throw new AppError('NOT_FOUND', 'Errand not found.');
+  }
+  if (errand.status !== 'in_progress') {
+    throw new AppError('INVALID_TRANSITION', 'Get help is only for errands that are in progress.');
+  }
+  const opensAt = new Date(errand.help_from).getTime() + HELP_AFTER_HOURS * 3_600_000;
+  if (errand.provider_status !== 'suspended' && now.getTime() < opensAt) {
+    throw new AppError(
+      'INVALID_TRANSITION',
+      `Get help opens ${HELP_AFTER_HOURS} hours after your runner starts. Until then, message them in Chat.`,
+    );
+  }
+
+  const existing = await pool.query<{ id: string }>(
+    `select id from public.support_tickets where errand_id = $1 and urgent and status <> 'resolved'`,
+    [errandId],
+  );
+  let ticketId = existing.rows[0]?.id;
+  if (!ticketId) {
+    const first = errand.provider_name.split(' ')[0];
+    const description =
+      `${errand.service_type} errand with ${errand.provider_name} has been in progress for a long time with no handover.` +
+      (note ? ` Customer note: ${note}` : '');
+    ticketId = await withTransaction(pool, async (client) => {
+      const res = await client.query<{ id: string }>(
+        `insert into public.support_tickets (
+           requester_id, requester_role, errand_id, category, subject, description,
+           status, urgent, created_at, updated_at
+         )
+         values ($1, 'customer', $2, 'errand_issue', $3, $4, 'open', true, $5, $5)
+         returning id`,
+        [caller.id, errandId, `Errand taking too long: ${errand.service_type}`, description.slice(0, 1000), nowIso],
+      );
+      await client.query(
+        `insert into public.notifications (user_id, errand_id, kind, message, created_at)
+         select id, $1, 'support_ticket_created', $2, $3 from public.users where role = 'admin'
+         on conflict on constraint notifications_unique do update
+           set message = excluded.message, read_at = null, created_at = excluded.created_at`,
+        [errandId, `URGENT: ${caller.name}'s errand with ${errand.provider_name} is taking too long. Call both sides.`, nowIso],
+      );
+      await client.query(
+        `insert into public.notifications (user_id, errand_id, kind, message, created_at)
+         values ($1, $2, 'errand_help_requested', $3, $4)
+         on conflict on constraint notifications_unique do update
+           set message = excluded.message, read_at = null, created_at = excluded.created_at`,
+        [
+          errand.provider_id,
+          errandId,
+          `${caller.name.split(' ')[0]} asked the Nyeri team for help because the errand is taking long. ${first}, please update them in Chat.`,
+          nowIso,
+        ],
+      );
+      return res.rows[0]!.id;
+    });
+  }
+
+  const ticketRes = await pool.query<DbSupportTicketRow>(`${TICKET_SELECT_SQL} where st.id = $1`, [ticketId]);
+  return { ...mapTicketRow(ticketRes.rows[0]!), messages: [] };
+}
+
+/**
  * GET /api/support/tickets
  * Customers/providers list their own tickets; admins list all tickets.
  */
@@ -270,6 +376,7 @@ export async function listSupportTickets(
     `${TICKET_SELECT_SQL}
      ${whereSql}
      order by
+       case when st.urgent and st.status <> 'resolved' then 0 else 1 end,
        case when st.status = 'open' then 0 when st.status = 'in_progress' then 1 else 2 end,
        st.updated_at desc,
        st.id desc

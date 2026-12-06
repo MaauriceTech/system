@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router';
 import { Menu, X } from 'lucide-react';
 import { BrandLogo } from '../common/BrandLogo';
 import { PublicThemePicker, usePublicTheme } from '../public/publicTheme';
+import { PublicFontPicker } from '../public/PublicFontPicker';
 
 const PUBLIC_NAV_LINKS = [
   { to: '/', label: 'Home', end: true },
@@ -27,6 +28,8 @@ export const PublicHeader: React.FC<{ solidBlack?: boolean }> = () => {
 
   const isLogin = location.pathname === '/login';
   const isRegister = location.pathname === '/register';
+  // Sign-in and register pages stay exactly as they were (no font choice there).
+  const isAuthPage = /^\/(login|register|forgot-password|reset-password)(\/|$)/.test(location.pathname);
 
   return (
     <header className={`pub-header${isScrolled ? ' is-scrolled' : ''}`}>
@@ -61,6 +64,7 @@ export const PublicHeader: React.FC<{ solidBlack?: boolean }> = () => {
         {/* Right Actions: System Theme Toggle + Auth Links + Mobile Hamburger */}
         <div className="flex items-center gap-2 shrink-0">
           <PublicThemePicker themeId={themeId} onSelect={setThemeId} />
+          {!isAuthPage && <PublicFontPicker />}
 
           <div className="hidden md:flex items-center gap-2">
             <Link

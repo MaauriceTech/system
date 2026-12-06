@@ -140,11 +140,7 @@ export const PublicThemePicker: React.FC<{
 
   useEffect(() => {
     const onDocClick = (ev: MouseEvent) => {
-      if (
-        detailsRef.current?.open &&
-        ev.target instanceof Element &&
-        !ev.target.closest('.pub-theme-picker')
-      ) {
+      if (detailsRef.current?.open && ev.target instanceof Node && !detailsRef.current.contains(ev.target)) {
         detailsRef.current.open = false;
       }
     };

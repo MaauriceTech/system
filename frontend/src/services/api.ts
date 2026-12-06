@@ -6,6 +6,10 @@ import {
   CommissionPayment,
   Errand,
   ErrandLifecycleAction,
+  StatusActionDetails,
+  ReportSeverity,
+  Strike,
+  StrikeSummary,
   ErrandStatus,
   Message,
   Notification,
@@ -30,6 +34,8 @@ import {
 import { useAppStore } from '../store';
 import { matchAndRankProviders, MatchingRequirements } from './rules/matching';
 import { calculateCommission } from './rules/commission';
+import { requestDueMs } from './rules/lifecycle';
+import { cancelIsFree, startState } from './rules/conduct';
 import * as analytics from './rules/analytics';
 import { clock } from './clock';
 import { DEFAULT_API_BASE_URL } from './apiBaseUrl';
@@ -270,7 +276,8 @@ const testApi = {
 
   async listProviders(filters?: { serviceType?: ServiceType; area?: Area }): Promise<ProviderCardItem[]> {
     const store = useAppStore.getState();
-    let profiles = store.profiles;
+    // Strikes: 3 active strikes hide the runner for 7 days.
+    let profiles = store.profiles.filter((p) => !syncStrikePenalties(p.userId).hidden);
     if (filters?.serviceType) {
       profiles = profiles.filter((p) => p.serviceType === filters.serviceType);
     }
@@ -401,6 +408,14 @@ const testApi = {
   },
 
   async requestVerification(): Promise<ProviderProfile> {
+    const me = useAppStore.getState().currentSession?.user.id;
+    const off = me ? syncStrikePenalties(me).expressOffUntil : null;
+    if (off) {
+      throw createError(
+        'INVALID_TRANSITION',
+        `Express is off until ${shortDay(off)} because of your strikes. It comes back by itself on that date, so there is nothing to request.`,
+      );
+    }
     return updateTestProviderProfile((profile) => ({
       ...profile,
       verificationRequested: true,
@@ -480,7 +495,7 @@ const testApi = {
 
   async matchProviders(requirements: MatchingRequirements, _retryOf?: string): Promise<ProviderCardItem[]> {
     const store = useAppStore.getState();
-    const pairs = store.profiles.map((p) => {
+    const pairs = store.profiles.filter((p) => !syncStrikePenalties(p.userId).hidden).map((p) => {
       const u = store.users.find((user) => user.id === p.userId) || {
         id: p.userId,
         name: 'Provider',
@@ -512,6 +527,7 @@ const testApi = {
     const providerProfile = store.profiles.find((p) => p.userId === input.providerId);
     if (
       (providerUser && providerUser.status === 'suspended') ||
+      syncStrikePenalties(input.providerId).hidden ||
       (providerProfile &&
         (!providerProfile.isAvailable ||
           providerProfile.commissionBlocked ||
@@ -658,10 +674,58 @@ const testApi = {
     };
   },
 
-  async updateErrandStatus(id: string, action: ErrandLifecycleAction): Promise<Errand> {
+  async updateErrandStatus(
+    id: string,
+    action: ErrandLifecycleAction,
+    details: StatusActionDetails = {},
+  ): Promise<Errand> {
     const store = useAppStore.getState();
     const errand = store.errands.find((e) => e.id === id);
     if (!errand) throw createError('NOT_FOUND', 'Errand not found.');
+
+    if (action === 'accept') {
+      if (errand.urgency === 'express') {
+        const exProf = store.profiles.find((p) => p.userId === errand.providerId);
+        if (exProf && !exProf.expressEligible) {
+          throw createError(
+            'NOT_ELIGIBLE_FOR_EXPRESS',
+            "You no longer have Express, so you can't accept Express requests. The customer can choose another runner.",
+          );
+        }
+      }
+      if (errand.status === 'pending' && Date.now() >= requestDueMs(errand)) {
+        throw createError(
+          'REQUEST_EXPIRED',
+          'This request timed out before it was accepted. The customer can now choose another runner.',
+        );
+      }
+      const sk = errand.providerId ? syncStrikePenalties(errand.providerId) : null;
+      if (sk?.hidden) {
+        throw createError(
+          'LISTING_PAUSED',
+          sk.pausedUntil
+            ? `Your listing is paused until ${shortDay(sk.pausedUntil)} because of 3 strikes${sk.reviewPending ? ', and then until the Nyeri team has reviewed your account' : ''}. Errands you already accepted can still be finished.`
+            : 'Your listing is hidden until the Nyeri team finishes reviewing your account (3 strikes). Errands you already accepted can still be finished.',
+        );
+      }
+      const prof = store.profiles.find((p) => p.userId === errand.providerId);
+      if (prof && (prof.commissionBlocked || (prof.commissionOwed ?? 0) >= 500)) {
+        throw createError(
+          'COMMISSION_LIMIT_REACHED',
+          `You owe KES ${prof.commissionOwed} in commission. Settle it to accept new errands. Errands you already accepted can still be finished.`,
+        );
+      }
+    }
+
+    if (action === 'handback' && !details.reason) {
+      throw createError('VALIDATION_FAILED', 'Please choose a reason for handing this errand back.');
+    }
+    if (action === 'cancel' && errand.status === 'accepted' && !cancelIsFree(errand) && !details.reason) {
+      throw createError(
+        'VALIDATION_FAILED',
+        'Your runner has already set off for this errand. Please tell them why you are cancelling.',
+      );
+    }
 
     const nextStatusMap: Record<ErrandLifecycleAction, Errand['status']> = {
       accept: 'accepted',
@@ -670,8 +734,20 @@ const testApi = {
       complete: 'completed',
       confirm: 'confirmed',
       cancel: 'cancelled',
+      handback: 'cancelled',
     };
+    const runnerLate = action === 'cancel' && startState(errand).overdue;
     errand.status = nextStatusMap[action];
+    if (action === 'accept') errand.acceptedAt = clock.nowISO();
+    if (action === 'handback') {
+      errand.endedBy = 'provider';
+      errand.endedReason = details.reason ?? 'other';
+    }
+    if (action === 'cancel') {
+      errand.endedBy = 'customer';
+      errand.endedReason = runnerLate ? 'runner_late' : (details.reason ?? null);
+    }
+    if (action === 'start') errand.startedAt = clock.nowISO();
     if (action === 'complete') errand.completedAt = clock.nowISO();
     store.updateState((s) => ({ errands: [...s.errands] }));
     return errand;
@@ -725,9 +801,20 @@ const testApi = {
     return rating;
   },
 
-  async reportErrand(errandId: string, reason: string): Promise<Report> {
+  async reportErrand(errandId: string, reason: string, category?: string): Promise<Report> {
     const store = useAppStore.getState();
     const session = store.currentSession;
+    const errand = store.errands.find((e) => e.id === errandId);
+    if (errand?.status === 'confirmed') {
+      const confirmedAt = errand.completedAt ?? errand.createdAt;
+      if (Date.now() > new Date(confirmedAt).getTime() + 7 * 86_400_000) {
+        throw createError(
+          'REPORT_WINDOW_CLOSED',
+          'Problems can be reported up to 7 days after an errand is confirmed. Please contact support instead.',
+        );
+      }
+    }
+    const byRunner = session?.user.role === 'provider';
     const report: Report = {
       id: `rep_${Date.now()}`,
       errandId,
@@ -736,6 +823,9 @@ const testApi = {
       status: 'open',
       createdAt: clock.nowISO(),
       reviewedAt: null,
+      againstRole: byRunner ? 'customer' : 'provider',
+      category: category ?? null,
+      reviewDueAt: new Date(Date.now() + 48 * 3_600_000).toISOString(),
     };
     store.updateState((s) => ({ reports: [...s.reports, report] }));
     return report;
@@ -776,11 +866,20 @@ const testApi = {
     const store = useAppStore.getState();
     const session = store.currentSession;
     if (!session) throw createError('UNAUTHENTICATED', 'Sign in required.');
-    return store.supportTickets.filter((t) => {
-      if (session.user.role !== 'admin' && t.requesterId !== session.user.id) return false;
-      if (status && t.status !== status) return false;
-      return true;
-    });
+    // Same order as the server: open urgent first, then open, in progress, resolved; newest first.
+    const rank = (t: SupportTicket) => (t.status === 'open' ? 0 : t.status === 'in_progress' ? 1 : 2);
+    return store.supportTickets
+      .filter((t) => {
+        if (session.user.role !== 'admin' && t.requesterId !== session.user.id) return false;
+        if (status && t.status !== status) return false;
+        return true;
+      })
+      .sort(
+        (a, b) =>
+          Number(!(a.urgent && a.status !== 'resolved')) - Number(!(b.urgent && b.status !== 'resolved')) ||
+          rank(a) - rank(b) ||
+          Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
+      );
   },
 
   async getSupportTicket(id: string): Promise<SupportTicket> {
@@ -839,6 +938,112 @@ const testApi = {
     };
     store.updateState((s) => ({ supportTickets: [ticket, ...s.supportTickets] }));
     return ticket;
+  },
+
+  async getMyStrikes(): Promise<StrikeSummary> {
+    const session = useAppStore.getState().currentSession;
+    if (!session) throw createError('UNAUTHENTICATED', 'Sign in required.');
+    return syncStrikePenalties(session.user.id);
+  },
+
+  async getProviderStrikes(providerId: string): Promise<StrikeSummary> {
+    return syncStrikePenalties(providerId);
+  },
+
+  async clearStrikeReview(providerId: string): Promise<StrikeSummary> {
+    const store = useAppStore.getState();
+    if (!store.strikeReview?.[providerId]) {
+      throw createError('INVALID_TRANSITION', 'This runner is not waiting for a strike review.');
+    }
+    store.updateState((s) => ({ strikeReview: { ...(s.strikeReview ?? {}), [providerId]: false } }));
+    const sum = syncStrikePenalties(providerId);
+    testNotify(
+      providerId,
+      sum.pausedUntil ? 'conduct_review' : 'strike_removed',
+      sum.pausedUntil
+        ? `The Nyeri team has reviewed your account. Your listing comes back on ${shortDay(sum.pausedUntil)}, when the 7-day pause ends.`
+        : 'The Nyeri team has reviewed your account. Your listing is visible to customers again. Welcome back.',
+    );
+    return sum;
+  },
+
+  async removeStrike(strikeId: string): Promise<StrikeSummary> {
+    const store = useAppStore.getState();
+    const s = (store.strikes ?? []).find((x) => x.id === strikeId);
+    if (!s || s.removedAt) throw createError('NOT_FOUND', 'Strike not found or already removed.');
+    s.removedAt = clock.nowISO();
+    s.active = false;
+    store.updateState((st) => ({ strikes: [...(st.strikes ?? [])] }));
+    if (summarizeStrikes(s.providerId).activeCount < 3) {
+      store.updateState((st) => ({ strikeReview: { ...(st.strikeReview ?? {}), [s.providerId]: false } }));
+    }
+    const summary = syncStrikePenalties(s.providerId);
+    testNotify(
+      s.providerId,
+      'strike_removed',
+      `A strike was removed by the Nyeri team ("${s.reason}"). You now have ${summary.activeCount} active strike${summary.activeCount === 1 ? '' : 's'}.`,
+    );
+    return summary;
+  },
+
+  async requestErrandHelp(errandId: string, note?: string): Promise<SupportTicket> {
+    const store = useAppStore.getState();
+    const errand = store.errands.find((e) => e.id === errandId);
+    if (!errand) throw createError('NOT_FOUND', 'Errand not found.');
+    const session = store.currentSession;
+    if (!session || errand.customerId !== session.user.id) throw createError('NOT_FOUND', 'Errand not found.');
+    if (errand.status !== 'in_progress') {
+      throw createError('INVALID_TRANSITION', 'Get help is only for errands that are in progress.');
+    }
+    // Same gate as the server: 3 hours after Start, or straight away if the runner is suspended.
+    const runner = store.users.find((u) => u.id === errand.providerId);
+    const helpFrom = Date.parse(errand.startedAt || errand.acceptedAt || errand.createdAt);
+    if (runner?.status !== 'suspended' && Date.now() < helpFrom + 3 * 3_600_000) {
+      throw createError('INVALID_TRANSITION', 'Get help opens 3 hours after your runner starts. Until then, message them in Chat.');
+    }
+    const open = store.supportTickets.find((t) => t.errandId === errandId && t.urgent && t.status !== 'resolved');
+    if (open) return open;
+    const runnerName = runner?.name || 'your runner';
+    const ticket = await this.createSupportTicket({
+      category: 'errand_issue',
+      subject: `Errand taking too long: ${errand.serviceType}`,
+      description: `${errand.serviceType} errand with ${runnerName} has been in progress for a long time with no handover.${note ? ` Customer note: ${note}` : ''}`,
+      errandId,
+    });
+    ticket.urgent = true;
+    store.updateState((s) => ({ supportTickets: [...s.supportTickets] }));
+    for (const a of store.users.filter((u) => u.role === 'admin')) {
+      testNotify(a.id, 'support_ticket_created', `URGENT: ${session.user.name}'s errand with ${runnerName} is taking too long. Call both sides.`, errandId);
+    }
+    testNotify(
+      errand.providerId,
+      'errand_help_requested',
+      `${session.user.name.split(' ')[0]} asked the Nyeri team for help because the errand is taking long. ${runnerName.split(' ')[0]}, please update them in Chat.`,
+      errandId,
+    );
+    return ticket;
+  },
+
+  async adminCancelErrand(errandId: string, note?: string): Promise<{ id: string; status: 'cancelled' }> {
+    const store = useAppStore.getState();
+    const errand = store.errands.find((e) => e.id === errandId);
+    if (!errand) throw createError('NOT_FOUND', 'Errand not found.');
+    if (!['accepted', 'in_progress'].includes(errand.status)) {
+      throw createError('INVALID_TRANSITION', 'Only accepted or in-progress errands can be cancelled here.');
+    }
+    void note;
+    errand.status = 'cancelled';
+    errand.endedBy = 'admin';
+    errand.endedReason = 'admin_cancelled';
+    store.supportTickets.forEach((t) => {
+      if (t.errandId === errandId && t.urgent && t.status !== 'resolved') {
+        t.status = 'resolved';
+        t.resolvedAt = clock.nowISO();
+        if (t.errand) t.errand = { ...t.errand, status: 'cancelled' };
+      }
+    });
+    store.updateState((s) => ({ errands: [...s.errands], supportTickets: [...s.supportTickets] }));
+    return { id: errandId, status: 'cancelled' };
   },
 
   async replySupportTicket(id: string, message: string): Promise<SupportTicket> {
@@ -1070,10 +1275,14 @@ const testApi = {
     });
   },
 
-  async reviewReport(id: string, outcome: 'uphold' | 'dismiss'): Promise<Report> {
+  async reviewReport(id: string, outcome: 'uphold' | 'dismiss', severity?: ReportSeverity): Promise<Report> {
     const store = useAppStore.getState();
     const report = store.reports.find((r) => r.id === id);
     if (!report) throw createError('NOT_FOUND', 'Report not found.');
+    const errand = store.errands.find((e) => e.id === report.errandId);
+    if (outcome === 'uphold' && report.againstRole !== 'customer' && errand?.providerId) {
+      applyTestReportSeverity(errand, report, severity ?? 'standard');
+    }
     report.status = outcome === 'uphold' ? 'upheld' : 'dismissed';
     report.reviewedAt = clock.nowISO();
     store.updateState((s) => ({ reports: [...s.reports] }));
@@ -1107,7 +1316,7 @@ const testApi = {
     profile.verificationRequested = false;
     if (outcome === 'approve') {
       profile.adminVerified = true;
-      profile.expressEligible = true;
+      profile.expressEligible = !syncStrikePenalties(providerId).expressOffUntil;
     } else {
       profile.adminVerified = false;
     }
@@ -1180,6 +1389,141 @@ const testApi = {
     };
   },
 };
+
+const DAY_MS = 86_400_000;
+const shortDay = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Africa/Nairobi' });
+
+/** In-browser notification (same kinds and wording as the server). */
+function testNotify(userId: string, kind: Notification['kind'], message: string, errandId: string | null = null) {
+  const n: Notification = {
+    id: `ntf_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    userId,
+    errandId,
+    kind,
+    message,
+    readAt: null,
+    createdAt: clock.nowISO(),
+  };
+  useAppStore.getState().updateState((s) => ({ notifications: [n, ...s.notifications] }));
+}
+
+/** Runners whose Express was switched off by strikes (so it can come back on its own). */
+const strikeExpressOff = new Set<string>();
+
+/**
+ * Applies the ladder to the provider profile (Express off at 2, back automatically) and
+ * returns the summary. Same rules as backend strikeService.
+ */
+function syncStrikePenalties(providerId: string): StrikeSummary {
+  const summary = summarizeStrikes(providerId);
+  const store = useAppStore.getState();
+  const prof = store.profiles.find((p) => p.userId === providerId);
+  if (!prof) return summary;
+  if (summary.expressOffUntil) {
+    if (prof.expressEligible || prof.acceptsExpress || !strikeExpressOff.has(providerId)) {
+      strikeExpressOff.add(providerId);
+      if (prof.expressEligible || prof.acceptsExpress) {
+        prof.expressEligible = false;
+        prof.acceptsExpress = false;
+        store.updateState((s) => ({ profiles: [...s.profiles] }));
+      }
+    }
+  } else if (strikeExpressOff.has(providerId)) {
+    strikeExpressOff.delete(providerId);
+    const back = prof.adminVerified || (prof.ratingCount >= 5 && prof.rating >= 4);
+    if (back !== prof.expressEligible) {
+      prof.expressEligible = back;
+      store.updateState((s) => ({ profiles: [...s.profiles] }));
+    }
+  }
+  return summary;
+}
+
+/** Upheld report about a runner: Minor = warning, Standard = 1 strike, Severe = suspend. */
+function applyTestReportSeverity(errand: Errand, report: Report, severity: ReportSeverity) {
+  const store = useAppStore.getState();
+  const providerId = errand.providerId;
+  if (severity === 'minor') {
+    testNotify(
+      providerId,
+      'conduct_warning',
+      `A customer report was upheld as minor: "${report.reason}". This is a warning only, no strike.`,
+      errand.id,
+    );
+    return;
+  }
+  if (severity === 'severe') {
+    const user = store.users.find((u) => u.id === providerId);
+    if (user) user.status = 'suspended';
+    const now = clock.nowISO();
+    for (const e of store.errands) {
+      if (e.providerId !== providerId) continue;
+      if (e.status === 'pending') Object.assign(e, { status: 'rejected', endedBy: 'admin', endedReason: 'suspended', updatedAt: now });
+      else if (e.status === 'accepted') Object.assign(e, { status: 'cancelled', endedBy: 'admin', endedReason: 'suspended', updatedAt: now });
+    }
+    store.updateState((s) => ({ users: [...s.users], errands: [...s.errands] }));
+    return;
+  }
+  const strike: Strike = {
+    id: `stk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    providerId,
+    reportId: report.id,
+    errandId: errand.id,
+    reason: report.reason,
+    createdAt: clock.nowISO(),
+    expiresAt: new Date(Date.now() + 90 * DAY_MS).toISOString(),
+    removedAt: null,
+    active: true,
+  };
+  store.updateState((s) => ({ strikes: [strike, ...(s.strikes ?? [])] }));
+  if (summarizeStrikes(providerId).activeCount >= 3) {
+    store.updateState((s) => ({ strikeReview: { ...(s.strikeReview ?? {}), [providerId]: true } }));
+  }
+  const sum = syncStrikePenalties(providerId);
+  const until = (iso: string | null) => (iso ? shortDay(iso) : '');
+  const msg =
+    sum.level >= 3
+      ? `${sum.activeCount === 3 ? 'Strike 3 of 3' : `You now have ${sum.activeCount} strikes`}: your listing is hidden for at least 7 days (until ${until(sum.pausedUntil)}) and stays hidden until the Nyeri team has reviewed your account. Errands you already accepted continue normally. Reason: ${report.reason}`
+      : sum.level === 2
+        ? `Strike 2 of 3: Express is off until ${until(sum.expressOffUntil)}. You're still listed for normal errands and Express comes back automatically. Reason: ${report.reason}`
+        : `You have 1 strike (until ${until(strike.expiresAt)}). This is a warning only, nothing changes. Reason: ${report.reason}`;
+  testNotify(providerId, 'strike_added', msg, errand.id);
+  if (sum.level >= 3) {
+    const name = store.users.find((u) => u.id === providerId)?.name || 'A runner';
+    for (const a of store.users.filter((u) => u.role === 'admin')) {
+      testNotify(a.id, 'conduct_review', `${name} has ${sum.activeCount} strikes and is hidden. Review the account: the listing stays hidden until you clear it (earliest ${until(sum.pausedUntil)}).`, errand.id);
+    }
+  }
+}
+
+/** In-browser equivalent of GET /api/provider/strikes (same ladder as the server). */
+function summarizeStrikes(providerId: string): StrikeSummary {
+  const now = Date.now();
+  const strikes = (useAppStore.getState().strikes ?? [])
+    .filter((s) => s.providerId === providerId)
+    .map((s) => ({ ...s, active: !s.removedAt && Date.parse(s.expiresAt) > now }))
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const active = strikes.filter((s) => s.active);
+  const n = active.length;
+  const newestAt = active[0] ? Date.parse(active[0].createdAt) : now;
+  // Like the server: Express-off is set by the 2nd strike (30 days); a 3rd+ strike only extends it
+  // if its 7-day pause would end later.
+  const secondAt = n >= 2 ? Date.parse(active[n - 2]!.createdAt) : 0;
+  const pauseEnd = n >= 3 ? newestAt + 7 * 86_400_000 : 0;
+  const offEnd = n >= 2 ? Math.max(secondAt + 30 * 86_400_000, pauseEnd) : 0;
+  const pausedUntil = pauseEnd > now ? new Date(pauseEnd).toISOString() : null;
+  const reviewPending = Boolean(useAppStore.getState().strikeReview?.[providerId]);
+  return {
+    activeCount: n,
+    level: Math.min(n, 3) as 0 | 1 | 2 | 3,
+    expressOffUntil: offEnd > now ? new Date(offEnd).toISOString() : null,
+    pausedUntil,
+    reviewPending,
+    hidden: Boolean(pausedUntil) || reviewPending,
+    strikes,
+  };
+}
 
 /** In-browser equivalent of GET /api/admin/stats breakdowns and trends, computed from the store. */
 function buildAdminAnalytics(weeks = analytics.DEFAULT_STATS_WEEKS) {
@@ -1775,10 +2119,14 @@ const liveApi = {
     };
   },
 
-  async updateErrandStatus(id: string, action: ErrandLifecycleAction): Promise<Errand> {
+  async updateErrandStatus(
+    id: string,
+    action: ErrandLifecycleAction,
+    details: StatusActionDetails = {},
+  ): Promise<Errand> {
     return request<Errand>(`/errands/${id}/status`, {
       method: 'POST',
-      body: JSON.stringify({ action }),
+      body: JSON.stringify({ action, ...details }),
     });
   },
 
@@ -1829,10 +2177,10 @@ const liveApi = {
     });
   },
 
-  async reportErrand(errandId: string, reason: string): Promise<Report> {
+  async reportErrand(errandId: string, reason: string, category?: string): Promise<Report> {
     return request<Report>(`/errands/${errandId}/report`, {
       method: 'POST',
-      body: JSON.stringify({ reason }),
+      body: JSON.stringify(category ? { reason, category } : { reason }),
     });
   },
 
@@ -1858,6 +2206,20 @@ const liveApi = {
     return request<SupportTicket>('/support/tickets', {
       method: 'POST',
       body: JSON.stringify(input),
+    });
+  },
+
+  async requestErrandHelp(errandId: string, note?: string): Promise<SupportTicket> {
+    return request<SupportTicket>(`/errands/${errandId}/help`, {
+      method: 'POST',
+      body: JSON.stringify(note ? { note } : {}),
+    });
+  },
+
+  async adminCancelErrand(errandId: string, note?: string): Promise<{ id: string; status: 'cancelled' }> {
+    return request<{ id: string; status: 'cancelled' }>(`/admin/errands/${errandId}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify(note ? { note } : {}),
     });
   },
 
@@ -1902,6 +2264,7 @@ const liveApi = {
       earningsPerWeek?: Array<{ weekStart: string; gross: number; commission: number; net: number }>;
       commissionPerWeek?: RawWeeklyCommission[];
       ratingsPerWeek?: RawWeeklyRating[];
+      responseRate?: { answered: number; received: number; rate: number | null };
     }>(`/provider/stats${statsQueryString(query)}`);
 
     let profile = useAppStore.getState().profiles.find((p) => p.userId === useAppStore.getState().currentSession?.user.id);
@@ -1965,6 +2328,7 @@ const liveApi = {
       })),
       weeklyCommission: raw.commissionPerWeek ? mapWeeklyCommission(raw.commissionPerWeek) : undefined,
       weeklyRatings: raw.ratingsPerWeek ? mapWeeklyRatings(raw.ratingsPerWeek) : undefined,
+      responseRate: raw.responseRate,
     };
   },
 
@@ -2061,11 +2425,27 @@ const liveApi = {
     return request<Report[]>('/admin/reports');
   },
 
-  async reviewReport(id: string, outcome: 'uphold' | 'dismiss'): Promise<Report> {
+  async reviewReport(id: string, outcome: 'uphold' | 'dismiss', severity?: ReportSeverity): Promise<Report> {
     return request<Report>(`/admin/reports/${id}/review`, {
       method: 'POST',
-      body: JSON.stringify({ decision: outcome }),
+      body: JSON.stringify(severity ? { decision: outcome, severity } : { decision: outcome }),
     });
+  },
+
+  async getMyStrikes(): Promise<StrikeSummary> {
+    return request<StrikeSummary>('/provider/strikes');
+  },
+
+  async getProviderStrikes(providerId: string): Promise<StrikeSummary> {
+    return request<StrikeSummary>(`/admin/providers/${providerId}/strikes`);
+  },
+
+  async removeStrike(strikeId: string): Promise<StrikeSummary> {
+    return request<StrikeSummary>(`/admin/strikes/${strikeId}/remove`, { method: 'POST' });
+  },
+
+  async clearStrikeReview(providerId: string): Promise<StrikeSummary> {
+    return request<StrikeSummary>(`/admin/providers/${providerId}/strikes/clear`, { method: 'POST' });
   },
 
   async listVerificationRequests(): Promise<{ provider: User; profile: ProviderProfile }[]> {
