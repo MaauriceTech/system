@@ -33,7 +33,6 @@ import {
   StrikeSummary,
 } from '../types';
 import {
-  AUTO_CONFIRM_HOURS,
   AvatarContent,
   CHART_WEEKS,
   CHAT_MESSAGE_LIMIT,
@@ -79,6 +78,7 @@ import {
 import './workspace.css';
 import { ProviderOverview } from './ProviderOverview';
 import { StrikeNotice, StrikeRecord } from './StrikePanels';
+import { ProviderJobsBoard } from './ProviderJobsBoard';
 import { strikeDay } from './strikeDates';
 
 type ProviderRoute =
@@ -629,12 +629,6 @@ export const ProviderWorkspace: React.FC = () => {
   const isUpcomingAppointment = (e: Errand): boolean =>
     e.status === 'accepted' && Boolean(e.scheduledFor) && Date.parse(e.scheduledFor!) > Date.now();
 
-  const workIsOpen = (e: Errand): boolean =>
-    ['pending', 'accepted', 'in_progress', 'completed'].includes(effectiveStatus(e));
-
-  const workIsFinished = (e: Errand): boolean =>
-    ['confirmed', 'expired', 'rejected', 'cancelled'].includes(effectiveStatus(e));
-
   const replyDeadlineBadge = (e: Errand) => {
     const left = requestExpiresMs(e) - Date.now();
     if (left <= 0) {
@@ -652,14 +646,6 @@ export const ProviderWorkspace: React.FC = () => {
         {fmt.dur(left)} to accept
       </span>
     );
-  };
-
-  const autoConfirmNote = (e: Errand): string => {
-    if (!e.completedAt) return 'Awaiting customer confirmation';
-    const left = Date.parse(e.completedAt) + AUTO_CONFIRM_HOURS * MS_HOUR - Date.now();
-    return left > 0
-      ? `Confirmation window: ${fmt.dur(left)} remaining.`
-      : '48h confirmation window reached.';
   };
 
   const owedKes = commission.commissionOwed ?? profile?.commissionOwed ?? 0;
@@ -1486,366 +1472,48 @@ export const ProviderWorkspace: React.FC = () => {
 
     /* ==================== 2. JOBS ==================== */
     if (routeInfo.route === 'jobs') {
-      const openList = errands.filter(workIsOpen);
-      const pendingList = errands.filter(isRequestOpen);
-      const doneList = errands.filter(workIsFinished);
-      const rows =
-        jobFilter === 'pending'
-          ? pendingList
-          : jobFilter === 'done'
-            ? doneList
-            : openList;
-      const newReqs =
-        jobFilter !== 'done'
-          ? rows.filter(isRequestOpen).sort((a, b) => requestExpiresMs(a) - requestExpiresMs(b))
-          : [];
-      const restRows = rows.filter((x) => !isRequestOpen(x));
-
-      const stageDotsFor = (status: string): [number[], string] | null => {
-        if (status === 'accepted') return [[1, 0, 0], 'Head to pickup'];
-        if (status === 'in_progress') return [[1, 1, 0], 'Errand underway'];
-        if (status === 'completed') return [[1, 1, 1], 'Handover sent'];
-        return null;
-      };
-
       return (
-        <>
-          <div className="page-head">
-            <div>
-              <div className="eyebrow">Errand book</div>
-              <h1 className="page-title" tabIndex={-1} id="page-h">
-                Jobs
-              </h1>
-              <p className="masthead-sub">
-                Every request, handover and finished errand in one quiet place.
-              </p>
-            </div>
-          </div>
-
-          {isBlocked && (
-            <div className="limit-banner" role="status">
-              <Icon name="alert" />
-              <div>
-                <strong>Your listing is paused and you can&rsquo;t accept new errands</strong>
-                <p>
-                  You owe {fmt.kes(owedKes)} in commission (limit {fmt.kes(COMMISSION_BLOCK_LIMIT_KES)}). Customers
-                  can&rsquo;t find or request you until it is paid. Errands you already accepted can still be
-                  started and finished.
-                </p>
-              </div>
-              <button type="button" className="btn btn-primary" onClick={openPayDialog}>
-                Pay {fmt.kes(owedKes)}
-              </button>
-            </div>
-          )}
-
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 12,
-              flexWrap: 'wrap',
-              marginBottom: 18,
-            }}
-          >
-            <div className="seg" role="group" aria-label="Filter jobs">
-              {(
-                [
-                  ['open', 'To do', openList.length],
-                  ['pending', 'Requests', pendingList.length],
-                  ['done', 'Finished', doneList.length],
-                ] as const
-              ).map(([k, label, cnt]) => (
-                <button
-                  key={k}
-                  type="button"
-                  aria-pressed={k === jobFilter}
-                  onClick={() => setJobFilter(k)}
-                >
-                  {label}
-                  <span className="seg-count">{cnt}</span>
-                </button>
-              ))}
-            </div>
-            <span className="note">
-              {openList.length} to do · {pendingList.length} new · {doneList.length} finished
-            </span>
-          </div>
-
-          <div className="stack">
-            <section className="card" aria-labelledby="h-book" style={{ padding: 22 }}>
-              <div className="card-head">
+        <ProviderJobsBoard
+          errands={errands}
+          tab={jobFilter}
+          onTab={setJobFilter}
+          isAvailable={profile?.isAvailable !== false}
+          busyKey={busyKey}
+          customerNameOf={customerNameOf}
+          customerAvatarOf={customerAvatarOf}
+          effectiveStatus={effectiveStatus}
+          isUpcomingAppointment={isUpcomingAppointment}
+          requestExpiresMs={requestExpiresMs}
+          StatusChip={StatusChipEl}
+          notice={
+            isBlocked && (
+              <div className="limit-banner" role="status">
+                <Icon name="alert" />
                 <div>
-                  <h2 id="h-book">The book</h2>
-                  <p className="sub">New business first, then everything in hand</p>
-                </div>
-              </div>
-
-              {newReqs.length === 0 && restRows.length === 0 ? (
-                <div className="page-empty">
-                  <div className="state">
-                    <span className="state-icon">
-                      <Icon name="inbox" />
-                    </span>
-                    <div>
-                      <strong>
-                        {jobFilter === 'done' ? 'Nothing finished yet' : 'No jobs in this view'}
-                      </strong>
-                      <p>
-                        {jobFilter === 'done'
-                          ? 'Errands confirmed by customers will collect here.'
-                          : 'Try another view, or enjoy the clear desk.'}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  {newReqs.length > 0 && (
-                    <>
-                      <p className="kicker" style={{ margin: '2px 0 10px' }}>
-                        {jobFilter === 'pending' ? 'Awaiting your reply' : 'New requests'}
-                      </p>
-                      <div className="request-list">
-                        {newReqs.map((e) => {
-                          const cName = customerNameOf(e);
-                          return (
-                            <article
-                              key={e.id}
-                              className={`request${e.urgency === 'express' ? ' express' : ''}`}
-                            >
-                              <div className="request-top">
-                                <div className="request-avatar" aria-hidden="true">
-                                  <AvatarContent name={cName} avatarUrl={customerAvatarOf(e)} />
-                                </div>
-                                <div className="request-copy">
-                                  <div className="request-title-line">
-                                    <h3>
-                                      <a
-                                        className="job-link"
-                                        href={`/errands/${e.id}`}
-                                        onClick={(ev) => {
-                                          ev.preventDefault();
-                                          navigate(`/errands/${e.id}`);
-                                        }}
-                                      >
-                                        <span>{cName}</span>
-                                      </a>
-                                    </h3>
-                                    <span className="request-status">New request</span>
-                                    {e.urgency === 'express' && <ExpressChipEl />}
-                                  </div>
-                                  <p>{e.description}</p>
-                                  <div className="request-meta">{replyDeadlineBadge(e)}</div>
-                                </div>
-                                <div className="request-fee">
-                                  <span>Your fee</span>
-                                  <b className="num">{fmt.kes(e.serviceFee)}</b>
-                                </div>
-                              </div>
-                              <div className="request-actions">
-                                <button
-                                  type="button"
-                                  className="btn"
-                                  onClick={() => navigate(`/errands/${e.id}`)}
-                                >
-                                  <Icon name="eye" />
-                                  Full brief
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn btn-ghost-danger"
-                                  disabled={busyKey === `reject-${e.id}`}
-                                  aria-busy={busyKey === `reject-${e.id}` || undefined}
-                                  onClick={() => handleJobAction(e, 'reject')}
-                                >
-                                  Decline
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn btn-primary"
-                                  disabled={busyKey === `accept-${e.id}`}
-                                  aria-busy={busyKey === `accept-${e.id}` || undefined}
-                                  onClick={() => handleJobAction(e, 'accept')}
-                                >
-                                  Accept request <Icon name="arrow" />
-                                </button>
-                              </div>
-                            </article>
-                          );
-                        })}
-                      </div>
-                    </>
-                  )}
-
-                  {restRows.length > 0 && (
-                    <>
-                      {newReqs.length > 0 && (
-                        <div className="divider" style={{ margin: '22px 0 16px' }} />
-                      )}
-                      <p className="kicker" style={{ margin: '0 0 8px' }}>
-                        {jobFilter === 'done' ? 'Completed book' : 'In hand'}
-                      </p>
-                      <ul className="job-list">
-                        {restRows.map((e) => {
-                          const cName = customerNameOf(e);
-                          const stage = isUpcomingAppointment(e)
-                            ? null
-                            : stageDotsFor(e.status);
-                          return (
-                            <li key={e.id} className="job-item">
-                              <div className="request-avatar" aria-hidden="true">
-                                <AvatarContent name={cName} avatarUrl={customerAvatarOf(e)} />
-                              </div>
-                              <div className="job-main">
-                                <h3>
-                                  <a
-                                    className="job-link"
-                                    href={`/errands/${e.id}`}
-                                    onClick={(ev) => {
-                                      ev.preventDefault();
-                                      navigate(`/errands/${e.id}`);
-                                    }}
-                                  >
-                                    <span>{cName}</span>
-                                  </a>
-                                </h3>
-                                <p>{e.description}</p>
-                                <div className="job-tags">
-                                  <StatusChipEl status={effectiveStatus(e)} />
-                                  {e.urgency === 'express' && <ExpressChipEl />}
-                                </div>
-                                {stage && (
-                                  <div className="job-stage">
-                                    <span className="stage-dots">
-                                      {stage[0].map((v, i) => (
-                                        <i key={i} className={v ? 'on' : ''} />
-                                      ))}
-                                    </span>
-                                    {stage[1]}
-                                  </div>
-                                )}
-                                {e.scheduledFor && (
-                                  <span className="job-sched">
-                                    <Icon name="cal" />
-                                    Scheduled {fmt.when(e.scheduledFor)}
-                                  </span>
-                                )}
-                                {e.status === 'completed' && (
-                                  <span className="auto-note">{autoConfirmNote(e)}</span>
-                                )}
-                              </div>
-                              <div className="job-side">
-                                <span className="fee-label">Your fee</span>
-                                <b className="num">{fmt.kes(e.serviceFee)}</b>
-                              </div>
-                              <div className="job-actions">
-                                <button
-                                  type="button"
-                                  className="btn btn-sm"
-                                  onClick={() => navigate(`/errands/${e.id}`)}
-                                >
-                                  <Icon name="eye" />
-                                  Details
-                                </button>
-                                {isChatThreadStatus(e.status) && (
-                                  <button
-                                    type="button"
-                                    className="btn btn-sm"
-                                    onClick={() => navigate(`/messages/${e.id}`)}
-                                  >
-                                    <Icon name="chat" />
-                                    Chat
-                                  </button>
-                                )}
-                                {e.status === 'accepted' && !isUpcomingAppointment(e) && (
-                                  <button
-                                    type="button"
-                                    className="btn btn-primary btn-sm"
-                                    disabled={busyKey === `start-${e.id}`}
-                                    aria-busy={busyKey === `start-${e.id}` || undefined}
-                                    onClick={() => handleJobAction(e, 'start')}
-                                  >
-                                    Start errand
-                                  </button>
-                                )}
-                                {e.status === 'in_progress' && (
-                                  <button
-                                    type="button"
-                                    className="btn btn-primary btn-sm"
-                                    onClick={() => {
-                                      setCompleteErrandId(e.id);
-                                      setProofFile(null);
-                                      setProofPreviewUrl(null);
-                                    }}
-                                  >
-                                    Mark completed
-                                  </button>
-                                )}
-                              </div>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </>
-                  )}
-                </>
-              )}
-            </section>
-
-            <div className="grid g2">
-              <section className="card" aria-labelledby="h-rhythm" style={{ padding: 22 }}>
-                <div className="card-head">
-                  <div>
-                    <h2 id="h-rhythm" style={{ fontSize: 20 }}>
-                      Response rhythm
-                    </h2>
-                    <p className="sub">What customers are promised</p>
-                  </div>
-                  <span className="state-icon" style={{ width: 38, height: 38, borderRadius: 12 }}>
-                    <Icon name="clock" />
-                  </span>
-                </div>
-                <div className="promise-list">
-                  <div className="promise-row">
-                    <span>Express window</span>
-                    <b>15 minutes</b>
-                  </div>
-                  <div className="promise-row">
-                    <span>Standard window</span>
-                    <b>1 h 30 min</b>
-                  </div>
-                  <div className="promise-row">
-                    <span>Auto-confirm</span>
-                    <b>48 hours</b>
-                  </div>
-                </div>
-                <p className="note" style={{ marginTop: 14 }}>
-                  The clock starts when the request lands. Accept promptly to keep your standing strong.
-                </p>
-              </section>
-
-              <section className="card" aria-labelledby="h-care" style={{ padding: 22 }}>
-                <div
-                  className="info-card"
-                  style={{
-                    border: 0,
-                    background: 'linear-gradient(130deg, var(--lime-soft), transparent)',
-                    padding: 18,
-                  }}
-                >
-                  <h3>
-                    <Icon name="sparkle" />A good errand
-                  </h3>
+                  <strong>Your listing is paused and you can&rsquo;t accept new errands</strong>
                   <p>
-                    Confirm items before you pay, keep the receipt, and send one clear message if anything changes. Calm work earns five stars.
+                    You owe {fmt.kes(owedKes)} in commission (limit {fmt.kes(COMMISSION_BLOCK_LIMIT_KES)}). Customers
+                    can&rsquo;t find or request you until it is paid. Errands you already accepted can still be
+                    started and finished.
                   </p>
                 </div>
-              </section>
-            </div>
-          </div>
-        </>
+                <button type="button" className="btn btn-primary" onClick={openPayDialog}>
+                  Pay {fmt.kes(owedKes)}
+                </button>
+              </div>
+            )
+          }
+          onOpen={(e) => navigate(`/errands/${e.id}`)}
+          onChat={(e) => navigate(`/messages/${e.id}`)}
+          onAccept={(e) => handleJobAction(e, 'accept')}
+          onDecline={(e) => handleJobAction(e, 'reject')}
+          onStart={(e) => handleJobAction(e, 'start')}
+          onComplete={(e) => {
+            setCompleteErrandId(e.id);
+            setProofFile(null);
+            setProofPreviewUrl(null);
+          }}
+        />
       );
     }
 
