@@ -46,6 +46,29 @@ describe('demo mode strike ladder', () => {
 
   beforeEach(seed);
 
+  it('tells the person who filed the outcome, never the penalty', async () => {
+    await uphold('severe');
+    const told = notes(cust.id).find((x) => x.kind === 'report_decided');
+    expect(told?.message).toBe('Your report about Faith was reviewed and the team took action. Thank you for telling us.');
+    expect(useAppStore.getState().reports[0]!.severity).toBe('severe');
+
+    useAppStore.getState().setSession({ user: cust, token: 'tok_cus' });
+    const mine = await api.listMyReports();
+    expect(mine[0]!.status).toBe('upheld');
+    expect(mine[0]).not.toHaveProperty('severity');
+    expect(mine[0]!.customer?.name).toBe('Wanjiru');
+  });
+
+  it('a dismissed report says so plainly', async () => {
+    const e = createTestErrand({ id: 'e_dis', customerId: cust.id, providerId: runner.id, status: 'confirmed' as never, description: 'Errand dis' });
+    const r = createTestReport({ id: 'r_dis', errandId: e.id, reporterId: cust.id, reason: 'Late by a lot today' });
+    useAppStore.getState().updateState((s) => ({ errands: [...s.errands, e], reports: [...s.reports, r] }));
+    await api.reviewReport(r.id, 'dismiss');
+    expect(notes(cust.id).find((x) => x.kind === 'report_decided')?.message).toBe(
+      "Your report about Faith was reviewed. The team didn't find enough to act on this time.",
+    );
+  });
+
   it('minor sends a warning only, with no strike', async () => {
     await uphold('minor');
     expect((await api.getProviderStrikes(runner.id)).activeCount).toBe(0);

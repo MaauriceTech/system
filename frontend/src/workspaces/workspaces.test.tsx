@@ -1438,4 +1438,85 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
       expect(newest?.serviceFee).toBe(150);
     });
   }, 30000);
+
+  it('admin incident reports: nearest deadline first, late in red, filters, and a clear detail page', async () => {
+    const H = 3_600_000;
+    useAppStore.setState(() => ({
+      reports: [
+        createTestReport({
+          id: 'rep_ir_fresh',
+          errandId: 'err_ws_confirmed',
+          reporterId: provider.id,
+          againstRole: 'customer',
+          category: 'refused_to_pay',
+          reason: 'Customer would not pay the fee at all.',
+          createdAt: new Date(Date.now() - 2 * H).toISOString(),
+        }),
+        createTestReport({
+          id: 'rep_ir_late',
+          errandId: 'err_ws_confirmed',
+          reporterId: customer.id,
+          againstRole: 'provider',
+          reason: 'Runner was rude at the gate. Very rude.',
+          createdAt: new Date(Date.now() - 51 * H).toISOString(),
+        }),
+        createTestReport({
+          id: 'rep_ir_done',
+          errandId: 'err_ws_confirmed',
+          reporterId: customer.id,
+          againstRole: 'provider',
+          reason: 'Never showed up for the errand.',
+          status: 'upheld',
+          severity: 'standard',
+          createdAt: new Date(Date.now() - 100 * H).toISOString(),
+          reviewedAt: new Date(Date.now() - 90 * H).toISOString(),
+        }),
+      ],
+      currentSession: { user: admin, token: 'tok_admin' },
+    }));
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/admin/support']}>
+        <Routes>
+          <Route path="/admin/support" element={<AdminWorkspace />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    const section = await screen.findByRole('region', { name: 'Incident reports' }).catch(() => null);
+    const panel = (section || document.querySelector('[aria-labelledby="h-support-reports"]')) as HTMLElement;
+    await waitFor(() => expect(within(panel).getAllByRole('button', { name: /Runner was rude at the gate/ }).length).toBe(1));
+
+    // To review: only open ones, the late one first, in red with "Late by".
+    const rows = () => Array.from(panel.querySelectorAll('.ir-row')) as HTMLElement[];
+    expect(rows()).toHaveLength(2);
+    expect(rows()[0]).toHaveTextContent('Runner was rude at the gate.');
+    expect(rows()[0]!.querySelector('.ir-state.is-bad')).toHaveTextContent(/^Late by 3 h$/);
+    expect(rows()[0]).toHaveTextContent('about runner');
+    expect(rows()[1]).toHaveTextContent('Refused to pay');
+    expect(rows()[1]).toHaveTextContent('about customer');
+    expect(rows()[1]).toHaveTextContent(/John Mwangi · reported by Samuel Kariuki/);
+    expect(rows()[1]!.querySelector('.ir-state.is-warn')).toHaveTextContent(/^Review by /);
+
+    fireEvent.click(within(panel).getByRole('button', { name: /Upheld/ }));
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toHaveTextContent('Upheld · 1 strike');
+    fireEvent.click(within(panel).getByRole('button', { name: /About customers/ }));
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toHaveTextContent('Refused to pay');
+    unmount();
+
+    // Detail: who it is about, the deadline, the runner's record and what upholding does.
+    render(
+      <MemoryRouter initialEntries={['/admin/support/rep_ir_late']}>
+        <Routes>
+          <Route path="/admin/support/:id" element={<AdminWorkspace />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole('heading', { level: 1, name: 'Runner was rude at the gate.' })).toBeInTheDocument();
+    expect(screen.getByText(/About Samuel Kariuki \(runner\) · reported by John Mwangi/)).toBeInTheDocument();
+    expect(screen.getByText(/Late by 3 h\. The 48-hour review time has passed/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText(/Samuel's record: \d+ strikes? in the last 90 days/)).toBeInTheDocument());
+    expect(screen.getByText(/John is told the outcome, not the penalty\./)).toBeInTheDocument();
+  }, 30000);
 });

@@ -837,14 +837,17 @@ const testApi = {
     if (!session) throw createError('UNAUTHENTICATED', 'Sign in required.');
     return store.reports
       .filter((r) => r.reporterId === session.user.id)
-      .map((report) => {
+      .map(({ severity: _hidden, ...report }) => {
+        void _hidden; // the reporter sees the outcome, not the penalty (same as the server)
         const errand = store.errands.find((e) => e.id === report.errandId);
+        const customerUser = errand ? store.users.find((u) => u.id === errand.customerId) : null;
         const providerUser = errand ? store.users.find((u) => u.id === errand.providerId) : null;
         const providerProfile = errand
           ? store.profiles.find((p) => p.userId === errand.providerId)
           : null;
         return {
           ...report,
+          ...(customerUser && !report.customer ? { customer: { id: customerUser.id, name: customerUser.name } } : {}),
           ...(errand && !report.errand
             ? { errand: { id: errand.id, serviceType: errand.serviceType, area: errand.area } }
             : {}),
@@ -1242,8 +1245,10 @@ const testApi = {
         ? store.profiles.find((p) => p.userId === errand.providerId)
         : null;
       const reporterUser = store.users.find((u) => u.id === report.reporterId);
+      const customerUser = errand ? store.users.find((u) => u.id === errand.customerId) : null;
       return {
         ...report,
+        ...(customerUser && !report.customer ? { customer: { id: customerUser.id, name: customerUser.name } } : {}),
         ...(errand && !report.errand
           ? {
               errand: {
@@ -1285,6 +1290,19 @@ const testApi = {
     }
     report.status = outcome === 'uphold' ? 'upheld' : 'dismissed';
     report.reviewedAt = clock.nowISO();
+    report.severity = outcome === 'uphold' && report.againstRole !== 'customer' ? (severity ?? 'standard') : null;
+    // Tell the person who filed it (same wording as the server).
+    const aboutUser = errand
+      ? store.users.find((u) => u.id === (report.againstRole === 'customer' ? errand.customerId : errand.providerId))
+      : null;
+    const about = aboutUser?.name.trim().split(/\s+/)[0] || (report.againstRole === 'customer' ? 'the customer' : 'your runner');
+    testNotify(
+      report.reporterId,
+      'report_decided',
+      outcome === 'uphold'
+        ? `Your report about ${about} was reviewed and the team took action. Thank you for telling us.`
+        : `Your report about ${about} was reviewed. The team didn't find enough to act on this time.`,
+    );
     store.updateState((s) => ({ reports: [...s.reports] }));
     return report;
   },

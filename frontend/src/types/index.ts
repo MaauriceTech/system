@@ -227,6 +227,8 @@ export interface Report {
   customer?: { id: string; name: string };
   /** Admin review target (48 h after the report). */
   reviewDueAt?: string;
+  /** Admin only: how serious an upheld runner report was judged. */
+  severity?: ReportSeverity | null;
 }
 
 export type PaymentStatus = 'pending' | 'success' | 'failed' | 'cancelled';
@@ -264,7 +266,8 @@ export type NotificationKind =
   | 'conduct_review'
   | 'errand_help_requested'
   | 'strike_added'
-  | 'strike_removed';
+  | 'strike_removed'
+  | 'report_decided';
 
 export interface Notification {
   id: string;

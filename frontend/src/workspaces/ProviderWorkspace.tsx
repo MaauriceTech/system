@@ -29,6 +29,7 @@ import {
   ProviderStats,
   ServiceType,
   SupportTicket,
+  Report,
   User,
   StrikeSummary,
 } from '../types';
@@ -234,6 +235,8 @@ export const ProviderWorkspace: React.FC = () => {
   }>({ commissionOwed: 0, commissionBlocked: false, threshold: 500, payments: [] });
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([]);
+  /** Incident reports this runner filed about customers (Support page). */
+  const [myReports, setMyReports] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -412,12 +415,14 @@ export const ProviderWorkspace: React.FC = () => {
         setLiExpressFee(prof.expressFee != null ? String(prof.expressFee) : '');
       }
 
-      const [notifRows, ticketRows] = await Promise.all([
+      const [notifRows, ticketRows, reportRows] = await Promise.all([
         mockApi.listNotifications().catch(() => [] as Notification[]),
         mockApi.listSupportTickets().catch(() => [] as SupportTicket[]),
+        mockApi.listMyReports().catch(() => [] as Report[]),
       ]);
       setNotifications(notifRows);
       setSupportTickets(ticketRows);
+      setMyReports(reportRows);
 
       if (savedExists) {
         const [errandRows, commRes, statsRes, strikeRes] = await Promise.all([
@@ -865,7 +870,8 @@ export const ProviderWorkspace: React.FC = () => {
       onSubmit: async (category, note) => {
         try {
           await mockApi.reportErrand(e.id, note, category);
-          toast('Report sent. The team will review it within 48 hours.');
+          toast('Report sent. The team will review it within 48 hours. Follow it on your Support page.');
+          mockApi.listMyReports().then(setMyReports).catch(() => {});
         } catch (err) {
           toast((err as AppError)?.message || 'Could not send the report.', true);
           throw err;
@@ -1392,6 +1398,8 @@ export const ProviderWorkspace: React.FC = () => {
         <WorkspaceSupportDesk
           role="provider"
           tickets={supportTickets}
+          reports={myReports}
+          focusReports={searchParams.get('show') === 'reports'}
           errands={errands}
           selectedTicketId={routeInfo.route === 'support_thread' ? routeInfo.key : ''}
           prefillErrandId={
@@ -3199,6 +3207,8 @@ export const ProviderWorkspace: React.FC = () => {
                         n.kind === 'support_ticket_created'
                       ) {
                         navigate('/provider/support');
+                      } else if (n.kind === 'report_decided') {
+                        navigate('/provider/support?show=reports');
                       } else if (n.kind === 'payment_settled') {
                         navigate('/provider/commission');
                       } else if (n.errandId) {

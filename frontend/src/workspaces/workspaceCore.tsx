@@ -21,6 +21,7 @@ import {
   SupportTicketStatus,
 } from '../types';
 import { CountUp } from '../components/common/CountUp';
+import { IncidentReportsPanel } from './IncidentReportsPanel';
 import './workspaceFonts.css';
 import { applyFont, FONTS, readFont, saveFont, type FontId } from '../lib/fonts';
 
@@ -1610,12 +1611,6 @@ export const NotificationsDropdown: React.FC<{
 };
 
 /* ===================== SHARED SUPPORT HUB & THREAD DESK ===================== */
-export const REPORT_STATUS_META: Record<string, [string, keyof typeof I, string]> = {
-  open: ['c-warn', 'clock', 'Open'],
-  upheld: ['c-danger', 'alert', 'Upheld'],
-  dismissed: ['c-ok', 'check', 'Dismissed'],
-};
-
 export const SUPPORT_STATUS_META: Record<
   SupportTicketStatus,
   [string, keyof typeof I, string]
@@ -1918,6 +1913,8 @@ export interface WorkspaceSupportDeskProps {
   errands: Errand[];
   selectedTicketId?: string;
   prefillErrandId?: string;
+  /** Scroll to the incident reports (opened from a "Report decided" bell notice). */
+  focusReports?: boolean;
   onNavigate: (path: string) => void;
   onRefresh: () => Promise<void>;
   onToast: (message: string, bad?: boolean) => void;
@@ -1926,7 +1923,7 @@ export interface WorkspaceSupportDeskProps {
 /**
  * Shared Support & Issue Reporting workspace for Customers and Providers.
  * Renders either the Support Hub (new ticket composer, ticket history, and optional
- * customer formal incident reports) or an interactive two-way ticket thread.
+ * the incident reports this person filed) or an interactive two-way ticket thread.
  */
 export const WorkspaceSupportDesk: React.FC<WorkspaceSupportDeskProps> = ({
   role,
@@ -1935,6 +1932,7 @@ export const WorkspaceSupportDesk: React.FC<WorkspaceSupportDeskProps> = ({
   errands,
   selectedTicketId = '',
   prefillErrandId = '',
+  focusReports = false,
   onNavigate,
   onRefresh,
   onToast,
@@ -2339,15 +2337,13 @@ export const WorkspaceSupportDesk: React.FC<WorkspaceSupportDeskProps> = ({
     { label: 'Open tickets', value: openCount, note: 'awaiting pickup', icon: 'support', tone: 'warn' },
     { label: 'In review', value: reviewCount, note: 'with admin desk', icon: 'pulse', tone: 'info' },
     { label: 'Resolved', value: resolvedCount, note: 'closed', icon: 'check', tone: 'ok' },
-    role === 'customer'
-      ? {
-          label: 'Incident reports',
-          value: reports.length,
-          note: 'formal strikes filed',
-          icon: 'alert',
-          tone: 'muted',
-        }
-      : { label: 'Total tickets', value: tickets.length, note: 'submitted', icon: 'inbox', tone: 'muted' },
+    {
+      label: 'Incident reports',
+      value: reports.length,
+      note: `${reports.filter((r) => r.status === 'open').length} waiting for a decision`,
+      icon: 'alert',
+      tone: 'muted',
+    },
   ];
 
   const focusComposer = () => {
@@ -2521,56 +2517,7 @@ export const WorkspaceSupportDesk: React.FC<WorkspaceSupportDeskProps> = ({
             )}
           </section>
 
-          {role === 'customer' && (
-            <section className="card sd-tickets" aria-labelledby="h-cust-reports">
-              <div className="sd-tickets-head">
-                <div>
-                  <h2 id="h-cust-reports">Formal errand incident reports</h2>
-                  <p className="sd-sub">Compliance strikes filed directly from active or completed errands</p>
-                </div>
-                <span className="count">{reports.length}</span>
-              </div>
-              {reports.length > 0 ? (
-                <ul className="sd-list">
-                  {reports.map((r) => {
-                    const stRow = REPORT_STATUS_META[r.status] || ['c-muted', 'info', r.status];
-                    return (
-                      <li key={r.id}>
-                        <button
-                          type="button"
-                          className="sd-row sd-row-report"
-                          onClick={() => onNavigate(`/errands/${r.errandId}`)}
-                        >
-                          <span className="sd-row-copy">
-                            <strong>{r.reason}</strong>
-                            <small>
-                              {r.errand ? `${r.errand.serviceType} · ${r.errand.area}` : 'Errand report'}
-                              {r.provider?.name ? ` · ${r.provider.name}` : ''}
-                            </small>
-                          </span>
-                          <span className="sd-row-status">
-                            <span className={`chip ${stRow[0]}`}>
-                              <Icon name={stRow[1]} />
-                              {stRow[2]}
-                            </span>
-                          </span>
-                          <span className="sd-row-date">{supportDayFmt.format(new Date(r.createdAt))}</span>
-                          <span className="sd-row-chev" aria-hidden="true">
-                            <Icon name="chevron" />
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <p className="note sd-note">
-                  No formal errand incident reports filed yet. You can file one from any in-progress,
-                  completed, or confirmed errand.
-                </p>
-              )}
-            </section>
-          )}
+          <IncidentReportsPanel role={role} reports={reports} onNavigate={onNavigate} focus={focusReports} />
         </div>
 
         <section className="card sd-compose" id="support-compose" aria-labelledby="h-sup-compose">

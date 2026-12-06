@@ -140,4 +140,5 @@ export const NOTIFICATION_TITLES: Record<string, string> = {
   errand_help_requested: 'Customer asked for help',
   strike_added: 'Strike on your account',
   strike_removed: 'Strike removed',
+  report_decided: 'Report decided',
 };
