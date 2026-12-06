@@ -309,6 +309,49 @@ describe.skipIf(!process.env.DATABASE_URL)('Conduct rules over the API (A, C, D,
     expect(upheldForRunner.rows[0]!.n).toBe('0');
   });
 
+  it('Incident reports: the person who filed sees their reports, and is told the outcome but not the penalty', async () => {
+    const e = await errand({ status: 'in_progress', acceptedMinsAgo: 40 });
+    const fromRunner = await request(app)
+      .post(`/api/errands/${e}/report`)
+      .set('Authorization', `Bearer ${runner}`)
+      .send({ category: 'abusive', reason: 'Customer shouted at me at the gate.' });
+    expect(fromRunner.status).toBe(201);
+    const fromCustomer = await request(app)
+      .post(`/api/errands/${e}/report`)
+      .set('Authorization', `Bearer ${customer}`)
+      .send({ reason: 'Runner threw the parcel on the ground.' });
+    expect(fromCustomer.status).toBe(201);
+
+    // Runners can list the reports they filed (and only those).
+    const mine = await request(app).get('/api/reports/mine').set('Authorization', `Bearer ${runner}`);
+    expect(mine.status).toBe(200);
+    expect(mine.body.map((r: { id: string }) => r.id)).toContain(fromRunner.body.id);
+    expect(mine.body.map((r: { id: string }) => r.id)).not.toContain(fromCustomer.body.id);
+
+    await request(app).post(`/api/admin/reports/${fromRunner.body.id}/review`).set('Authorization', `Bearer ${admin}`).send({ decision: 'dismiss' });
+    const up = await request(app)
+      .post(`/api/admin/reports/${fromCustomer.body.id}/review`)
+      .set('Authorization', `Bearer ${admin}`)
+      .send({ decision: 'uphold', severity: 'minor' });
+    expect(up.status).toBe(200);
+    expect(up.body.severity).toBe('minor');
+
+    const notes = await pool.query<{ user_id: string; message: string }>(
+      `select user_id, message from public.notifications where kind = 'report_decided' and user_id = any($1) order by created_at`,
+      [[runner, customer]],
+    );
+    const toRunner = notes.rows.filter((n) => n.user_id === runner).map((n) => n.message);
+    const toCustomer = notes.rows.filter((n) => n.user_id === customer).map((n) => n.message);
+    expect(toRunner.some((m) => /was reviewed\. The team didn't find enough/.test(m))).toBe(true);
+    expect(toCustomer.some((m) => /was reviewed and the team took action/.test(m))).toBe(true);
+
+    // The customer sees "upheld" on their own report, but not how it was punished.
+    const custMine = await request(app).get('/api/reports/mine').set('Authorization', `Bearer ${customer}`);
+    const own = custMine.body.find((r: { id: string }) => r.id === fromCustomer.body.id);
+    expect(own.status).toBe('upheld');
+    expect(own).not.toHaveProperty('severity');
+  });
+
   it('B: Get help opens 3 h after Start, makes one urgent ticket, and admins can cancel with no commission', async () => {
     const early = await errand({ status: 'in_progress', acceptedMinsAgo: 70 });
     await pool.query("update public.errands set started_at = now() - interval '60 minutes' where id = $1", [early]);

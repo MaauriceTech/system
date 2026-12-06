@@ -76,6 +76,8 @@ export interface AdminReportResponse extends ReportResponse {
   customer: { id: string; name: string };
   /** Admin review target: 48 hours after the report was made. */
   reviewDueAt: string;
+  /** How serious an upheld runner report was judged. Admin responses only (kept private from reporters). */
+  severity?: 'minor' | 'standard' | 'severe' | null;
 }
 
 export interface VerificationRequestResponse {
@@ -392,12 +394,15 @@ export async function reportErrand(
 
   const row = insertRes.rows[0]!;
 
-  // Notify administrators of the new dispute report
+  // Notify administrators of the new dispute report. A second report on the same errand
+  // (e.g. runner and customer both report) refreshes the admin's notice instead of failing.
   await pool.query(
     `insert into public.notifications (user_id, errand_id, kind, message, created_at)
      select id, $1, 'errand_reported', $2, $3
      from public.users
-     where role = 'admin'`,
+     where role = 'admin'
+     on conflict on constraint notifications_unique
+     do update set message = excluded.message, created_at = excluded.created_at, read_at = null`,
     [
       errandId,
       byProvider
@@ -437,11 +442,12 @@ interface DbAdminReportRow {
   category: string | null;
   customer_id: string;
   customer_name: string;
+  severity: 'minor' | 'standard' | 'severe' | null;
 }
 
 const ADMIN_REPORT_SELECT_SQL = `
   select r.id, r.errand_id, r.reporter_id, r.reason, r.status, r.created_at, r.reviewed_at,
-         r.against_role, r.category, e.customer_id, cu.name as customer_name,
+         r.against_role, r.category, r.severity, e.customer_id, cu.name as customer_name,
          e.service_type, e.area,
          p.id as provider_user_id, p.name as provider_name,
          coalesce(pp.rating, 0) as provider_rating,
@@ -455,8 +461,9 @@ const ADMIN_REPORT_SELECT_SQL = `
   join public.users cu on cu.id = e.customer_id
 `;
 
-function mapAdminReportRow(row: DbAdminReportRow): AdminReportResponse {
+function mapAdminReportRow(row: DbAdminReportRow, forAdmin = true): AdminReportResponse {
   return {
+    ...(forAdmin ? { severity: row.severity ?? null } : {}),
     id: row.id,
     errandId: row.errand_id,
     reporterId: row.reporter_id,
@@ -509,7 +516,7 @@ export async function listReports(
     [maxRows],
   );
 
-  return res.rows.map(mapAdminReportRow);
+  return res.rows.map((row) => mapAdminReportRow(row));
 }
 
 /**
@@ -536,7 +543,8 @@ export async function listMyReports(
     [caller.id, maxRows],
   );
 
-  return res.rows.map(mapAdminReportRow);
+  // The reporter sees the outcome (upheld or dismissed) but not the penalty given.
+  return res.rows.map((row) => mapAdminReportRow(row, false));
 }
 
 /**
@@ -594,6 +602,32 @@ export async function reviewReport(
        where id = $4`,
       [nextStatus, nowIso, caller.id, reportId, isProviderUphold ? severity : null],
     );
+
+    // Tell the person who filed it. No errand link, so each report gets its own notice.
+    const whoRes = await client.query<{ reporter_id: string; name: string | null }>(
+      `select r.reporter_id,
+              case when r.against_role = 'customer' then cu.name else pu.name end as name
+       from public.reports r
+       join public.errands e on e.id = r.errand_id
+       join public.users cu on cu.id = e.customer_id
+       left join public.users pu on pu.id = e.provider_id
+       where r.id = $1`,
+      [reportId],
+    );
+    const who = whoRes.rows[0];
+    if (who) {
+      const about = (who.name || '').trim().split(/\s+/)[0] || (report.against_role === 'customer' ? 'the customer' : 'your runner');
+      await client.query(
+        `insert into public.notifications (user_id, kind, message, created_at) values ($1, 'report_decided', $2, $3)`,
+        [
+          who.reporter_id,
+          decision === 'uphold'
+            ? `Your report about ${about} was reviewed and the team took action. Thank you for telling us.`
+            : `Your report about ${about} was reviewed. The team didn't find enough to act on this time.`,
+          nowIso,
+        ],
+      );
+    }
 
     if (decision === 'uphold' && report.against_role === 'customer') {
       // H: an upheld runner report counts on the customer's ladder; serious ones go to admin review.

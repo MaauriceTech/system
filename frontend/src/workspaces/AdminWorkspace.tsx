@@ -45,7 +45,6 @@ import {
   MS_DAY,
   NotificationsDropdown,
   parseErrandDescription,
-  REPORT_STATUS_META,
   SUPPORT_CATEGORY_LABEL,
   SUPPORT_CATEGORY_SHORT,
   SUPPORT_STATUS_META,
@@ -75,6 +74,16 @@ import './workspace.css';
 import { AdminStrikeCard } from './StrikePanels';
 import { strikeDay } from './strikeDates';
 import { CountUp } from '../components/common/CountUp';
+import {
+  SEVERITY_TEXT,
+  categoryLabel,
+  isReportLate,
+  reportAboutName,
+  reportDueMs,
+  reportTitle,
+  spanText,
+} from './incidentReports';
+import './incidentReports.css';
 
 type AdminRoute =
   | 'overview'
@@ -230,6 +239,10 @@ export const AdminWorkspace: React.FC = () => {
   const [supportStatus, setSupportStatus] = useState<'all' | SupportTicketStatus>('all');
   const [supportFrom, setSupportFrom] = useState<'all' | 'customer' | 'provider'>('all');
   const [supportShown, setSupportShown] = useState(8);
+  const [reportView, setReportView] = useState<'review' | 'upheld' | 'dismissed' | 'runners' | 'customers'>('review');
+  const [reportsShown, setReportsShown] = useState(8);
+  /** Strike record of the runner in the open report (detail page). */
+  const [reportRecord, setReportRecord] = useState<{ providerId: string; activeCount: number } | null>(null);
   const [activeTicketDetail, setActiveTicketDetail] = useState<SupportTicket | null>(null);
   const [ticketDetailLoading, setTicketDetailLoading] = useState(false);
   const [adminReplyBody, setAdminReplyBody] = useState('');
@@ -449,6 +462,33 @@ export const AdminWorkspace: React.FC = () => {
       u3();
     };
   }, [loadAdminWorkspace]);
+
+  // Report detail: show the runner's active strikes next to the decision.
+  const reportRunnerId =
+    routeInfo.route === 'thread' && routeInfo.threadKind === 'report'
+      ? (() => {
+          const r = reports.find((x) => x.id === routeInfo.key);
+          return r && r.againstRole !== 'customer' ? r.provider?.userId || '' : '';
+        })()
+      : '';
+  useEffect(() => {
+    if (!reportRunnerId) {
+      setReportRecord(null);
+      return;
+    }
+    let cancelled = false;
+    mockApi
+      .getProviderStrikes(reportRunnerId)
+      .then((sum) => {
+        if (!cancelled) setReportRecord({ providerId: reportRunnerId, activeCount: sum.activeCount });
+      })
+      .catch(() => {
+        if (!cancelled) setReportRecord(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reportRunnerId, reports]);
 
   useEffect(() => {
     if (
@@ -2979,23 +3019,29 @@ export const AdminWorkspace: React.FC = () => {
         .filter((t) => t.status !== 'resolved')
         .sort((a, b) => ticketTime(a) - ticketTime(b))
         .slice(0, 4);
+      // Open reports first, nearest 48-hour deadline first; decided ones newest decision first.
       const sortedReports = reports
         .slice()
         .sort(
           (a, b) =>
             Number(a.status !== 'open') - Number(b.status !== 'open') ||
-            Date.parse(b.createdAt) - Date.parse(a.createdAt),
+            (a.status === 'open'
+              ? reportDueMs(a) - reportDueMs(b)
+              : Date.parse(b.reviewedAt || b.createdAt) - Date.parse(a.reviewedAt || a.createdAt)),
         );
+      const reportViews = {
+        review: sortedReports.filter((r) => r.status === 'open'),
+        upheld: sortedReports.filter((r) => r.status === 'upheld'),
+        dismissed: sortedReports.filter((r) => r.status === 'dismissed'),
+        runners: sortedReports.filter((r) => r.againstRole !== 'customer'),
+        customers: sortedReports.filter((r) => r.againstRole === 'customer'),
+      };
+      const viewReports = reportViews[reportView];
       const dayFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
       const ticketState: Record<string, [string, string]> = {
         open: ['warn', 'Open'],
         in_progress: ['soft', 'In review'],
         resolved: ['off', 'Resolved'],
-      };
-      const reportState: Record<string, [string, string]> = {
-        open: ['warn', 'Open'],
-        upheld: ['bad', 'Upheld'],
-        dismissed: ['off', 'Dismissed'],
       };
       const stats: Array<{ label: string; value: number; note: string; icon: keyof typeof I; tone: string }> = [
         { label: 'Open tickets', value: openCount, note: 'need a reply', icon: 'support', tone: openCount ? 'warn' : 'muted' },
@@ -3195,47 +3241,83 @@ export const AdminWorkspace: React.FC = () => {
                 )}
               </section>
 
-              <section className="card sd-tickets" aria-labelledby="h-support-reports">
+              <section className="card sd-tickets ir-panel" aria-labelledby="h-support-reports">
                 <div className="sd-tickets-head">
                   <div>
                     <h2 id="h-support-reports">Incident reports</h2>
-                    <p className="sd-sub">Formal errand complaints filed by customers · open first</p>
+                    <p className="sd-sub">Nearest deadline first. Red means the 48-hour review time has passed.</p>
                   </div>
-                  <span className="count">{openReports.length}</span>
+                  <span className="count" aria-label={`${openReports.length} to review`}>{openReports.length}</span>
                 </div>
-                {sortedReports.length > 0 ? (
-                  <ul className="sd-list">
-                    {sortedReports.map((r) => {
-                      // H: every report should be reviewed within 48 hours; older open ones turn red.
-                      const dueMs = r.reviewDueAt ? Date.parse(r.reviewDueAt) : Date.parse(r.createdAt) + 48 * 3_600_000;
-                      const overdue = r.status === 'open' && Date.now() > dueMs;
-                      const [tone, label] = overdue ? ['bad', 'Over 48 h'] : reportState[r.status] || ['off', r.status];
+                {reports.length > 0 && (
+                  <div className="seg sd-seg ir-seg" role="group" aria-label="Filter incident reports">
+                    {(
+                      [
+                        ['review', 'To review'],
+                        ['upheld', 'Upheld'],
+                        ['dismissed', 'Dismissed'],
+                        ['runners', 'About runners'],
+                        ['customers', 'About customers'],
+                      ] as const
+                    ).map(([val, label]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        aria-pressed={reportView === val}
+                        onClick={() => {
+                          setReportView(val);
+                          setReportsShown(8);
+                        }}
+                      >
+                        {label}
+                        <span className="seg-count">{reportViews[val].length}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {viewReports.length > 0 ? (
+                  <ul className="sd-list ir-list">
+                    {viewReports.slice(0, reportsShown).map((r) => {
                       const aboutCustomer = r.againstRole === 'customer';
+                      const late = isReportLate(r);
+                      const due = reportDueMs(r);
+                      const sev = !aboutCustomer && r.status === 'upheld' && r.severity ? r.severity : null;
+                      const [tone, label] =
+                        r.status === 'open'
+                          ? late
+                            ? ['bad', `Late by ${spanText(Date.now() - due)}`]
+                            : ['warn', `Review by ${fmt.when(new Date(due).toISOString())}`]
+                          : r.status === 'upheld'
+                            ? ['done', sev === 'minor' ? 'Upheld · warning' : sev === 'severe' ? 'Upheld · suspended' : sev === 'standard' ? 'Upheld · 1 strike' : 'Upheld']
+                            : ['off', 'Dismissed'];
+                      const cat = categoryLabel(r.category);
                       return (
                         <li key={r.id}>
                           <button
                             type="button"
-                            className="sd-row sd-row-report"
+                            className="ir-row is-admin"
                             onClick={() => navigate(`/admin/support/${r.id}`)}
                           >
-                            <span className="sd-row-copy">
-                              <strong>{r.reason}</strong>
+                            <span className="ir-copy">
+                              <strong className="ir-title">
+                                <span>{reportTitle(r)}</span>
+                                <span className="ir-tag">{aboutCustomer ? 'about customer' : 'about runner'}</span>
+                              </strong>
                               <small>
-                                #{r.id.slice(0, 8).toUpperCase()} ·{' '}
-                                {aboutCustomer
-                                  ? `${r.reporter?.name || 'Runner'} (runner) about ${r.customer?.name || 'customer'}${r.category ? ` · ${r.category.replace(/_/g, ' ')}` : ''}`
-                                  : `${r.reporter?.name || 'Customer'} about ${r.provider?.name || 'provider'}`}
+                                {reportAboutName(r)} · reported by {r.reporter?.name || (aboutCustomer ? 'Runner' : 'Customer')}
+                                {r.errand ? ` · ${r.errand.serviceType} · ${r.errand.area}` : ''}
+                                {cat ? ` · ${cat}` : ''}
                               </small>
                             </span>
-                            <span className="sd-row-status">
-                              <span className={`ac-state is-${tone}`}>
-                                <i aria-hidden="true" />
-                                {label}
-                              </span>
+                            <span className={`ir-state is-${tone}`}>
+                              <i aria-hidden="true" />
+                              {label}
                             </span>
-                            <span className={`sd-row-date${overdue ? ' report-overdue' : ''}`}>{dayFmt.format(new Date(r.createdAt))}</span>
-                            <span className="sd-row-chev" aria-hidden="true">
-                              <Icon name="chevron" />
+                            <span className="ir-date">filed {dayFmt.format(new Date(r.createdAt))}</span>
+                            <span className="ir-chev" aria-hidden="true">
+                              <svg viewBox="0 0 24 24">
+                                <path d="m9 6 6 6-6 6" />
+                              </svg>
                             </span>
                           </button>
                         </li>
@@ -3244,8 +3326,22 @@ export const AdminWorkspace: React.FC = () => {
                   </ul>
                 ) : (
                   <p className="note sd-note">
-                    No incident reports. Customers can report a runner, and runners can report a customer, from Accept until 7 days after confirmation.
+                    {reports.length === 0
+                      ? 'No incident reports. Customers can report a runner, and runners can report a customer, from Accept until 7 days after confirmation.'
+                      : reportView === 'review'
+                        ? 'Nothing to review. Every report has a decision.'
+                        : 'No reports here.'}
                   </p>
+                )}
+                {viewReports.length > reportsShown && (
+                  <div className="sd-foot">
+                    <span>
+                      Showing {reportsShown} of {viewReports.length}
+                    </span>
+                    <button type="button" className="btn btn-sm" onClick={() => setReportsShown((n) => n + 8)}>
+                      Show more
+                    </button>
+                  </div>
                 )}
               </section>
             </div>
@@ -3646,19 +3742,25 @@ export const AdminWorkspace: React.FC = () => {
     }
 
     const linkedErrand = errands.find((e) => e.id === report.errandId);
-    const stRow = REPORT_STATUS_META[report.status] || ['c-muted', 'info', report.status];
+    const aboutCustomer = report.againstRole === 'customer';
+    const aboutName = reportAboutName(report);
+    const reporterName = report.reporter?.name || (aboutCustomer ? 'Runner' : 'Customer');
+    const repDue = reportDueMs(report);
+    const repLate = isReportLate(report);
+    const repCat = categoryLabel(report.category);
+    const record = !aboutCustomer && reportRecord && reportRecord.providerId === report.provider?.userId ? reportRecord : null;
 
     return (
       <>
         <div className="page-head">
           <div>
-            <div className="eyebrow">Incident report</div>
+            <div className="eyebrow">Incident report · {aboutCustomer ? 'about a customer' : 'about a runner'}</div>
             <h1 className="page-title" tabIndex={-1} id="page-h">
-              {report.errand?.serviceType || linkedErrand?.serviceType || 'Errand'} report
+              {reportTitle(report)}
             </h1>
             <p className="masthead-sub">
-              Filed by {report.reporter?.name || 'Customer'} against{' '}
-              {report.provider?.name || 'Provider'} · {report.id.slice(0, 8).toUpperCase()}
+              About {aboutName} ({aboutCustomer ? 'customer' : 'runner'}) · reported by {reporterName} ·{' '}
+              #{report.id.slice(0, 8).toUpperCase()}
             </p>
           </div>
           <button type="button" className="btn" onClick={() => navigate('/admin/support')}>
@@ -3670,20 +3772,61 @@ export const AdminWorkspace: React.FC = () => {
           <section className="card" aria-labelledby="h-thread">
             <div className="card-head">
               <div>
-                <h2 id="h-thread">Reported issue</h2>
-                <p className="sub">Submitted {fmt.when(report.createdAt)}</p>
-              </div>
-              <div className="detail-badges">
-                <span className={`chip ${stRow[0]}`}>
-                  <Icon name={stRow[1]} />
-                  {stRow[2]}
-                </span>
+                <h2 id="h-thread">What was reported</h2>
+                <p className="sub">
+                  Filed {fmt.when(report.createdAt)}
+                  {report.errand ? ` · ${report.errand.serviceType} · ${report.errand.area}` : ''}
+                  {repCat ? ` · ${repCat}` : ''}
+                </p>
               </div>
             </div>
 
-            <div className="support-note" style={{ marginTop: 0 }}>
-              <b>Reporter statement:</b> {report.reason}
-            </div>
+            <p className="ir-due">
+              {report.status === 'open' ? (
+                <span className={`ir-state ${repLate ? 'is-bad' : 'is-warn'}`}>
+                  <i aria-hidden="true" />
+                  {repLate
+                    ? `Late by ${spanText(Date.now() - repDue)}. The 48-hour review time has passed`
+                    : `Review by ${fmt.when(new Date(repDue).toISOString())}`}
+                </span>
+              ) : (
+                <span className={`ir-state ${report.status === 'dismissed' ? 'is-off' : ''}`}>
+                  <i aria-hidden="true" />
+                  {report.status === 'upheld'
+                    ? `Upheld${!aboutCustomer && report.severity ? ` as ${SEVERITY_TEXT[report.severity]}` : ''}`
+                    : 'Dismissed'}
+                  {report.reviewedAt ? ` · ${fmt.when(report.reviewedAt)}` : ''}
+                </span>
+              )}
+            </p>
+
+            <blockquote className="ir-quote">“{report.reason}”</blockquote>
+
+            {!aboutCustomer && (
+              <p className="ir-record">
+                {aboutName.split(' ')[0]}'s record:{' '}
+                {record ? `${record.activeCount} ${record.activeCount === 1 ? 'strike' : 'strikes'} in the last 90 days` : 'strikes loading…'}
+                {report.provider ? ` · rating ${report.provider.rating ? report.provider.rating.toFixed(1) : 'new'}` : ''}
+              </p>
+            )}
+
+            {report.status === 'open' && (
+              <p className="ir-next" style={{ marginTop: 12 }}>
+                {aboutCustomer ? (
+                  <>
+                    <b>Upholding</b> counts against {aboutName.split(' ')[0]}: 2 in 30 days sends a warning, 3 pauses their
+                    Express requests for 14 days, 5 sends the account for review. Refused to pay, Abusive and Unsafe
+                    location go straight to account review.
+                  </>
+                ) : (
+                  <>
+                    <b>Upholding</b> asks how serious it was: <b>Minor</b> (warning, no strike), <b>Standard</b> (1 strike) or{' '}
+                    <b>Severe</b> (suspended now).
+                  </>
+                )}{' '}
+                {reporterName.split(' ')[0]} is told the outcome, not the penalty.
+              </p>
+            )}
 
             {report.status === 'open' ? (
               <div className="detail-actions">
@@ -3706,12 +3849,7 @@ export const AdminWorkspace: React.FC = () => {
                   Uphold report
                 </button>
               </div>
-            ) : (
-              <p className="note" style={{ marginTop: 12 }}>
-                Reviewed {report.reviewedAt ? fmt.when(report.reviewedAt) : 'by admin'} · outcome:{' '}
-                <b>{report.status}</b>.
-              </p>
-            )}
+            ) : null}
           </section>
 
           {(linkedErrand || report.errand || report.errandId) && (

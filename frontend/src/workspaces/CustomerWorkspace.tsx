@@ -1486,6 +1486,7 @@ export const CustomerWorkspace: React.FC = () => {
           role="customer"
           tickets={supportTickets}
           reports={myReports}
+          focusReports={searchParams.get('show') === 'reports'}
           errands={errands}
           selectedTicketId={routeInfo.route === 'support_thread' ? routeInfo.key : ''}
           prefillErrandId={
@@ -3502,6 +3503,8 @@ export const CustomerWorkspace: React.FC = () => {
                         n.kind === 'support_ticket_created'
                       ) {
                         navigate('/support');
+                      } else if (n.kind === 'report_decided') {
+                        navigate('/support?show=reports');
                       } else if (n.errandId) {
                         navigate(`/errands/${n.errandId}`);
                       }
