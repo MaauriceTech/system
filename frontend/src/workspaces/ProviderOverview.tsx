@@ -9,7 +9,8 @@
  * Work in progress and handovers waiting on the customer stay in "On the go".
  */
 import { strikeDay } from './strikeDates';
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Errand } from '../types';
 import { AvatarContent, Icon, fmt, parseErrandDescription, timeAgo } from './workspaceCore';
 import { HOUR, dayFmt, dayTagFor, slotFmt, ymdFmt } from './overviewShared';
@@ -79,6 +80,116 @@ const Stars: React.FC<{ score: number }> = ({ score }) => (
   </span>
 );
 
+const REVIEWS_PAGE = 10;
+
+/**
+ * "All reviews" side panel over the Overview: every written review, newest first.
+ * Esc, the scrim and Close all shut it; focus goes to Close on open and back to the trigger after.
+ */
+const ReviewsPanel: React.FC<{
+  reviews: Errand[];
+  rating: number;
+  ratingCount: number;
+  who: (e: Errand) => string;
+  title: (e: Errand) => string;
+  avatar: (e: Errand) => string | null;
+  onClose: () => void;
+}> = ({ reviews, rating, ratingCount, who, title, avatar, onClose }) => {
+  const [shown, setShown] = useState(REVIEWS_PAGE);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  // Latest onClose without re-running the open/close effect on every parent render.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    const back = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        ev.stopPropagation();
+        onCloseRef.current();
+        return;
+      }
+      if (ev.key !== 'Tab' || !panelRef.current) return;
+      // Keep Tab inside the panel while it is open.
+      const f = panelRef.current.querySelectorAll<HTMLElement>('button:not([disabled])');
+      if (!f.length) return;
+      const first = f[0]!;
+      const last = f[f.length - 1]!;
+      if (ev.shiftKey && document.activeElement === first) {
+        ev.preventDefault();
+        last.focus();
+      } else if (!ev.shiftKey && document.activeElement === last) {
+        ev.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => {
+      document.removeEventListener('keydown', onKey, true);
+      document.body.style.overflow = prevOverflow;
+      back?.focus?.();
+    };
+  }, []);
+
+  return createPortal(
+    <div className="ow-reviews-layer">
+      <div className="ow-reviews-scrim" onClick={onClose} aria-hidden="true" />
+      <aside
+        ref={panelRef}
+        className="ow-reviews-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ow-reviews-h"
+      >
+        <div className="ow-reviews-head">
+          <div>
+            <h2 id="ow-reviews-h">All reviews</h2>
+            <p className="sub">What customers wrote · newest first</p>
+          </div>
+          <button ref={closeRef} type="button" className="btn btn-sm" onClick={onClose}>
+            Close
+          </button>
+        </div>
+        <div className="ow-reviews-sum">
+          <b>{ratingCount > 0 ? rating.toFixed(1) : '–'}</b>
+          <span>
+            {ratingCount > 0 && <Stars score={Math.round(rating)} />}
+            <span>
+              {ratingCount} rating{ratingCount === 1 ? '' : 's'} · {reviews.length} written review
+              {reviews.length === 1 ? '' : 's'}
+            </span>
+          </span>
+        </div>
+        <ul className="ow-reviews-list">
+          {reviews.slice(0, shown).map((e) => (
+            <li key={e.id}>
+              <span className="request-avatar ow-ava" aria-hidden="true">
+                <AvatarContent name={who(e)} avatarUrl={avatar(e)} />
+              </span>
+              <div>
+                <p className="ow-reviews-text">“{e.rating!.comment}”</p>
+                <p className="ow-reviews-meta">
+                  <Stars score={e.rating!.score} /> <b>{who(e)}</b> · {title(e)} ·{' '}
+                  {timeAgo(e.completedAt || e.createdAt)}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+        {shown < reviews.length && (
+          <button type="button" className="btn btn-sm ow-reviews-more" onClick={() => setShown((n) => n + REVIEWS_PAGE)}>
+            Show more ({reviews.length - shown} left)
+          </button>
+        )}
+      </aside>
+    </div>,
+    document.body,
+  );
+};
+
 export const ProviderOverview: React.FC<ProviderOverviewProps> = (p) => {
   const now = new Date();
   const title = (e: Errand) => parseErrandDescription(e).title;
@@ -142,12 +253,11 @@ export const ProviderOverview: React.FC<ProviderOverviewProps> = (p) => {
       p.requestLeftMs(e) <= 0 &&
       now.getTime() - Date.parse(e.createdAt) < WEEK_MS,
   ).length;
-  // Idea 3: newest written review.
-  const review = p.errands
-    .filter((e) => e.rating?.comment)
-    .sort(
-      (a, b) => Date.parse(b.completedAt || b.createdAt) - Date.parse(a.completedAt || a.createdAt),
-    )[0];
+  // Idea 3: written reviews, newest first (the Overview shows the newest; "All reviews" opens the rest).
+  const reviewAt = (e: Errand) => Date.parse(e.completedAt || e.createdAt);
+  const reviews = p.errands.filter((e) => e.rating?.comment?.trim()).sort((a, b) => reviewAt(b) - reviewAt(a));
+  const review = reviews[0];
+  const [reviewsOpen, setReviewsOpen] = useState(false);
   // Idea 2: Express state.
   const expressState = p.expressOffUntil
     ? 'strike'
@@ -670,12 +780,8 @@ export const ProviderOverview: React.FC<ProviderOverviewProps> = (p) => {
             <h2 className="ow-label" id="ow-review">
               Latest review
             </h2>
-            <button
-              type="button"
-              className="link"
-              onClick={() => p.onNavigate('/provider/performance')}
-            >
-              All ratings <Icon name="arrow" />
+            <button type="button" className="link" aria-haspopup="dialog" onClick={() => setReviewsOpen(true)}>
+              All reviews <Icon name="arrow" />
             </button>
           </div>
           <figure className="ow-panel ow-review">
@@ -690,6 +796,17 @@ export const ProviderOverview: React.FC<ProviderOverviewProps> = (p) => {
               </figcaption>
             </div>
           </figure>
+          {reviewsOpen && (
+            <ReviewsPanel
+              reviews={reviews}
+              rating={p.rating}
+              ratingCount={p.ratingCount}
+              who={who}
+              title={title}
+              avatar={p.customerAvatar}
+              onClose={() => setReviewsOpen(false)}
+            />
+          )}
         </section>
       )}
 
