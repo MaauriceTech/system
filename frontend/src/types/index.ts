@@ -313,7 +313,15 @@ export interface AuthSession {
   message?: string;
 }
 
+/** Last 7 days vs the 7 days before (rolling window). */
+export interface RollingPair {
+  current: number;
+  previous: number;
+}
+
 export interface ProviderStats {
+  /** Last 7 days vs the 7 before: errands accepted and net kept (drives the KPI arrows). */
+  rolling7?: { accepted: RollingPair; kept: RollingPair };
   rating: number;
   ratingCount: number;
   completedCount: number;
@@ -406,6 +414,8 @@ export interface ProviderRatingRow {
 }
 
 export interface AdminStats {
+  /** Last 7 days vs the 7 before: errands posted and commission accrued (drives the KPI arrows). */
+  rolling7?: { errands: RollingPair; commission: RollingPair };
   totalErrands: number;
   totalProviders: number;
   totalCustomers: number;

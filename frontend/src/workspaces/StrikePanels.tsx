@@ -87,6 +87,8 @@ const StrikeRow: React.FC<{ s: Strike; action?: React.ReactNode }> = ({ s, actio
 /** Performance page: the full record with the ladder, reasons and expiry dates. */
 export const StrikeRecord: React.FC<{ summary: StrikeSummary | null }> = ({ summary }) => {
   const n = summary?.activeCount ?? 0;
+  // Current rung: a paused listing stays on "Paused" even if a strike has since expired.
+  const lvl = summary ? (summary.hidden ? 3 : Math.min(summary.level, 3)) : 0;
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     if (typeof window !== 'undefined' && window.location.hash === '#strikes') {
@@ -98,19 +100,33 @@ export const StrikeRecord: React.FC<{ summary: StrikeSummary | null }> = ({ summ
       <div className="card-head">
         <div>
           <h2 id="strike-record-h">Your record</h2>
-          <p className="sub">Strikes come from upheld customer reports and each one disappears after 90 days.</p>
+          <p className="sub">Strikes come from customer reports that an admin upholds. Each one disappears after 90 days.</p>
         </div>
         <StrikeDots count={n} />
       </div>
-      <ol className="strike-ladder">
-        {LEVELS.map((l, i) => (
-          <li key={l.title} className={`${i === Math.min(n, 3) ? 'is-now' : ''} lvl-${i}`}>
-            <span className="num">{i === 0 ? '0' : i} strike{i === 1 ? '' : 's'}</span>
-            <b>{i === 2 ? 'Express off · 30 days' : i === 3 ? 'Paused · 7 days' : l.title}</b>
-          </li>
-        ))}
-      </ol>
-      <p className="note">{summary ? levelLine(summary) : 'Loading…'}</p>
+      {summary ? (
+        <div className="strike-status">
+          <div className="strike-status-big">
+            You have {n} strike{n === 1 ? '' : 's'}
+            <span className={`strike-badge lvl-${lvl}`}>{LEVELS[lvl].title}</span>
+          </div>
+          <p className="note">{levelLine(summary)}</p>
+        </div>
+      ) : (
+        <p className="note">Loading…</p>
+      )}
+      <details className="strike-howto">
+        <summary>How strikes work</summary>
+        <ol className="strike-ladder">
+          {LEVELS.map((l, i) => (
+            <li key={l.title} className={`${summary && i === lvl ? 'is-now' : ''} lvl-${i}`}>
+              <span className="num">{i === 0 ? '0' : i} strike{i === 1 ? '' : 's'}</span>
+              <b>{i === 2 ? 'Express off · 30 days' : i === 3 ? 'Paused · 7 days' : l.title}</b>
+              {summary && i === lvl ? <em className="strike-here">You are here</em> : null}
+            </li>
+          ))}
+        </ol>
+      </details>
       {summary && summary.strikes.length > 0 && (
         <ul className="strike-list">
           {summary.strikes.map((s) => (

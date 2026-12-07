@@ -106,8 +106,9 @@ export const ProviderAnalyticsDashboard: React.FC<ProviderAnalyticsDashboardProp
       accepted,
       liveRating,
       liveRatingCount,
-      keptWoW: analytics.weekOverWeek(earnings.map((w) => w.net)),
-      acceptedWoW: analytics.weekOverWeek(stats.weeklyErrands.map((w) => w.count)),
+      // Rolling last 7 days vs the 7 before, so Monday never shows a fake -100%.
+      keptWoW: analytics.rollingChange(stats.rolling7?.kept),
+      acceptedWoW: analytics.rollingChange(stats.rolling7?.accepted),
       perErrand: accepted ? Math.round(kept / accepted) : 0,
     };
   }, [stats, rating, ratingCount]);
@@ -192,7 +193,7 @@ export const ProviderAnalyticsDashboard: React.FC<ProviderAnalyticsDashboardProp
           icon="jobs"
           value={formatInt(view.accepted)}
           delta={view.acceptedWoW}
-          note="vs previous week"
+          note={view.acceptedWoW == null ? undefined : 'last 7 days vs 7 before'}
         />
         <KpiTile
           label={`You kept · ${lowerBadge}`}

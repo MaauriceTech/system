@@ -270,6 +270,32 @@ export function averageFromDistribution(
 }
 
 /** Percent change between the latest week and the one before; null when not meaningful. */
+/** Last 7 days vs the 7 days before. Rolling, so a half-finished calendar week never reads as a slump. */
+export interface RollingPair {
+  current: number;
+  previous: number;
+}
+
+export function rolling7(now: Date, rows: readonly { at: string | Date | undefined; value: number }[]): RollingPair {
+  const nowMs = now.getTime();
+  let current = 0;
+  let previous = 0;
+  for (const row of rows) {
+    if (!row.at) continue;
+    const age = nowMs - new Date(row.at).getTime();
+    if (!Number.isFinite(age) || age < 0) continue;
+    if (age < 7 * DAY_MS) current += Number(row.value) || 0;
+    else if (age < 14 * DAY_MS) previous += Number(row.value) || 0;
+  }
+  return { current, previous };
+}
+
+/** % change of a rolling pair; null when there is nothing to compare against. */
+export function rollingChange(pair: RollingPair | undefined | null): number | null {
+  if (!pair || !pair.previous) return null;
+  return Math.round(((pair.current - pair.previous) / pair.previous) * 100);
+}
+
 export function weekOverWeek(values: readonly number[]): number | null {
   if (values.length < 2) return null;
   const cur = values[values.length - 1]!;

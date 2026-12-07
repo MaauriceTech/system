@@ -14,6 +14,8 @@ const weeks = (n: number) =>
 
 function adminFixture(n = 3): AdminStats {
   return {
+    // Arrows use the rolling last 7 days vs the 7 before, not the calendar weeks below.
+    rolling7: { errands: { current: 3, previous: 4 }, commission: { current: 40, previous: 20 } },
     totalErrands: 10,
     totalProviders: 3,
     totalCustomers: 6,
@@ -174,7 +176,8 @@ describe('AdminAnalyticsDashboard', () => {
     expect(within(kpis).getByText('Total errands')).toBeInTheDocument();
     expect(within(kpis).getByText('4.3 / 5')).toBeInTheDocument(); // (3+4+5+5)/4 = 4.25 -> 4.3
     expect(kpis).toHaveTextContent('KES70'); // 10 + 20 + 40 accrued (small KES prefix + value)
-    expect(within(kpis).getByText('▲ 100%')).toBeInTheDocument(); // commission 20 -> 40
+    expect(within(kpis).getByText('▲ 100%')).toBeInTheDocument(); // commission 20 -> 40 (rolling 7 days)
+    expect(within(kpis).getByText('▼ 25%')).toBeInTheDocument(); // errands 4 -> 3 (rolling 7 days)
 
     // Status: every lifecycle status with its share
     const status = tableFor('Errands by status');

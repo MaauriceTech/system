@@ -1574,6 +1574,18 @@ function buildAdminAnalytics(weeks = analytics.DEFAULT_STATS_WEEKS) {
     }),
     weeklyErrands: analytics.weeklyVolume(weekStarts, store.errands),
     weeklyRatings: analytics.weeklyRatings(weekStarts, store.ratings),
+    rolling7: {
+      errands: analytics.rolling7(clock.now(), store.errands.map((e) => ({ at: e.createdAt, value: 1 }))),
+      commission: analytics.rolling7(
+        clock.now(),
+        store.transactions.length
+          ? store.transactions.map((t) => ({ at: t.createdAt, value: t.commissionAmount }))
+          : confirmed.map((e) => ({
+              at: e.completedAt || e.createdAt,
+              value: e.commissionAmount ?? Math.floor((e.serviceFee + 5) / 10),
+            })),
+      ),
+    },
   };
 }
 
@@ -1606,6 +1618,17 @@ function buildProviderAnalytics(providerId: string | undefined, weeks = analytic
       weekStarts,
       store.ratings.filter((r) => r.providerId === providerId),
     ),
+    // Same rows as the weekly series above, so the arrows match the charts.
+    rolling7: {
+      accepted: analytics.rolling7(clock.now(), taken.map((e) => ({ at: e.createdAt, value: 1 }))),
+      kept: analytics.rolling7(
+        clock.now(),
+        confirmed.map((e) => ({
+          at: e.completedAt || e.createdAt,
+          value: e.serviceFee - (e.commissionAmount ?? Math.floor((e.serviceFee + 5) / 10)),
+        })),
+      ),
+    },
   };
 }
 
@@ -2283,6 +2306,7 @@ const liveApi = {
       commissionPerWeek?: RawWeeklyCommission[];
       ratingsPerWeek?: RawWeeklyRating[];
       responseRate?: { answered: number; received: number; rate: number | null };
+      rolling7?: ProviderStats['rolling7'];
     }>(`/provider/stats${statsQueryString(query)}`);
 
     let profile = useAppStore.getState().profiles.find((p) => p.userId === useAppStore.getState().currentSession?.user.id);
@@ -2347,6 +2371,7 @@ const liveApi = {
       weeklyCommission: raw.commissionPerWeek ? mapWeeklyCommission(raw.commissionPerWeek) : undefined,
       weeklyRatings: raw.ratingsPerWeek ? mapWeeklyRatings(raw.ratingsPerWeek) : undefined,
       responseRate: raw.responseRate,
+      rolling7: raw.rolling7,
     };
   },
 
@@ -2715,6 +2740,7 @@ const liveApi = {
       range?: { weeks: number; from: string; to: string };
       errandsPerWeek?: Array<{ weekStart: string; count: number; open: number; done: number; closed: number }>;
       ratingsPerWeek?: RawWeeklyRating[];
+      rolling7?: AdminStats['rolling7'];
     }>(`/admin/stats${statsQueryString(query)}`);
 
     const totalErrands = raw.totals?.errands ?? raw.totalErrands ?? 0;
@@ -2777,6 +2803,7 @@ const liveApi = {
         closed: w.closed,
       })),
       weeklyRatings: raw.ratingsPerWeek ? mapWeeklyRatings(raw.ratingsPerWeek) : undefined,
+      rolling7: raw.rolling7,
     };
   },
 };

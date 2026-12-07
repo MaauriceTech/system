@@ -149,6 +149,22 @@ describe('Dashboard analytics rules', () => {
     expect(analytics.weekOverWeek([0, 3])).toBeNull();
     expect(analytics.weekOverWeek([3])).toBeNull();
   });
+
+  it('rolling 7-day change ignores the half-finished calendar week', () => {
+    const now = new Date('2026-12-02T09:00:00.000Z'); // Wednesday, nothing yet this calendar week
+    const pair = analytics.rolling7(now, [
+      { at: '2026-11-30T07:00:00.000Z', value: 3 }, // 2 days ago -> current
+      { at: '2026-11-24T07:00:00.000Z', value: 2 }, // 8 days ago -> previous
+      { at: '2026-11-20T07:00:00.000Z', value: 2 }, // 12 days ago -> previous
+      { at: '2026-11-10T07:00:00.000Z', value: 9 }, // too old
+      { at: undefined, value: 5 },
+    ]);
+    expect(pair).toEqual({ current: 3, previous: 4 });
+    expect(analytics.rollingChange(pair)).toBe(-25);
+    expect(analytics.rollingChange({ current: 6, previous: 3 })).toBe(100);
+    expect(analytics.rollingChange({ current: 2, previous: 0 })).toBeNull();
+    expect(analytics.rollingChange(undefined)).toBeNull();
+  });
 });
 
 describe('In-browser stats API mirrors the backend dashboard payload', () => {
