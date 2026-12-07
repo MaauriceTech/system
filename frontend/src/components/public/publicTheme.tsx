@@ -1,6 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { syncThemeFavicon } from '../../utils/themeFavicon';
+import { THEME_PICKER_VISIBLE } from '../../theme/themeLock';
 import {
   PUBLIC_DEFAULT_THEME,
   THEME_CATALOG,
@@ -30,6 +31,7 @@ export function usePublicTheme(): {
   setThemeId: (id: PublicThemeId) => void;
 } {
   const [themeId, setThemeState] = useState<PublicThemeId>(() => {
+    if (!THEME_PICKER_VISIBLE) return PUBLIC_DEFAULT_THEME;
     try {
       const fromUrl = new URLSearchParams(window.location.search).get('theme');
       if (fromUrl) return resolvePublicTheme(fromUrl).id;
@@ -156,6 +158,8 @@ export const PublicThemePicker: React.FC<{
       document.removeEventListener('keydown', onKey);
     };
   }, []);
+
+  if (!THEME_PICKER_VISIBLE) return null;
 
   return (
     <details className="pub-theme-picker" ref={detailsRef}>

@@ -183,8 +183,10 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
     });
   });
 
-  it('scopes workspace CSS attributes on mount, switches themes, and cleans up on unmount', async () => {
+  it('scopes workspace CSS attributes on mount, locks Cornflower Field while the picker is hidden, and cleans up on unmount', async () => {
     useAppStore.getState().setSession({ user: customer, token: 'tok_cust' });
+    // A theme saved before the picker was hidden must not win over the primary theme.
+    window.localStorage.setItem('nyeri-workspace-theme', 'flamingo-wine');
 
     const { unmount } = render(
       <MemoryRouter initialEntries={['/home']}>
@@ -195,94 +197,18 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
     );
 
     expect(document.documentElement.getAttribute('data-nec-workspace')).toBe('true');
-    expect(document.documentElement.getAttribute('data-theme')).toBe('flamingo-wine');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('cornflower-field');
 
     await waitFor(() => {
       expect(screen.getByText(/John/i)).toBeInTheDocument();
     });
 
-    const themeTrigger = document.getElementById('theme-trigger') as HTMLElement;
-    expect(themeTrigger).toBeTruthy();
-    fireEvent.click(themeTrigger);
-    await waitFor(() => {
-      expect(document.querySelectorAll('[data-theme-choice]').length).toBe(41);
-    });
-
-    // Retired themes (all earlier sets, including Flamingo Noir) are gone
-    for (const oldTheme of [
-      'midnight',
-      'flamingo-noir',
-      'sage-linen',
-      'mauve-dusk',
-      'mint-noir',
-      'nairobi-night',
-      'savanna-sunset',
-      'nyeri-coffee',
-      'aberdare-mist',
-      'graphite-signal',
-      'maasai-shuka',
-      'obsidian-amber',
-      'mt-kenya-dawn',
-      'tea-estate',
-      'kitenge-indigo',
-      'paper-ink',
-      'porcelain-teal',
-    ]) {
-      expect(document.querySelector(`[data-theme-choice="${oldTheme}"]`)).toBeNull();
-    }
-
-    // 41 themes: 14 true black (10 all-black) + 5 soft dark + 12 white (10 all-white) + 10 black & white
-    expect(document.querySelectorAll('[data-theme-choice]').length).toBe(41);
-    for (const nextTheme of [
-      'flamingo-wine',
-      'volt-noir',
-      'ember-noir',
-      'jade-gold',
-      'ice-tangerine',
-      'mint-coral',
-      'silver-crimson',
-      'rose-teal',
-      'sky-fuchsia',
-      'lilac-orange',
-      'lime-violet',
-      'sand-sky',
-      'gold-emerald',
-      'aqua-rose',
-      'midnight-saffron',
-      'plum-mint',
-      'pine-coral',
-      'kahawa-cyan',
-      'lagoon-magenta',
-      'navy-tangerine',
-      'emerald-coral',
-      'graphite-crimson',
-      'wine-teal',
-      'cobalt-fuchsia',
-      'plum-orange',
-      'indigo-emerald',
-      'cocoa-sky',
-      'slate-violet',
-      'pine-rose',
-      'mono-tangerine',
-      'mono-crimson',
-      'mono-emerald',
-      'mono-cobalt',
-      'mono-violet',
-      'mono-fuchsia',
-      'mono-teal',
-      'mono-amber',
-      'mono-rose',
-      'mono-sky',
-      'cornflower-field',
-      'paper-slate',
-    ]) {
-      const btn = document.querySelector(`[data-theme-choice="${nextTheme}"]`) as HTMLButtonElement;
-      expect(btn).toBeTruthy();
-      fireEvent.click(btn);
-      expect(document.documentElement.getAttribute('data-theme')).toBe(nextTheme);
-    }
+    // Themes button is hidden for now; no theme choices are reachable.
+    expect(document.getElementById('theme-trigger')).toBeNull();
+    expect(document.querySelectorAll('[data-theme-choice]').length).toBe(0);
 
     unmount();
+    window.localStorage.removeItem('nyeri-workspace-theme');
     expect(document.documentElement.hasAttribute('data-nec-workspace')).toBe(false);
     expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
   });

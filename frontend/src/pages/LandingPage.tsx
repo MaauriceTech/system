@@ -48,8 +48,8 @@ export const LandingPage: React.FC = () => {
 
       <main>
         {/* 1. Photo hero: a full-width photo card with the headline over the dark left side */}
-        <section className="pub-hero pub-hero--photo pt-[76px] pb-8 sm:pt-[86px] sm:pb-10">
-          <div className="relative z-10 max-w-7xl 2xl:max-w-[1400px] mx-auto px-3 sm:px-6 lg:px-10">
+        <section className="pub-hero pub-hero--photo pt-16 sm:pt-[70px]">
+          <div className="relative z-10">
             <div className="pub-photo-hero">
               <img
                 src="/images/hero-handover-wide.jpg"
@@ -60,7 +60,7 @@ export const LandingPage: React.FC = () => {
               />
               <div aria-hidden="true" className="pub-photo-hero-shade" />
 
-              <div className="pub-photo-hero-body">
+              <div className="pub-photo-hero-body max-w-7xl 2xl:max-w-[1400px] mx-auto">
                 <div className="max-w-[600px]">
                   <span
                     className="pub-photo-hero-eyebrow pub-hero-enter"

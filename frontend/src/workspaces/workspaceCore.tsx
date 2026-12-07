@@ -11,6 +11,7 @@ import {
 } from '../theme/themeCatalog';
 import { mockApi } from '../services/mockApi';
 import { syncThemeFavicon } from '../utils/themeFavicon';
+import { THEME_PICKER_VISIBLE } from '../theme/themeLock';
 import {
   AppError,
   Errand,
@@ -433,6 +434,7 @@ export function useWorkspaceTheme(): {
   setThemeId: (id: WorkspaceThemeId) => void;
 } {
   const [themeId, setThemeState] = useState<WorkspaceThemeId>(() => {
+    if (!THEME_PICKER_VISIBLE) return WORKSPACE_DEFAULT_THEME;
     try {
       const fromUrl = new URLSearchParams(window.location.search).get('theme');
       if (fromUrl) return resolveTheme(fromUrl).id;
@@ -1361,6 +1363,8 @@ export const ThemePickerDropdown: React.FC<{
       document.removeEventListener('keydown', onKey);
     };
   }, []);
+
+  if (!THEME_PICKER_VISIBLE) return null;
 
   return (
     <details

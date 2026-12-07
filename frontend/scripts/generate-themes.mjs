@@ -124,8 +124,8 @@ const THEMES = [
   },
 ];
 
-const WORKSPACE_DEFAULT = 'flamingo-wine';
-const PUBLIC_DEFAULT = 'flamingo-wine';
+const WORKSPACE_DEFAULT = 'cornflower-field';
+const PUBLIC_DEFAULT = 'cornflower-field';
 
 // The 14 themes replaced by the 60 / 30 / 10 set → their closest successor.
 const RETIRED = {

@@ -56,8 +56,8 @@ export const THEME_CATALOG = [
 
 export type ThemeId = (typeof THEME_CATALOG)[number]['id'];
 
-export const WORKSPACE_DEFAULT_THEME: ThemeId = 'flamingo-wine';
-export const PUBLIC_DEFAULT_THEME: ThemeId = 'flamingo-wine';
+export const WORKSPACE_DEFAULT_THEME: ThemeId = 'cornflower-field';
+export const PUBLIC_DEFAULT_THEME: ThemeId = 'cornflower-field';
 
 /** Retired theme ids mapped to their closest replacement, so saved choices still resolve. */
 export const LEGACY_THEME_IDS: Readonly<Record<string, ThemeId>> = {

@@ -52,7 +52,6 @@ html[data-nec-workspace="true"] {
    Each theme = one colour family: primary plus tones of it (accent, chart series). */
 
 /* Flamingo Wine — True black, deep wine & flamingo */
-html[data-nec-workspace="true"],
 html[data-nec-workspace="true"][data-theme="flamingo-wine"],
 html[data-nec-workspace="true"] .theme-swatch[data-sample="flamingo-wine"] {
   color-scheme: dark;
@@ -2276,6 +2275,7 @@ html[data-nec-workspace="true"] .theme-swatch[data-sample="mono-sky"] {
 }
 
 /* Cornflower Field — Periwinkle paper, cornflower & sky */
+html[data-nec-workspace="true"],
 html[data-nec-workspace="true"][data-theme="cornflower-field"],
 html[data-nec-workspace="true"] .theme-swatch[data-sample="cornflower-field"] {
   color-scheme: light;
