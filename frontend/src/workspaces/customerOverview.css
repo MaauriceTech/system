@@ -1,8 +1,8 @@
 /* Customer Overview: calm single column (prefix ow-). Colours come from the active theme. */
 html[data-nec-workspace='true'] .ow {
   --ow-serif: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
-  max-width: 880px;
-  margin: 0 auto;
+  /* Full width of the content area, so its edges line up with the top bar like every other page. */
+  width: 100%;
   display: flex;
   flex-direction: column;
   gap: 30px;

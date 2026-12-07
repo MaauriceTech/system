@@ -1589,6 +1589,225 @@ html[data-nec-public="true"] body {
   animation: pubMediaIn 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.14s backwards;
 }
 
+/* Photo hero (home): one wide photo card, headline over the darker left side, service chips
+   bottom-left and the place pill bottom-right. The photo is always dark, so the text is white
+   in every theme; the main button and the active chip use the theme's main colour. */
+.pub-photo-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 28px;
+  min-height: clamp(560px, 46vw, 660px);
+  background: #141416;
+  box-shadow: 0 24px 60px rgba(10, 10, 12, 0.18);
+  animation: pubMediaIn 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.05s backwards;
+}
+.pub-photo-hero-img {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 62% center;
+}
+.pub-photo-hero-shade {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, rgba(12, 12, 14, 0.8) 0%, rgba(12, 12, 14, 0.58) 34%, rgba(12, 12, 14, 0.14) 58%, rgba(12, 12, 14, 0) 72%),
+    linear-gradient(0deg, rgba(12, 12, 14, 0.5) 0%, rgba(12, 12, 14, 0) 30%);
+}
+.pub-photo-hero-body {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  min-height: inherit;
+  padding: clamp(28px, 4vw, 52px) clamp(22px, 3.2vw, 44px) clamp(18px, 2vw, 26px);
+}
+.pub-photo-hero-body > :first-child {
+  margin-block: auto;
+}
+.pub-photo-hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fff;
+}
+.pub-photo-hero-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--pub-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pub-primary) 32%, transparent);
+}
+.pub-photo-hero-cta {
+  min-height: 46px;
+  gap: 8px;
+  padding: 6px 22px;
+  font-size: 15px;
+}
+.pub-photo-hero-ghost {
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 6px 22px;
+  border-radius: 999px;
+  background: rgba(12, 12, 14, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  backdrop-filter: blur(6px);
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+.pub-photo-hero-ghost:hover {
+  background: rgba(12, 12, 14, 0.8);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+.pub-photo-hero-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pub-photo-hero-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 16px;
+  background: rgba(12, 12, 14, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(8px);
+}
+.pub-photo-hero-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 11px;
+  background: #fff;
+  color: #15171a;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+.pub-photo-hero-chip.is-active {
+  background: var(--pub-primary);
+  color: var(--pub-primary-ink);
+}
+.pub-photo-hero-place {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: rgba(20, 20, 22, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.pub-photo-hero a:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+/* Small laptops: the card is too narrow for text and people side by side on one
+   full-width photo, so the photo sits in the right part of the card and fades into the dark
+   left side where the text is. Both people stay fully in view. */
+@media (min-width: 1100px) and (max-width: 1199px) {
+  .pub-photo-hero {
+    background: #121214;
+  }
+  .pub-photo-hero-img {
+    left: auto;
+    width: 64%;
+    object-position: 92% center;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 34%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 34%);
+  }
+  .pub-photo-hero-shade {
+    background: linear-gradient(0deg, rgba(12, 12, 14, 0.45) 0%, rgba(12, 12, 14, 0) 30%);
+  }
+}
+/* Phones and tablets: there is no room beside the text, so the text, buttons and chips
+   sit on the dark top part and the photo shows below them with the people in view. */
+@media (max-width: 1099px) {
+  .pub-photo-hero {
+    border-radius: 22px;
+    min-height: 0;
+  }
+  .pub-photo-hero-img {
+    top: auto;
+    height: 270px;
+    object-position: 90% 40%;
+  }
+  .pub-photo-hero-shade {
+    background: linear-gradient(180deg, #141416 0%, #141416 calc(100% - 290px), rgba(20, 20, 22, 0.55) calc(100% - 220px), rgba(20, 20, 22, 0) calc(100% - 130px), rgba(20, 20, 22, 0.35) 100%);
+  }
+  .pub-photo-hero-body {
+    gap: 24px;
+    padding: 28px 18px 284px;
+  }
+  .pub-photo-hero-chips {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+  .pub-photo-hero-chip {
+    padding: 6px 10px;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.25;
+  }
+  .pub-photo-hero-place {
+    position: absolute;
+    left: 14px;
+    bottom: 14px;
+    max-width: calc(100% - 28px);
+  }
+}
+
+/* Tablets: same stacked layout as phones, with a taller photo. */
+@media (min-width: 768px) and (max-width: 1099px) {
+  .pub-photo-hero-img {
+    height: 400px;
+    object-position: 80% 40%;
+  }
+  .pub-photo-hero-shade {
+    background: linear-gradient(180deg, #141416 0%, #141416 calc(100% - 420px), rgba(20, 20, 22, 0.55) calc(100% - 340px), rgba(20, 20, 22, 0) calc(100% - 230px), rgba(20, 20, 22, 0.35) 100%);
+  }
+  .pub-photo-hero-body {
+    padding: 40px 40px 414px;
+  }
+  .pub-photo-hero-chips {
+    display: flex;
+    width: auto;
+  }
+  .pub-photo-hero-chip {
+    padding: 0 16px;
+    white-space: nowrap;
+  }
+  .pub-photo-hero-place {
+    left: 24px;
+    bottom: 22px;
+  }
+}
+
 .pub-media-float {
   background: color-mix(in srgb, var(--pub-surface-raised) 92%, var(--pub-canvas));
   backdrop-filter: blur(14px);
