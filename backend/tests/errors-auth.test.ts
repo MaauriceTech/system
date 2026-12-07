@@ -67,6 +67,15 @@ describe('error shape', () => {
     expect(res.body.error.code).toBe('VALIDATION_FAILED');
   });
 
+  it('returns 413 PAYLOAD_TOO_LARGE for a body over the 100 KB limit', async () => {
+    const res = await request(app)
+      .post('/api/echo')
+      .send({ name: 'x'.repeat(200 * 1024) });
+    expect(res.status).toBe(413);
+    expect(res.body.error.code).toBe('PAYLOAD_TOO_LARGE');
+    expect(res.body.error.message).toMatch(/too large/i);
+  });
+
   it('hides internals on unexpected errors', async () => {
     const res = await request(app).get('/api/boom');
     expect(res.status).toBe(500);
