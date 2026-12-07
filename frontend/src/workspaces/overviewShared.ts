@@ -28,6 +28,16 @@ export const greetingFor = (date: Date) => {
   return h < 12 ? 'Habari ya asubuhi' : h < 16 ? 'Habari ya mchana' : 'Habari ya jioni';
 };
 
+/** Which hero drawing fits the time of day in Nyeri. */
+export type HeroArt = 'sunrise' | 'day' | 'evening' | 'night';
+export const heroArtFor = (date: Date): HeroArt => {
+  const h = Number(hourFmt.format(date)) % 24;
+  if (h >= 6 && h < 12) return 'sunrise';
+  if (h >= 12 && h < 18) return 'day';
+  if (h === 18) return 'evening';
+  return 'night';
+};
+
 /** "Today" / "Tomorrow" (Nairobi time) for a timestamp, otherwise null. */
 export const dayTagFor = (iso: string, now: Date) => {
   const ymd = ymdFmt.format(new Date(iso));
