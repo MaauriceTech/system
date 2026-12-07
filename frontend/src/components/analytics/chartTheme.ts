@@ -5,7 +5,7 @@ import { useTextScale } from '../../lib/textSize';
  *
  * Every colour is a CSS custom property from workspaces/workspace.css, so the charts
  * follow whichever workspace theme the user picked. All series are tones (lighter/deeper
- * shades) of the theme's single colour — no fixed green/amber/red — so nothing clashes.
+ * shades) of the theme's single colour - no fixed green/amber/red - so nothing clashes.
  */
 import type { ErrandStatus, StatusGroup } from '../../types';
 

@@ -1385,7 +1385,7 @@
                             </td>
                             <td className="td num text-right">
                               {p.owed === 0 ? (
-                                <span className="ink-3">—</span>
+                                <span className="ink-3">-</span>
                               ) : (
                                 <span
                                   className={

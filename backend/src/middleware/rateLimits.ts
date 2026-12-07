@@ -132,7 +132,7 @@ export function createAuthRateLimiters(options: AuthRateLimitOptions = {}) {
 
 /**
  * Parses TRUST_PROXY. Default 1 = one reverse proxy in front (nginx, a hosting platform or a
- * tunnel) — only then is X-Forwarded-For trustworthy. Set `false` when the backend is exposed
+ * tunnel) - only then is X-Forwarded-For trustworthy. Set `false` when the backend is exposed
  * directly, otherwise clients could fake their IP and dodge the per-IP limits.
  */
 export function parseTrustProxy(value: string | undefined): boolean | number | string {

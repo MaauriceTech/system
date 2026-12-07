@@ -5,7 +5,7 @@ import {
   LazyAdminAnalyticsDashboard,
   LazyCommissionTrendChart,
 } from '../components/analytics/LazyDashboards';
-import { Sparkline } from '../components/analytics/Sparkline';
+import { WeeklyTrendChart } from '../components/analytics/WeeklyTrendChart';
 import { lastNWeekStarts, weeklyVolume } from '../services/rules/analytics';
 import { mockApi } from '../services/mockApi';
 import { realtime } from '../services/realtime';
@@ -1316,7 +1316,7 @@ export const AdminWorkspace: React.FC = () => {
         .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
         .slice(0, 6);
 
-      // Compact trend teaser linking to the Insights page (no chart library needed here).
+      // Trends card: 8-week line chart + 7-day stats, linking to the Insights page (no chart library here).
       const trendWeeks = weeklyVolume(lastNWeekStarts(new Date(), 8), errands);
       const trendCounts = trendWeeks.map((w) => w.count);
       // Rolling 7-day window so a partly-elapsed calendar week never reads as a slump.
@@ -1423,43 +1423,50 @@ export const AdminWorkspace: React.FC = () => {
             </div>
           </div>
 
-          <section className="card an-teaser" aria-labelledby="h-trends">
-            <div className="an-teaser-copy">
-              <span className="an-teaser-icon" aria-hidden="true">
-                <Icon name="trend" />
-              </span>
-              <div>
-                <h2 id="h-trends">Trends</h2>
-                <p className="sub">
-                  <strong>{fmt.n.format(thisWeek)}</strong> errands in the last 7 days
-                  {trendChange === null ? null : (
-                    <span
-                      className={`an-delta ${
-                        trendChange > 0 ? 'an-delta-up' : trendChange < 0 ? 'an-delta-down' : 'an-delta-flat'
-                      }`}
-                    >
-                      {trendChange >= 0 ? '▲' : '▼'} {Math.abs(Math.round(trendChange))}% vs previous 7
-                      days
-                    </span>
-                  )}
-                  <span className="an-teaser-dim">
-                    {' '}
-                    · {fmt.n.format(confirmedThisWeek)} confirmed
-                  </span>
-                </p>
+          <section className="card an-trends" aria-labelledby="h-trends">
+            <div className="an-trends-head">
+              <div className="an-trends-title">
+                <span className="an-teaser-icon" aria-hidden="true">
+                  <Icon name="trend" />
+                </span>
+                <div>
+                  <h2 id="h-trends">Trends</h2>
+                  <p className="sub">Errands per week, last 8 weeks</p>
+                </div>
               </div>
+              <button type="button" className="btn btn-sm" onClick={() => navigate('/admin/insights')}>
+                View insights <Icon name="arrow" />
+              </button>
             </div>
-            <Sparkline
-              values={trendCounts}
-              label={`Errands per week, last 8 weeks: ${trendCounts.join(', ')}`}
-            />
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => navigate('/admin/insights')}
-            >
-              View insights <Icon name="arrow" />
-            </button>
+            <div className="an-trends-body">
+              <div className="an-trends-stats">
+                <div className="an-trends-stat">
+                  <div className="an-trends-stat-label">Errands · last 7 days</div>
+                  <div className="an-trends-stat-value">
+                    <b>{fmt.n.format(thisWeek)}</b>
+                    {trendChange === null ? null : (
+                      <span
+                        className={`an-delta ${
+                          trendChange > 0 ? 'an-delta-up' : trendChange < 0 ? 'an-delta-down' : 'an-delta-flat'
+                        }`}
+                      >
+                        {trendChange >= 0 ? '▲' : '▼'} {Math.abs(Math.round(trendChange))}% vs previous week
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="an-trends-stat">
+                  <div className="an-trends-stat-label">Confirmed · last 7 days</div>
+                  <div className="an-trends-stat-value">
+                    <b>{fmt.n.format(confirmedThisWeek)}</b>
+                  </div>
+                </div>
+              </div>
+              <WeeklyTrendChart
+                values={trendCounts}
+                label={`Errands per week, last 8 weeks: ${trendCounts.join(', ')}`}
+              />
+            </div>
           </section>
 
           <div className="one-col">

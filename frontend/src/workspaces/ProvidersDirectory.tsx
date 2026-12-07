@@ -148,7 +148,7 @@ export const ProvidersDirectory: React.FC<Props> = ({
             Providers
           </h1>
           <p className="masthead-sub">
-            Find a trusted runner in Nyeri — compare ratings, fees and who is
+            Find a trusted runner in Nyeri - compare ratings, fees and who is
             online right now.
           </p>
           {all.length > 0 && (
@@ -261,7 +261,7 @@ export const ProvidersDirectory: React.FC<Props> = ({
         </div>
       </section>
 
-      {/* Saved runners — quick rebook */}
+      {/* Saved runners - quick rebook */}
       {saved.length > 0 && cat !== "saved" && (
         <section className="pv-saved" aria-labelledby="pv-saved-h">
           <div className="pv-section-head">
