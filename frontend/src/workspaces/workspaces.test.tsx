@@ -884,7 +884,7 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
       expect(screen.getAllByText(/Samuel Kariuki/i).length).toBeGreaterThan(0);
       expect(screen.queryByText(/Grace Wanjiku/i)).toBeNull();
       expect(
-        document.querySelector('.pv-ava img.profile-avatar-img[src="https://cdn.example.com/samuel-avatar.jpg"]'),
+        document.querySelector('.pc-cover img.pc-photo[src="https://cdn.example.com/samuel-avatar.jpg"]'),
       ).toBeTruthy();
     });
 
