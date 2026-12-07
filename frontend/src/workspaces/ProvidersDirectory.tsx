@@ -16,7 +16,7 @@ const CATS: Array<[Cat, string]> = [
   ['saved', 'Saved'],
   ['Shopping', 'Shopping'],
   ['Delivery', 'Delivery'],
-  ['Document collection', 'Documents'],
+  ['Document collection', 'Document collection'],
   ['Queueing', 'Queueing'],
 ];
 const SORTS: Array<[Sort, string]> = [
@@ -25,8 +25,6 @@ const SORTS: Array<[Sort, string]> = [
   ['fee', 'Lowest fee'],
   ['errands', 'Most errands'],
 ];
-
-const serviceLabel = (s: string) => (s === 'Document collection' ? 'Documents' : s);
 
 /** Most common value: the "standard" price, so cards only mention fees that differ from it. */
 const modeOf = (values: number[]) => {
@@ -236,7 +234,7 @@ export const ProvidersDirectory: React.FC<Props> = ({
                 <span className="pv-saved-copy">
                   <b>{p.name}</b>
                   <small>
-                    {serviceLabel(p.serviceType)} · {p.isAvailable ? 'Online' : 'Offline'}
+                    {p.serviceType} · {p.isAvailable ? 'Online' : 'Offline'}
                   </small>
                 </span>
                 <button type="button" className="btn btn-sm" onClick={() => request(p)}>
@@ -325,7 +323,7 @@ export const ProvidersDirectory: React.FC<Props> = ({
                         )}
                       </div>
                       <div className="pv-where">
-                        {serviceLabel(p.serviceType)} · {p.area}
+                        {p.serviceType} · {p.area}
                       </div>
                     </div>
                     <button
@@ -439,7 +437,7 @@ export const ProvidersDirectory: React.FC<Props> = ({
                           )}
                         </b>
                         <small>
-                          {serviceLabel(p.serviceType)} · {p.isAvailable ? 'Online' : 'Offline'}
+                          {p.serviceType} · {p.isAvailable ? 'Online' : 'Offline'}
                           {p.expressEligible && p.acceptsExpress ? ' · Express' : ''}
                         </small>
                       </span>

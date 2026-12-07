@@ -148,7 +148,7 @@ export const LandingPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 sm:gap-6">
               {SERVICE_OVERVIEW_CARDS.map((card, idx) => (
                 <Link
                   key={card.id}
@@ -167,7 +167,7 @@ export const LandingPage: React.FC = () => {
                   </div>
                   <div className="p-5 flex-1 flex flex-col justify-between">
                     <div>
-                      <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2.5">
+                      <div className="flex flex-col items-start gap-2 mb-3">
                         <h3 className="text-lg font-bold pub-ink">{card.title}</h3>
                         <span className="pub-pill text-xs font-bold px-2.5 py-1 rounded-full whitespace-nowrap">
                           {card.fee}

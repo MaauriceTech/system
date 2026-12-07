@@ -46,7 +46,7 @@ describe('Public Pages Suite & LandingPage (T-2.2)', () => {
     renderLanding();
     expect(screen.getByRole('heading', { name: 'Shopping' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Delivery' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Documents' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Document collection' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Queueing' })).toBeInTheDocument();
   });
 

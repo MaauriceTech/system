@@ -53,7 +53,7 @@ export const SERVICE_OVERVIEW_CARDS: readonly ServiceOverviewCard[] = [
   },
   {
     id: 'documents',
-    title: 'Documents',
+    title: 'Document collection',
     fee: 'KES 350–500',
     desc: 'Town Hall permits, lands registry searches, school transcripts, and stamped court copies.',
     ctaLabel: 'View document guide →',
@@ -205,7 +205,7 @@ export const SAFEGUARDS = [
   {
     num: '2',
     title: 'Zone & service matched',
-    desc: 'Browse strictly by Shopping, Delivery, Documents, or Queueing across Nyeri - only active local runners appear.',
+    desc: 'Browse strictly by Shopping, Delivery, Document collection, or Queueing across Nyeri - only active local runners appear.',
   },
   {
     num: '3',
