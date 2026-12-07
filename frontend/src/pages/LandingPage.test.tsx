@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { BrowserRouter } from 'react-router';
 import { LandingPage } from './LandingPage';
 import { ServicesPage } from './ServicesPage';
@@ -44,10 +44,28 @@ describe('Public Pages Suite & LandingPage (T-2.2)', () => {
 
   it('renders all four core services and places Explore all services link below', () => {
     renderLanding();
-    expect(screen.getByText('Shopping')).toBeInTheDocument();
-    expect(screen.getByText('Delivery')).toBeInTheDocument();
-    expect(screen.getByText('Documents')).toBeInTheDocument();
-    expect(screen.getByText('Queueing')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Shopping' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Delivery' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Document collection' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Queueing' })).toBeInTheDocument();
+  });
+
+  it('hero service buttons match the four services and open each on the Services page', () => {
+    renderLanding();
+    const nav = screen.getByRole('navigation', { name: /services/i });
+    const links = within(nav).getAllByRole('link');
+    expect(links.map((l) => l.textContent)).toEqual([
+      'Shopping',
+      'Delivery',
+      'Document collection',
+      'Queueing',
+    ]);
+    expect(links.map((l) => l.getAttribute('href'))).toEqual([
+      '/services#shopping',
+      '/services#delivery',
+      '/services#documents',
+      '/services#queueing',
+    ]);
     expect(screen.getByRole('link', { name: /Explore all services & tips/i })).toHaveAttribute(
       'href',
       '/services',

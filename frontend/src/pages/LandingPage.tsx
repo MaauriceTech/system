@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router';
+import { Bike, FileText, MapPin, ShoppingBag, Users } from 'lucide-react';
 import { PublicHeader } from '../components/layout/PublicHeader';
 import { PublicFooter } from '../components/public/PublicFooter';
 import { PublicStatsBar } from '../components/public/PublicStatsBar';
@@ -13,6 +14,14 @@ import {
   SERVICE_OVERVIEW_CARDS,
 } from '../data/publicContent';
 
+/* Hero chips: each opens that service on the Services page. */
+const HERO_CHIPS = [
+  { id: 'shopping', label: 'Shopping', Icon: ShoppingBag },
+  { id: 'delivery', label: 'Delivery', Icon: Bike },
+  { id: 'documents', label: 'Document collection', Icon: FileText },
+  { id: 'queueing', label: 'Queueing', Icon: Users },
+] as const;
+
 const SERVICE_IMAGES: Record<string, string> = {
   shopping: '/images/service-shopping.jpg',
   delivery: '/images/service-delivery.jpg',
@@ -21,6 +30,7 @@ const SERVICE_IMAGES: Record<string, string> = {
 };
 
 export const LandingPage: React.FC = () => {
+  const [activeChip, setActiveChip] = useState(0);
   const [journeyRole, setJourneyRole] = useState<'customer' | 'provider'>('customer');
   const [selectedZone, setSelectedZone] = useState<(typeof NYERI_ZONE_DETAILS)[number]['name']>(
     NYERI_ZONE_DETAILS[0].name,
@@ -37,124 +47,80 @@ export const LandingPage: React.FC = () => {
       <PublicHeader />
 
       <main>
-        {/* 1. Split Hero with Theme Aura & Staggered Entrance */}
-        <section className="pub-hero pt-24 pb-12 sm:pt-28 sm:pb-14 lg:pt-32 lg:pb-16">
-          <div className="relative z-10 max-w-7xl 2xl:max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10">
-            <div className="grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-12 lg:gap-16 items-center">
-              <div className="min-w-0">
-                <span
-                  className="pub-eyebrow pub-hero-enter mb-4"
-                  style={{ '--d': '0ms' } as React.CSSProperties}
-                >
-                  <span className="pub-brand-dot pub-pulse-dot !w-1.5 !h-1.5" aria-hidden="true" />
-                  <span>Nyeri CBD · Karatina · Ruringu · Kamakwa · Mukurweini · Othaya</span>
-                </span>
+        {/* 1. Photo hero: a full-width photo card with the headline over the dark left side */}
+        <section className="pub-hero pub-hero--photo pt-[76px] pb-8 sm:pt-[86px] sm:pb-10">
+          <div className="relative z-10 max-w-7xl 2xl:max-w-[1400px] mx-auto px-3 sm:px-6 lg:px-10">
+            <div className="pub-photo-hero">
+              <img
+                src="/images/hero-handover-wide.jpg"
+                srcSet="/images/hero-handover-wide-900.jpg 900w, /images/hero-handover-wide.jpg 1522w"
+                sizes="(max-width: 900px) 900px, 1522px"
+                alt="A Nyeri Errands runner handing a parcel to a customer on a Nyeri street"
+                className="pub-photo-hero-img"
+              />
+              <div aria-hidden="true" className="pub-photo-hero-shade" />
 
-                <h1
-                  className="pub-hero-enter text-[2.15rem] sm:text-5xl lg:text-[3.4rem] 2xl:text-[3.8rem] font-extrabold tracking-[-0.045em] leading-[1.06] mb-5 pub-ink"
-                  style={{ '--d': '80ms' } as React.CSSProperties}
-                >
-                  Where everyday errands across Nyeri get handled right.
-                </h1>
-
-                <p
-                  className="pub-hero-enter text-base sm:text-[17.5px] pub-ink-soft font-medium leading-relaxed max-w-[46ch] mb-7"
-                  style={{ '--d': '150ms' } as React.CSSProperties}
-                >
-                  Hire verified local runners for shopping, boda delivery, stamped documents, and
-                  queue standby - with clear upfront fees and direct settlement.
-                </p>
-
-                <div
-                  className="pub-hero-enter flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3.5"
-                  style={{ '--d': '220ms' } as React.CSSProperties}
-                >
-                  <Link
-                    to="/register?role=customer"
-                    className="group w-full sm:w-auto pub-btn-primary pub-btn-primary--badged text-base sm:text-[15px]"
+              <div className="pub-photo-hero-body">
+                <div className="max-w-[600px]">
+                  <span
+                    className="pub-photo-hero-eyebrow pub-hero-enter"
+                    style={{ '--d': '0ms' } as React.CSSProperties}
                   >
-                    <span>Post an errand</span>
-                    <span aria-hidden="true" className="pub-btn-badge">
-                      <svg
-                        width="15"
-                        height="15"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.4"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M5 12h14" />
-                        <path d="m12 5 7 7-7 7" />
-                      </svg>
-                    </span>
-                  </Link>
-                  <Link
-                    to="/register?role=provider"
-                    className="w-full sm:w-auto pub-btn-outline text-base sm:text-[15px]"
+                    <span className="pub-photo-hero-dot" aria-hidden="true" />
+                    Nyeri County on-demand runners
+                  </span>
+
+                  <h1
+                    className="pub-hero-enter max-w-[10.4em] text-[2.15rem] sm:text-5xl lg:text-[3.45rem] font-extrabold tracking-[-0.045em] leading-[1.04] text-white mt-4 mb-4"
+                    style={{ '--d': '80ms' } as React.CSSProperties}
                   >
-                    <span>Become a provider</span>
-                    <span aria-hidden="true">→</span>
-                  </Link>
-                </div>
-              </div>
+                    Where everyday errands across Nyeri get handled right.
+                  </h1>
 
-              <div className="min-w-0 relative">
-                <div
-                  aria-hidden="true"
-                  className="pub-hero-back absolute -inset-3 rotate-2 rounded-[38px] pointer-events-none"
-                />
-                <div className="pub-hero-media relative z-10 rounded-[32px] overflow-hidden border-[6px] border-[var(--pub-surface-raised)]">
-                  <img
-                    src="/images/hero-courier.jpg"
-                    alt="Verified Nyeri Errands Connect courier smiling with delivery parcel"
-                    className="w-full h-[380px] sm:h-[500px] object-cover object-[center_22%] block"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-black/65"
-                  />
-
-                  <div className="absolute bottom-5 left-5 right-5 z-10 flex items-center gap-2 text-white/95">
-                    <svg
-                      width="15"
-                      height="15"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="shrink-0 text-amber-400"
-                      aria-hidden="true"
-                    >
-                      <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-                      <circle cx="12" cy="10" r="3" />
-                    </svg>
-                    <p className="text-[13.5px] font-medium">
-                      Nyeri Town, Kenya - coverage expanding every month
-                    </p>
-                  </div>
-                </div>
-
-                <div className="pub-media-float absolute bottom-16 -left-3 sm:-left-8 z-20 flex items-center gap-3 rounded-2xl p-3.5 shadow-lg">
-                  <div className="w-10 h-10 rounded-full bg-[var(--pub-surface)] border border-[var(--pub-line)] flex items-center justify-center text-xs font-bold pub-ink shrink-0">
-                    WK
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold pub-ink leading-tight">Wanjiku K.</p>
-                    <p className="text-xs pub-muted mt-0.5">
-                      <span className="text-amber-400" aria-hidden="true">★</span> 4.8 · Karatina
-                    </p>
-                  </div>
-                </div>
-
-                <div className="absolute top-8 -right-2 sm:-right-6 z-20 rounded-2xl bg-[var(--pub-ink)] text-[var(--pub-canvas)] px-4 py-3 border border-white/15 shadow-lg">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.2em] opacity-70">
-                    Avg. response
+                  <p
+                    className="pub-hero-enter text-[15px] sm:text-base text-white/85 font-medium leading-relaxed max-w-[44ch] mb-7"
+                    style={{ '--d': '150ms' } as React.CSSProperties}
+                  >
+                    Hire verified local runners for shopping, boda courier, stamped documents, and
+                    queue standby.
                   </p>
-                  <p className="text-2xl font-bold leading-none mt-1">12 min</p>
+
+                  <div
+                    className="pub-hero-enter flex flex-wrap items-center gap-3"
+                    style={{ '--d': '220ms' } as React.CSSProperties}
+                  >
+                    <Link to="/register?role=customer" className="pub-btn-primary pub-photo-hero-cta">
+                      <span>Post an Errand</span>
+                      <span aria-hidden="true">→</span>
+                    </Link>
+                    <Link to="/register?role=provider" className="pub-photo-hero-ghost">
+                      Become a Provider
+                    </Link>
+                  </div>
+                </div>
+
+                <div
+                  className="pub-photo-hero-foot pub-hero-enter"
+                  style={{ '--d': '300ms' } as React.CSSProperties}
+                >
+                  <nav className="pub-photo-hero-chips" aria-label="Services">
+                    {HERO_CHIPS.map((chip, i) => (
+                      <Link
+                        key={chip.id}
+                        to={`/services#${chip.id}`}
+                        className={`pub-photo-hero-chip${i === activeChip ? ' is-active' : ''}`}
+                        onMouseEnter={() => setActiveChip(i)}
+                        onFocus={() => setActiveChip(i)}
+                      >
+                        <chip.Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>{chip.label}</span>
+                      </Link>
+                    ))}
+                  </nav>
+                  <p className="pub-photo-hero-place">
+                    <MapPin className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Nyeri Town, Kenya · 12 min avg response</span>
+                  </p>
                 </div>
               </div>
             </div>
@@ -182,7 +148,7 @@ export const LandingPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 sm:gap-6">
               {SERVICE_OVERVIEW_CARDS.map((card, idx) => (
                 <Link
                   key={card.id}
@@ -201,7 +167,7 @@ export const LandingPage: React.FC = () => {
                   </div>
                   <div className="p-5 flex-1 flex flex-col justify-between">
                     <div>
-                      <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2.5">
+                      <div className="flex flex-col items-start gap-2 mb-3">
                         <h3 className="text-lg font-bold pub-ink">{card.title}</h3>
                         <span className="pub-pill text-xs font-bold px-2.5 py-1 rounded-full whitespace-nowrap">
                           {card.fee}
