@@ -1127,3 +1127,121 @@ html[data-nec-workspace='true'] .provider-desk.ow .ow-stack > .ow-need:not(:firs
 html[data-nec-workspace='true'] .provider-desk.ow .ow-rec-chev {
   transform: rotate(-90deg);
 }
+
+/* ---------- Runner Overview: "All reviews" side panel ---------- */
+html[data-nec-workspace='true'] .ow-reviews-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
+html[data-nec-workspace='true'] .ow-reviews-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  animation: ow-reviews-fade 0.18s ease-out;
+}
+html[data-nec-workspace='true'] .ow-reviews-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(460px, 100%);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 22px 22px 28px;
+  background: var(--surface);
+  color: var(--ink);
+  border-left: 1px solid var(--line);
+  box-shadow: -24px 0 48px rgba(0, 0, 0, 0.35);
+  animation: ow-reviews-in 0.22s ease-out;
+}
+html[data-nec-workspace='true'] .ow-reviews-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+html[data-nec-workspace='true'] .ow-reviews-head h2 {
+  margin: 0;
+  font-size: 19px;
+}
+html[data-nec-workspace='true'] .ow-reviews-head .sub {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+html[data-nec-workspace='true'] .ow-reviews-sum {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin-bottom: 6px;
+}
+html[data-nec-workspace='true'] .ow-reviews-sum > b {
+  font-size: 28px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+html[data-nec-workspace='true'] .ow-reviews-sum > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+html[data-nec-workspace='true'] .ow-reviews-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+html[data-nec-workspace='true'] .ow-reviews-list li {
+  display: flex;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+html[data-nec-workspace='true'] .ow-reviews-list li:first-child {
+  border-top: 0;
+}
+html[data-nec-workspace='true'] .ow-reviews-list li > div {
+  min-width: 0;
+}
+html[data-nec-workspace='true'] .ow-reviews-text {
+  margin: 0 0 4px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+html[data-nec-workspace='true'] .ow-reviews-meta {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+html[data-nec-workspace='true'] .ow-reviews-meta .ow-stars i {
+  font-size: 13px;
+}
+html[data-nec-workspace='true'] .ow-reviews-more {
+  margin-top: 6px;
+}
+@keyframes ow-reviews-in {
+  from { transform: translateX(24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes ow-reviews-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-nec-workspace='true'] .ow-reviews-panel,
+  html[data-nec-workspace='true'] .ow-reviews-scrim { animation: none; }
+}
+@media (max-width: 520px) {
+  html[data-nec-workspace='true'] .ow-reviews-panel {
+    border-left: 0;
+    padding: 18px 16px 24px;
+  }
+}
