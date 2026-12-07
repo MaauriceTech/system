@@ -50,6 +50,7 @@ import {
   SUPPORT_STATUS_META,
   ThemePickerDropdown,
   FontPickerDropdown,
+  TextSizeDropdown,
   timeAgo,
   useChartTooltip,
   useMobileDrawer,
@@ -4094,6 +4095,7 @@ export const AdminWorkspace: React.FC = () => {
                   />
                   <ThemePickerDropdown themeId={themeId} onSelect={setThemeId} />
                   <FontPickerDropdown />
+                  <TextSizeDropdown />
                   <button
                     type="button"
                     className="icon-btn"

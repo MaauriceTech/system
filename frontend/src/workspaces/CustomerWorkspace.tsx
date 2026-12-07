@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { scaledPx } from '../lib/textSize';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { BrandLogo } from '../components/common/BrandLogo';
 import { mockApi } from '../services/mockApi';
@@ -46,6 +47,7 @@ import {
   SYSTEM_SERVICES,
   ThemePickerDropdown,
   FontPickerDropdown,
+  TextSizeDropdown,
   timeAgo,
   useChartTooltip,
   useMobileDrawer,
@@ -2587,7 +2589,7 @@ export const CustomerWorkspace: React.FC = () => {
                     id="match-sort"
                     className="input"
                     aria-label="Sort matching providers"
-                    style={{ minHeight: 36, fontSize: 12.5 }}
+                    style={{ minHeight: 36, fontSize: scaledPx(12.5) }}
                     value={matchSort}
                     onChange={(ev) => setMatchSort(ev.target.value as MatchSortMode)}
                   >
@@ -2607,7 +2609,7 @@ export const CustomerWorkspace: React.FC = () => {
                   step={50}
                   placeholder="Max fee (KES)"
                   aria-label="Maximum fee in KES"
-                  style={{ width: 145, minHeight: 36, fontSize: 12.5 }}
+                  style={{ width: 145, minHeight: 36, fontSize: scaledPx(12.5) }}
                   value={matchMaxFee}
                   onChange={(ev) => setMatchMaxFee(ev.target.value)}
                 />
@@ -3512,6 +3514,7 @@ export const CustomerWorkspace: React.FC = () => {
                   />
                   <ThemePickerDropdown themeId={themeId} onSelect={setThemeId} />
                   <FontPickerDropdown />
+                  <TextSizeDropdown />
                   <button
                     type="button"
                     className="icon-btn"

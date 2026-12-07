@@ -1,0 +1,110 @@
+/* Text size (src/lib/textSize.ts). Every text size in the CSS is multiplied by --ts at build
+   time (scripts/postcss-text-scale.js), so only the words grow; spacing and layout don't. */
+:root[data-text-size='large'] {
+  --ts: 1.15;
+}
+:root[data-text-size='xl'] {
+  --ts: 1.3;
+}
+
+/* Picker: the three sizes stacked, using the Fonts option styles. */
+html[data-nec-workspace='true'] .font-options.text-size-options,
+.pub-font-options.pub-text-size-options {
+  grid-template-columns: minmax(0, 1fr);
+}
+html[data-nec-workspace='true'] .font-panel.text-size-panel {
+  width: min(300px, calc(100vw - 24px));
+}
+.pub-font-panel.pub-text-size-panel {
+  width: min(300px, calc(100vw - 24px));
+}
+html[data-nec-workspace='true'] .text-size-options .font-option-aa {
+  width: 36px;
+}
+.pub-text-size-options .pub-font-aa {
+  width: 32px;
+}
+
+/* Phones: tab bars normally scroll sideways with a hidden scrollbar. With bigger text that
+   would hide the last tab, so let the tabs wrap onto a second line instead. */
+@media (max-width: 760px) {
+  html[data-nec-workspace='true'][data-text-size] .seg {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  html[data-nec-workspace='true'][data-text-size] .seg button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  html[data-nec-workspace='true'][data-text-size] .sd-seg {
+    display: flex;
+  }
+}
+
+/* Summary cards: with bigger text the note under the number may drop to its own line. */
+html[data-nec-workspace='true'][data-text-size] .kpi-foot {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+html[data-nec-workspace='true'][data-text-size] .kpi-strip .kpi-card {
+  grid-template-rows: minmax(20px, auto) minmax(29px, auto) minmax(22px, auto);
+}
+
+/* Top bar: with bigger text the Themes / Fonts / Text size words would push the last
+   buttons off screen, so show just their icons (as on phones) until the screen is wide. */
+@media (max-width: 1439px) {
+  html[data-nec-workspace='true'][data-text-size] .topbar .theme-trigger {
+    width: 34px;
+    justify-content: center;
+    padding: 0;
+  }
+  html[data-nec-workspace='true'][data-text-size] .topbar .theme-trigger-label {
+    display: none;
+  }
+}
+
+/* Phone job cards: Decline / Accept move under the fee when they no longer fit beside it. */
+@media (max-width: 760px) {
+  html[data-nec-workspace='true'][data-text-size] .jc-side {
+    flex-wrap: wrap;
+  }
+  html[data-nec-workspace='true'][data-text-size] .jc-actions {
+    flex-wrap: wrap;
+    margin-left: auto;
+  }
+}
+html[data-nec-workspace='true'][data-text-size] .kpi-note {
+  white-space: normal;
+}
+
+/* Chart cards: when the title and the Chart / Table switch no longer fit side by side,
+   the switch moves under the title instead of squeezing it. */
+html[data-nec-workspace='true'][data-text-size] .an-card-head {
+  flex-wrap: wrap;
+}
+html[data-nec-workspace='true'][data-text-size] .an-card-head > :first-child {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+
+/* Public header: when the row doesn't fit (PublicHeader measures it), the Themes, Fonts and
+   Text size buttons show just their icons. */
+.pub-header-row:not([data-fit='0']) .pub-trigger-label {
+  display: none;
+}
+
+/* Fonts panel: with bigger text the two columns get cramped, so list the fonts in one
+   column (the panel already scrolls when it is taller than the screen). */
+html[data-nec-workspace='true'][data-text-size] .font-options,
+:root[data-text-size] .pub-font-options {
+  grid-template-columns: minmax(0, 1fr);
+}
+html[data-nec-workspace='true'][data-text-size] .font-panel,
+:root[data-text-size] .pub-font-panel {
+  width: min(320px, calc(100vw - 24px));
+}
+html[data-nec-workspace='true'][data-text-size] .font-option-aa,
+:root[data-text-size] .pub-font-aa {
+  width: auto;
+  min-width: 32px;
+}

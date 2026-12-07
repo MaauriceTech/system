@@ -53,7 +53,7 @@ export const PublicFontPicker: React.FC = () => {
           <circle cx="18.2" cy="16.2" r="2.6" />
           <path d="M20.8 13v6" />
         </svg>
-        <span className="hidden sm:inline">Fonts</span>
+        <span className="hidden sm:inline pub-trigger-label">Fonts</span>
       </summary>
 
       <div className="pub-theme-panel pub-font-panel" role="region" aria-labelledby="pub-font-title">

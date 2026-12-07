@@ -78,6 +78,8 @@ html[data-nec-workspace="true"] .an-delta {
   font-weight: 700;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
+  flex: none;
+  white-space: nowrap;
 }
 
 html[data-nec-workspace="true"] .an-delta-up { background: var(--ok-soft); color: var(--ok); }

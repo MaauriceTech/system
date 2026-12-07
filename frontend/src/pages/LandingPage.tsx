@@ -201,7 +201,7 @@ export const LandingPage: React.FC = () => {
                   </div>
                   <div className="p-5 flex-1 flex flex-col justify-between">
                     <div>
-                      <div className="flex items-baseline justify-between gap-2 mb-2.5">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2.5">
                         <h3 className="text-lg font-bold pub-ink">{card.title}</h3>
                         <span className="pub-pill text-xs font-bold px-2.5 py-1 rounded-full whitespace-nowrap">
                           {card.fee}

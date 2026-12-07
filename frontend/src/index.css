@@ -7,6 +7,7 @@
 @import '@fontsource/inter/800.css';
 @import './styles/publicTheme.css';
 @import './styles/pickFonts.css';
+@import './styles/textSize.css';
 
 @tailwind base;
 @tailwind components;

@@ -69,6 +69,7 @@ html[data-nec-workspace='true'] .ac-two {
   min-width: 0;
 }
 html[data-nec-workspace='true'] .ac-two > a,
+html[data-nec-workspace='true'] .ac-two > small,
 html[data-nec-workspace='true'] .ac-one {
   overflow: hidden;
   text-overflow: ellipsis;

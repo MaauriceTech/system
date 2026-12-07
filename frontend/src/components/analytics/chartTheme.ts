@@ -1,3 +1,5 @@
+import { useMemo } from 'react';
+import { useTextScale } from '../../lib/textSize';
 /**
  * Visual tokens for the Recharts dashboards.
  *
@@ -47,6 +49,18 @@ export const GROUP_META: Record<StatusGroup, { label: string; hint: string; colo
 export const GROUP_ORDER: StatusGroup[] = ['done', 'open', 'closed'];
 
 export const AXIS_TICK = { fontSize: 11, fill: CHART_COLORS.axis, fontWeight: 500 } as const;
+
+/** Chart text that follows the Text size setting: `tick` for axes, `fs(n)` for other labels. */
+export function useChartText() {
+  const scale = useTextScale();
+  return useMemo(
+    () => ({
+      tick: { ...AXIS_TICK, fontSize: 11 * scale },
+      fs: (px: number) => Math.round(px * scale * 10) / 10,
+    }),
+    [scale],
+  );
+}
 
 const intFmt = new Intl.NumberFormat('en-KE', { maximumFractionDigits: 0 });
 const compactFmt = new Intl.NumberFormat('en-KE', {

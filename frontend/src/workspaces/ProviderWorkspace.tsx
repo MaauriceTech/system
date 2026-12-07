@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { scaledPx } from '../lib/textSize';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import {
   LazyProviderAnalyticsDashboard,
@@ -64,6 +65,7 @@ import {
   SYSTEM_SERVICES,
   ThemePickerDropdown,
   FontPickerDropdown,
+  TextSizeDropdown,
   useChartTooltip,
   useMobileDrawer,
   useWorkspaceTheme,
@@ -2177,7 +2179,7 @@ export const ProviderWorkspace: React.FC = () => {
                     <div
                       className="display"
                       style={{
-                        fontSize: 'clamp(2rem, 3.6vw, 2.6rem)',
+                        fontSize: 'calc(clamp(2rem, 3.6vw, 2.6rem) * var(--ts, 1))',
                         marginTop: 8,
                         fontVariantNumeric: 'tabular-nums',
                         letterSpacing: '-.03em',
@@ -2240,7 +2242,7 @@ export const ProviderWorkspace: React.FC = () => {
                       Nothing to settle
                     </span>
                   )}
-                  <span className="note" style={{ fontSize: '10.5px' }}>
+                  <span className="note" style={{ fontSize: scaledPx(10.5) }}>
                     You keep {100 - COMMISSION_RATE * 100}% of every fee.
                   </span>
                 </div>
@@ -2529,7 +2531,7 @@ export const ProviderWorkspace: React.FC = () => {
               <section className="card" aria-labelledby="h-how" style={{ padding: 24 }}>
                 <div className="card-head">
                   <div>
-                    <h2 id="h-how" style={{ fontSize: 21 }}>
+                    <h2 id="h-how" style={{ fontSize: scaledPx(21) }}>
                       How it works
                     </h2>
                     <p className="sub">Simple, and on your terms</p>
@@ -2565,7 +2567,7 @@ export const ProviderWorkspace: React.FC = () => {
               <section className="card" aria-labelledby="h-mpesa" style={{ padding: 22 }}>
                 <div className="card-head">
                   <div>
-                    <h2 id="h-mpesa" style={{ fontSize: 19 }}>
+                    <h2 id="h-mpesa" style={{ fontSize: scaledPx(19) }}>
                       Paying by M-Pesa
                     </h2>
                   </div>
@@ -2628,7 +2630,7 @@ export const ProviderWorkspace: React.FC = () => {
                     <h2 id="rr-h">Response rate</h2>
                     <p className="sub">Requests you accepted or declined before they timed out, last 30 days.</p>
                   </div>
-                  <strong className="num" style={{ fontSize: 28 }}>
+                  <strong className="num" style={{ fontSize: scaledPx(28) }}>
                     {rate === null ? '-' : `${rate}%`}
                   </strong>
                 </div>
@@ -2743,7 +2745,7 @@ export const ProviderWorkspace: React.FC = () => {
                   {avatarContent}
                 </div>
                 <div className="photo-editor-copy">
-                  <strong style={{ display: 'block', fontSize: 15 }}>{user?.name || 'Provider'}</strong>
+                  <strong style={{ display: 'block', fontSize: scaledPx(15) }}>{user?.name || 'Provider'}</strong>
                   <p className="photo-editor-hint" style={{ marginTop: 2 }}>
                     {strikeExpressOffUntil
                       ? `Express off until ${strikeDay(strikeExpressOffUntil)} (${strikes?.activeCount ?? 2} strikes) · comes back automatically`
@@ -3218,6 +3220,7 @@ export const ProviderWorkspace: React.FC = () => {
                   />
                   <ThemePickerDropdown themeId={themeId} onSelect={setThemeId} />
                   <FontPickerDropdown />
+                  <TextSizeDropdown />
                   <button
                     type="button"
                     className="icon-btn"

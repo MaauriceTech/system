@@ -223,6 +223,14 @@ html[data-nec-workspace='true'] .ir-record {
 html[data-nec-workspace='true'] .ir-due {
   margin: 0 0 12px;
 }
+/* The deadline sentence on the report page can be long: let it wrap on narrow screens. */
+html[data-nec-workspace='true'] .ir-due .ir-state {
+  white-space: normal;
+  align-items: flex-start;
+}
+html[data-nec-workspace='true'] .ir-due .ir-state i {
+  margin-top: 0.45em;
+}
 
 @media (max-width: 760px) {
   html[data-nec-workspace='true'] .ir-row {

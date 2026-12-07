@@ -29,7 +29,7 @@ import type {
 import { ChartCard, ChartTooltip } from './ChartCard';
 import { SERIES_MOTION } from '../common/motion';
 import {
-  AXIS_TICK,
+  useChartText,
   CHART_COLORS,
   formatInt,
   formatKes,
@@ -171,6 +171,7 @@ export const OutcomeBarChart: React.FC<{
   emptyMessage?: string;
   sort?: boolean;
 }> = ({ title, subtitle, dimension, data, emptyMessage, sort = true }) => {
+  const T = useChartText();
   const hasSplit = data.some((d) => d.open != null || d.done != null || d.closed != null);
   const rows = useMemo(() => {
     const normalised = data.map((d) => ({
@@ -230,7 +231,7 @@ export const OutcomeBarChart: React.FC<{
             allowDecimals={false}
             axisLine={false}
             tickLine={false}
-            tick={AXIS_TICK}
+            tick={T.tick}
           />
           <YAxis
             type="category"
@@ -238,7 +239,7 @@ export const OutcomeBarChart: React.FC<{
             width={118}
             axisLine={false}
             tickLine={false}
-            tick={{ ...AXIS_TICK, fill: 'var(--ink-soft)' }}
+            tick={{ ...T.tick, fill: 'var(--ink-soft)' }}
           />
           <Tooltip
             cursor={{ fill: 'var(--line-soft)' }}
@@ -249,7 +250,7 @@ export const OutcomeBarChart: React.FC<{
               />
             }
           />
-          {hasSplit && <Legend {...LEGEND_PROPS} />}
+          {hasSplit && <Legend {...LEGEND_PROPS} wrapperStyle={{ ...LEGEND_PROPS.wrapperStyle, fontSize: T.fs(11.5) }} />}
           {(hasSplit ? GROUP_ORDER : (['done'] as StatusGroup[])).map((g, i, arr) => (
             <Bar
               key={g}
@@ -265,7 +266,7 @@ export const OutcomeBarChart: React.FC<{
                   dataKey="countLabel"
                   position="right"
                   fill="var(--ink-soft)"
-                  fontSize={11}
+                  fontSize={T.fs(11)}
                   fontWeight={600}
                 />
               )}
@@ -290,6 +291,7 @@ export const VolumeTrendChart: React.FC<{
   title = 'Errand volume per week',
   subtitle = 'New errands by the week they were posted, coloured by outcome',
 }) => {
+  const T = useChartText();
   const total = data.reduce((s, d) => s + d.count, 0);
   return (
     <ChartCard
@@ -327,11 +329,11 @@ export const VolumeTrendChart: React.FC<{
             dataKey="weekLabel"
             axisLine={false}
             tickLine={false}
-            tick={AXIS_TICK}
+            tick={T.tick}
             interval="preserveStartEnd"
             minTickGap={10}
           />
-          <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={AXIS_TICK} />
+          <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={T.tick} />
           <Tooltip
             cursor={{ fill: 'var(--line-soft)' }}
             content={
@@ -341,7 +343,7 @@ export const VolumeTrendChart: React.FC<{
               />
             }
           />
-          <Legend {...LEGEND_PROPS} />
+          <Legend {...LEGEND_PROPS} wrapperStyle={{ ...LEGEND_PROPS.wrapperStyle, fontSize: T.fs(11.5) }} />
           {GROUP_ORDER.map((g, i) => (
             <Bar
               key={g}
@@ -379,6 +381,7 @@ export const CommissionTrendChart: React.FC<{
   settledLabel = 'Settled (M-Pesa)',
   footer,
 }) => {
+  const T = useChartText();
   const hasSettled = data.some((d) => typeof d.settled === 'number');
   const accrued = data.reduce((s, d) => s + d.amount, 0);
   const settled = data.reduce((s, d) => s + (d.settled ?? 0), 0);
@@ -416,14 +419,14 @@ export const CommissionTrendChart: React.FC<{
             dataKey="weekLabel"
             axisLine={false}
             tickLine={false}
-            tick={AXIS_TICK}
+            tick={T.tick}
             interval="preserveStartEnd"
             minTickGap={10}
           />
           <YAxis
             axisLine={false}
             tickLine={false}
-            tick={AXIS_TICK}
+            tick={T.tick}
             tickFormatter={formatKesCompact}
             width={52}
           />
@@ -435,7 +438,7 @@ export const CommissionTrendChart: React.FC<{
               />
             }
           />
-          <Legend {...LEGEND_PROPS} />
+          <Legend {...LEGEND_PROPS} wrapperStyle={{ ...LEGEND_PROPS.wrapperStyle, fontSize: T.fs(11.5) }} />
           <Area
             type="monotone"
             dataKey="amount"
@@ -473,6 +476,7 @@ export const EarningsTrendChart: React.FC<{
   data: WeeklyEarningsPoint[];
   footer?: React.ReactNode;
 }> = ({ data, footer }) => {
+  const T = useChartText();
   const gross = data.reduce((s, d) => s + d.gross, 0);
   const net = data.reduce((s, d) => s + d.net, 0);
   return (
@@ -505,14 +509,14 @@ export const EarningsTrendChart: React.FC<{
             dataKey="weekLabel"
             axisLine={false}
             tickLine={false}
-            tick={AXIS_TICK}
+            tick={T.tick}
             interval="preserveStartEnd"
             minTickGap={10}
           />
           <YAxis
             axisLine={false}
             tickLine={false}
-            tick={AXIS_TICK}
+            tick={T.tick}
             tickFormatter={formatKesCompact}
             width={52}
           />
@@ -527,7 +531,7 @@ export const EarningsTrendChart: React.FC<{
               />
             }
           />
-          <Legend {...LEGEND_PROPS} />
+          <Legend {...LEGEND_PROPS} wrapperStyle={{ ...LEGEND_PROPS.wrapperStyle, fontSize: T.fs(11.5) }} />
           <Bar
             dataKey="net"
             name="You kept"
@@ -566,6 +570,7 @@ export const RatingDistributionChart: React.FC<{
   subtitle = 'Customer ratings from 5 stars to 1 star',
   average,
 }) => {
+  const T = useChartText();
   const rows = [5, 4, 3, 2, 1].map((score) => ({
     label: `${score} ★`,
     score,
@@ -607,7 +612,7 @@ export const RatingDistributionChart: React.FC<{
             width={44}
             axisLine={false}
             tickLine={false}
-            tick={{ ...AXIS_TICK, fill: 'var(--ink-soft)' }}
+            tick={{ ...T.tick, fill: 'var(--ink-soft)' }}
           />
           <Tooltip
             cursor={{ fill: 'var(--line-soft)' }}
@@ -623,7 +628,7 @@ export const RatingDistributionChart: React.FC<{
             label={{
               position: 'right',
               fill: 'var(--ink-soft)',
-              fontSize: 11,
+              fontSize: T.fs(11),
               fontWeight: 600,
               formatter: (v: number) => `${pct(v, total)}%`,
             }}
@@ -638,6 +643,7 @@ export const TopProvidersChart: React.FC<{ data: ProviderRatingRow[]; limit?: nu
   data,
   limit = 8,
 }) => {
+  const T = useChartText();
   const rows = data.slice(0, limit).map((r) => ({
     ...r,
     label: r.name.length > 18 ? `${r.name.slice(0, 17)}…` : r.name,
@@ -677,7 +683,7 @@ export const TopProvidersChart: React.FC<{ data: ProviderRatingRow[]; limit?: nu
             ticks={[0, 1, 2, 3, 4, 5]}
             axisLine={false}
             tickLine={false}
-            tick={AXIS_TICK}
+            tick={T.tick}
           />
           <YAxis
             type="category"
@@ -685,7 +691,7 @@ export const TopProvidersChart: React.FC<{ data: ProviderRatingRow[]; limit?: nu
             width={120}
             axisLine={false}
             tickLine={false}
-            tick={{ ...AXIS_TICK, fill: 'var(--ink-soft)' }}
+            tick={{ ...T.tick, fill: 'var(--ink-soft)' }}
           />
           <Tooltip
             cursor={{ fill: 'var(--line-soft)' }}
@@ -715,7 +721,7 @@ export const TopProvidersChart: React.FC<{ data: ProviderRatingRow[]; limit?: nu
               dataKey="valueLabel"
               position="right"
               fill="var(--ink-soft)"
-              fontSize={11}
+              fontSize={T.fs(11)}
               fontWeight={600}
             />
             {rows.map((r) => (
@@ -746,6 +752,7 @@ export const RatingTrendChart: React.FC<{
   title = 'Rating trend',
   subtitle = 'Average stars customers gave each week, and how many ratings came in',
 }) => {
+  const T = useChartText();
   const total = data.reduce((s, d) => s + d.count, 0);
   const maxCount = Math.max(1, ...data.map((d) => d.count));
   const latest = [...data].reverse().find((d) => d.count > 0 && d.average != null);
@@ -790,7 +797,7 @@ export const RatingTrendChart: React.FC<{
             dataKey="weekLabel"
             axisLine={false}
             tickLine={false}
-            tick={AXIS_TICK}
+            tick={T.tick}
             interval="preserveStartEnd"
             minTickGap={10}
           />
@@ -801,7 +808,7 @@ export const RatingTrendChart: React.FC<{
             tickFormatter={(v: number) => `${v}★`}
             axisLine={false}
             tickLine={false}
-            tick={AXIS_TICK}
+            tick={T.tick}
           />
           <YAxis yAxisId="n" orientation="right" hide domain={[0, maxCount * 3]} />
           <Tooltip
@@ -827,7 +834,7 @@ export const RatingTrendChart: React.FC<{
               dataKey="count"
               position="top"
               formatter={(v: number) => (v > 0 ? formatInt(v) : '')}
-              style={{ fontSize: 10.5, fontWeight: 600, fill: 'var(--muted)' }}
+              style={{ fontSize: T.fs(10.5), fontWeight: 600, fill: 'var(--muted)' }}
             />
           </Bar>
           <Line
@@ -846,7 +853,7 @@ export const RatingTrendChart: React.FC<{
               position="top"
               offset={9}
               formatter={(v: number | null) => (v == null ? '' : `${formatRating(v)}★`)}
-              style={{ fontSize: 11, fontWeight: 700, fill: 'var(--ink)' }}
+              style={{ fontSize: T.fs(11), fontWeight: 700, fill: 'var(--ink)' }}
             />
           </Line>
         </ComposedChart>
@@ -866,6 +873,7 @@ export const CountTrendChart: React.FC<{
   unit: string;
   emptyMessage?: string;
 }> = ({ data, title, subtitle, unit, emptyMessage }) => {
+  const T = useChartText();
   const total = data.reduce((s, d) => s + d.count, 0);
   return (
     <ChartCard
@@ -891,11 +899,11 @@ export const CountTrendChart: React.FC<{
             dataKey="weekLabel"
             axisLine={false}
             tickLine={false}
-            tick={AXIS_TICK}
+            tick={T.tick}
             interval="preserveStartEnd"
             minTickGap={10}
           />
-          <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={AXIS_TICK} />
+          <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={T.tick} />
           <Tooltip
             cursor={{ fill: 'var(--line-soft)' }}
             content={
@@ -940,6 +948,7 @@ export const ProviderEarningsOverviewChart: React.FC<{
   data: OverviewEarningsWeek[];
   actions?: React.ReactNode;
 }> = ({ data, actions }) => {
+  const T = useChartText();
   const rows = data.map((d, i) => ({ ...d, partial: i === data.length - 1 }));
   const total = rows.reduce((s, d) => s + d.net, 0);
   const errands = rows.reduce((s, d) => s + d.errands, 0);
@@ -983,14 +992,14 @@ export const ProviderEarningsOverviewChart: React.FC<{
                 dataKey="weekLabel"
                 axisLine={false}
                 tickLine={false}
-                tick={AXIS_TICK}
+                tick={T.tick}
                 interval={0}
                 minTickGap={4}
               />
               <YAxis
                 axisLine={false}
                 tickLine={false}
-                tick={AXIS_TICK}
+                tick={T.tick}
                 tickFormatter={formatKesCompact}
                 width={52}
               />
@@ -1025,7 +1034,7 @@ export const ProviderEarningsOverviewChart: React.FC<{
                   dataKey="net"
                   position="top"
                   formatter={(v: number) => (v > 0 ? formatKesCompact(v) : '')}
-                  style={{ fontSize: 10.5, fontWeight: 600, fill: 'var(--ink-soft)' }}
+                  style={{ fontSize: T.fs(10.5), fontWeight: 600, fill: 'var(--ink-soft)' }}
                 />
               </Bar>
             </BarChart>
