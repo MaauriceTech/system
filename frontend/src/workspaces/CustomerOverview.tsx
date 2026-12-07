@@ -322,7 +322,7 @@ export const CustomerOverview: React.FC<CustomerOverviewProps> = (p) => {
     liveCount === 0
       ? 'All quiet today. What can we help with?'
       : needs > 0
-        ? `${liveCount > 2 ? 'A busy day — ' : ''}${liveCount} errand${liveCount === 1 ? '' : 's'} moving, ${needs} waiting on you.`
+        ? `${liveCount > 2 ? 'A busy day - ' : ''}${liveCount} errand${liveCount === 1 ? '' : 's'} moving, ${needs} waiting on you.`
         : `${liveCount} errand${liveCount === 1 ? '' : 's'} moving. Nothing needs you right now.`;
 
   const rowNote = (e: Errand) => {

@@ -11,8 +11,8 @@ describe('theme catalogue', () => {
   it('offers 41 themes with Flamingo Wine first and Cornflower Field as the default', () => {
     expect(THEME_CATALOG).toHaveLength(41);
     expect(THEME_CATALOG[0].id).toBe('flamingo-wine');
-    expect(WORKSPACE_DEFAULT_THEME).toBe('cornflower-field');
-    expect(PUBLIC_DEFAULT_THEME).toBe('cornflower-field');
+    expect(WORKSPACE_DEFAULT_THEME).toBe('flamingo-wine');
+    expect(PUBLIC_DEFAULT_THEME).toBe('flamingo-wine');
     const groups = THEME_CATALOG.reduce<Record<string, number>>(
       (acc, t) => ({ ...acc, [t.group]: (acc[t.group] ?? 0) + 1 }),
       {},

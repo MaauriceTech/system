@@ -29,7 +29,7 @@ export interface TestUserResult {
 
 /**
  * Creates an isolated test user in auth.users and public.users.
- * Uses @test.local domain — NEVER @nyeri.test.
+ * Uses @test.local domain - NEVER @nyeri.test.
  */
 export async function createTestUser(
   pool: pg.Pool,

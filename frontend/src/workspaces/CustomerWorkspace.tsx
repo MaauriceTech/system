@@ -1233,7 +1233,7 @@ export const CustomerWorkspace: React.FC = () => {
     [errands],
   );
   // Spending counts finished errands only (confirmed by the customer or auto-confirmed), dated
-  // by when the runner completed them — never requests that could still be declined or cancelled.
+  // by when the runner completed them - never requests that could still be declined or cancelled.
   const spentErrands = useMemo(
     () => errands.filter((e) => e.status === 'confirmed' && e.completedAt),
     [errands],

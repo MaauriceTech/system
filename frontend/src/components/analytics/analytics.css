@@ -209,7 +209,7 @@ html[data-nec-workspace="true"] .an-card-foot b {
 }
 
 /* Empty state */
-/* Empty chart: same look as the workspace empty states (.state) — tinted icon circle + text. */
+/* Empty chart: same look as the workspace empty states (.state) - tinted icon circle + text. */
 html[data-nec-workspace="true"] .an-empty {
   display: flex;
   flex-direction: column;
@@ -405,53 +405,91 @@ html[data-nec-workspace="true"] .an-error {
 
 html[data-nec-workspace="true"] .an-error p { margin: 0; }
 
-/* ---------- Live overview → Insights teaser ---------- */
-html[data-nec-workspace="true"] .an-teaser {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 14px 18px;
+/* ---------- Live overview: Trends card (8-week chart + 7-day stats) → Insights ---------- */
+html[data-nec-workspace="true"] .an-trends {
+  padding: 22px 26px;
   margin: 16px 0 0;
 }
-html[data-nec-workspace="true"] .one-col > .an-teaser { margin: 0; }
-html[data-nec-workspace="true"] .an-teaser-copy {
+html[data-nec-workspace="true"] .one-col > .an-trends { margin: 0; }
+html[data-nec-workspace="true"] .an-trends-head {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  flex: 1;
-  min-width: 0;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 18px;
 }
-html[data-nec-workspace="true"] .an-teaser-copy h2 { margin: 0; font-size: 14px; }
-html[data-nec-workspace="true"] .an-teaser-copy .sub {
-  margin: 2px 0 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  color: var(--ink-soft);
-}
-html[data-nec-workspace="true"] .an-teaser-copy .sub strong { color: var(--ink); font-variant-numeric: tabular-nums; }
-html[data-nec-workspace="true"] .an-teaser-dim { color: var(--muted); }
+html[data-nec-workspace="true"] .an-trends-title { display: flex; align-items: center; gap: 14px; min-width: 0; }
+html[data-nec-workspace="true"] .an-trends-title h2 { margin: 0; font-size: 18px; }
+html[data-nec-workspace="true"] .an-trends-title .sub { margin: 3px 0 0; color: var(--muted); font-size: 13.5px; }
+html[data-nec-workspace="true"] .an-trends-head .btn { flex: none; }
 html[data-nec-workspace="true"] .an-teaser-icon {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   flex: none;
-  border-radius: 10px;
+  border-radius: 12px;
   background: color-mix(in srgb, var(--chart) 14%, transparent);
   color: var(--chart);
 }
-html[data-nec-workspace="true"] .an-teaser-icon svg { width: 18px; height: 18px; }
-html[data-nec-workspace="true"] .an-teaser .btn { flex: none; }
-html[data-nec-workspace="true"] .an-sparkline { flex: none; overflow: visible; }
-html[data-nec-workspace="true"] .an-sparkline-line { fill: none; stroke: var(--chart); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-html[data-nec-workspace="true"] .an-sparkline-area { fill: color-mix(in srgb, var(--chart) 16%, transparent); stroke: none; }
-html[data-nec-workspace="true"] .an-sparkline-dot { fill: var(--chart); stroke: var(--surface); stroke-width: 2; }
+html[data-nec-workspace="true"] .an-teaser-icon svg { width: 22px; height: 22px; }
+html[data-nec-workspace="true"] .an-trends-body {
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+}
+html[data-nec-workspace="true"] .an-trends-stats { display: grid; gap: 14px; }
+html[data-nec-workspace="true"] .an-trends-stat {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--surface-raised, var(--surface)) 60%, transparent);
+  min-width: 0;
+}
+html[data-nec-workspace="true"] .an-trends-stat-label {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 650;
+}
+html[data-nec-workspace="true"] .an-trends-stat-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 4px;
+}
+html[data-nec-workspace="true"] .an-trends-stat-value b {
+  font-size: 30px;
+  line-height: 1.1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+html[data-nec-workspace="true"] .an-trend-chart { min-width: 0; }
+html[data-nec-workspace="true"] .an-trend-chart svg { display: block; overflow: visible; }
+html[data-nec-workspace="true"] .an-trend-grid { stroke: var(--line); stroke-dasharray: 3 4; }
+html[data-nec-workspace="true"] .an-trend-axis { font-size: 11px; fill: var(--muted); }
+html[data-nec-workspace="true"] .an-trend-value { font-size: 11px; font-weight: 600; fill: var(--ink); }
+html[data-nec-workspace="true"] .an-trend-line { fill: none; stroke: var(--chart); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+html[data-nec-workspace="true"] .an-trend-area { fill: color-mix(in srgb, var(--chart) 16%, transparent); stroke: none; }
+html[data-nec-workspace="true"] .an-trend-dot { fill: var(--chart); stroke: var(--surface); stroke-width: 2; }
+@media (max-width: 960px) {
+  html[data-nec-workspace="true"] .an-trends-body { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  html[data-nec-workspace="true"] .an-trends-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 640px) {
-  html[data-nec-workspace="true"] .an-teaser { flex-wrap: wrap; }
-  html[data-nec-workspace="true"] .an-teaser-copy { flex-basis: 100%; }
-  html[data-nec-workspace="true"] .an-sparkline { flex: 1; }
+  html[data-nec-workspace="true"] .an-trends { padding: 16px; }
+  html[data-nec-workspace="true"] .an-trends-head { flex-wrap: wrap; margin-bottom: 14px; }
+  html[data-nec-workspace="true"] .an-trends-title h2 { font-size: 16px; }
+  html[data-nec-workspace="true"] .an-trends-stats { gap: 10px; }
+  html[data-nec-workspace="true"] .an-trends-stat { padding: 10px 12px; }
+  html[data-nec-workspace="true"] .an-trends-stat-label { font-size: 11px; letter-spacing: 0.04em; }
+  html[data-nec-workspace="true"] .an-trends-stat-value b { font-size: 26px; }
+}
+@media (max-width: 480px) {
+  html[data-nec-workspace="true"] .an-trends-stats { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ---------- Provider overview earnings card ---------- */

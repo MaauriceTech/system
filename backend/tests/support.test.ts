@@ -153,7 +153,7 @@ describe.skipIf(!hasDb)('Support tickets & reporter visibility', () => {
     const adminReply = await request(app)
       .post(`/api/support/tickets/${provTicketId}/messages`)
       .set('Authorization', `Bearer ${adminId}`)
-      .send({ message: 'Checked Daraja logs — timeout reversed automatically. Try again now.' });
+      .send({ message: 'Checked Daraja logs - timeout reversed automatically. Try again now.' });
     expect(adminReply.status).toBe(201);
     expect(adminReply.body.status).toBe('in_progress');
     expect(adminReply.body.messages).toHaveLength(1);
