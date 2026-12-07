@@ -97,8 +97,9 @@ export const AdminAnalyticsDashboard: React.FC<AdminAnalyticsDashboardProps> = (
       settled,
       postedInWindow,
       providers: analytics.rankProviders(stats.providerRatings || [], Number.MAX_SAFE_INTEGER),
-      errandsWoW: analytics.weekOverWeek(weeklyErrands.map((w) => w.count)),
-      commissionWoW: analytics.weekOverWeek(weeklyCommission.map((w) => w.amount)),
+      // Rolling last 7 days vs the 7 before, so Monday never shows a fake -100%.
+      errandsWoW: analytics.rollingChange(stats.rolling7?.errands),
+      commissionWoW: analytics.rollingChange(stats.rolling7?.commission),
     };
   }, [stats, weeks, fallbackErrands]);
 
@@ -203,7 +204,7 @@ export const AdminAnalyticsDashboard: React.FC<AdminAnalyticsDashboardProps> = (
           icon="trend"
           value={formatInt(view.postedInWindow)}
           delta={view.errandsWoW}
-          note="vs previous week"
+          note={view.errandsWoW == null ? undefined : 'last 7 days vs 7 before'}
         />
         <KpiTile
           label="Average provider rating"

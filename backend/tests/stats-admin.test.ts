@@ -16,6 +16,7 @@ import {
   ratingDistributionOf,
   ratingsByWeek,
   statusGroup,
+  rolling7,
   sumByWeek,
   volumeByWeek,
 } from '../src/services/statsService.js';
@@ -92,6 +93,19 @@ describe('Dashboard analytics pure helpers (statsService)', () => {
       ['2026-11-09', 58],
       ['2026-11-16', 10],
     ]);
+  });
+
+  it('compares the last 7 days with the 7 before (rolling, not the half-finished calendar week)', () => {
+    const now = new Date('2026-12-02T09:00:00.000Z'); // Wednesday
+    const pair = rolling7(now, [
+      { at: '2026-12-02T08:00:00.000Z', value: 1 }, // today
+      { at: '2026-11-25T09:00:01.000Z', value: 2 }, // 6d23h ago -> current
+      { at: '2026-11-25T09:00:00.000Z', value: 4 }, // exactly 7d -> previous
+      { at: '2026-11-18T09:00:01.000Z', value: 8 }, // 13d23h -> previous
+      { at: '2026-11-18T09:00:00.000Z', value: 16 }, // 14d -> outside
+      { at: '2026-12-03T09:00:00.000Z', value: 32 }, // future -> ignored
+    ]);
+    expect(pair).toEqual({ current: 3, previous: 12 });
   });
 
   it('splits weekly errand volume by outcome group', () => {
@@ -320,6 +334,8 @@ describe.skipIf(!hasDb)(
 
       // 8 zero-filled weeks for errandsPerWeek and netEarningsPerWeek
       expect(res.body.errandsPerWeek).toHaveLength(8);
+      expect(res.body.rolling7.accepted).toEqual({ current: expect.any(Number), previous: expect.any(Number) });
+      expect(res.body.rolling7.kept).toEqual({ current: expect.any(Number), previous: expect.any(Number) });
       expect(res.body.netEarningsPerWeek).toHaveLength(8);
       for (const item of res.body.errandsPerWeek) {
         expect(item.weekStart).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -511,6 +527,8 @@ describe.skipIf(!hasDb)(
       expect(statsRes.body.range.weeks).toBe(8);
       expect(statsRes.body.providerRatingDistribution).toHaveLength(5);
       expect(statsRes.body.errandsPerWeek).toHaveLength(8);
+      expect(statsRes.body.rolling7.errands).toEqual({ current: expect.any(Number), previous: expect.any(Number) });
+      expect(statsRes.body.rolling7.commission).toEqual({ current: expect.any(Number), previous: expect.any(Number) });
       expect(statsRes.body.ratingsPerWeek).toHaveLength(8);
       for (const w of statsRes.body.errandsPerWeek as {
         count: number;

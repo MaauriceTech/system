@@ -46,6 +46,25 @@ describe('strike panels', () => {
     expect(screen.getByText(/Expired 27 Oct/)).toBeInTheDocument();
   });
 
+  it('states the runner status first and keeps the rules folded until opened', () => {
+    const { container } = render(<StrikeRecord summary={two} />);
+    expect(screen.getByText(/You have 2 strikes/)).toBeInTheDocument();
+    expect(container.querySelector('.strike-badge')?.textContent).toBe('Express off');
+    const howto = container.querySelector('details.strike-howto') as HTMLDetailsElement;
+    expect(howto.open).toBe(false);
+    expect(screen.getByText('How strikes work').tagName).toBe('SUMMARY');
+    // The rung tagged "You are here" is the runner's level.
+    expect(container.querySelector('.strike-ladder li.is-now .num')?.textContent).toBe('2 strikes');
+    expect(container.querySelectorAll('.strike-here')).toHaveLength(1);
+  });
+
+  it('a paused runner stays on the Paused rung', () => {
+    const paused: StrikeSummary = { ...two, hidden: true, reviewPending: true, pausedUntil: '2026-12-13T08:00:00.000Z' };
+    const { container } = render(<StrikeRecord summary={paused} />);
+    expect(container.querySelector('.strike-badge')?.textContent).toBe('Listing paused');
+    expect(container.querySelector('.strike-ladder li.is-now .num')?.textContent).toBe('3 strikes');
+  });
+
   it('3 strikes after the 7 days: runner sees "waiting for review", admin gets a Clear button', () => {
     const waiting: StrikeSummary = { ...two, activeCount: 3, level: 3, pausedUntil: null, reviewPending: true, hidden: true };
     render(<StrikeNotice summary={waiting} onOpen={() => {}} />);

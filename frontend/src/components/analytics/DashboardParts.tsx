@@ -70,7 +70,7 @@ export const KpiTile: React.FC<{
         </div>
         <div className="kpi-foot">
           {delta != null && (
-            <span className={`an-delta an-delta-${tone}`} title="Change vs previous week">
+            <span className={`an-delta an-delta-${tone}`} title="Last 7 days compared with the 7 days before">
               {delta > 0 ? '▲' : delta < 0 ? '▼' : '■'} {Math.abs(delta)}%
             </span>
           )}

@@ -115,6 +115,8 @@ export interface ProviderStatsResponse {
   ratingsPerWeek: WeeklyRating[];
   /** F: share of requests in the last 30 days answered before they timed out. */
   responseRate: ResponseRate;
+  /** Last 7 days vs the 7 before: errands accepted (by creation) and net kept (by confirmation). */
+  rolling7: { accepted: RollingPair; kept: RollingPair };
 }
 
 export interface AdminStatsResponse {
@@ -144,6 +146,8 @@ export interface AdminStatsResponse {
   commissionPerWeek: WeeklyCommission[];
   errandsPerWeek: WeeklyVolume[];
   ratingsPerWeek: WeeklyRating[];
+  /** Last 7 days vs the 7 before: errands posted and commission accrued. */
+  rolling7: { errands: RollingPair; commission: RollingPair };
 }
 
 const statsQuerySchema = z.object({
@@ -218,6 +222,26 @@ function toIso(d: Date | string): string {
 /**
  * Sums `value` per Nairobi week. Rows outside the window are ignored. Zero-filled.
  */
+/** Last 7 days vs the 7 days before (rolling, so a half-finished calendar week never reads as a slump). */
+export interface RollingPair {
+  current: number;
+  previous: number;
+}
+
+export function rolling7(now: Date, rows: readonly { at: Date | string; value: number }[]): RollingPair {
+  const DAY = 24 * 60 * 60 * 1000;
+  const nowMs = now.getTime();
+  let current = 0;
+  let previous = 0;
+  for (const row of rows) {
+    const age = nowMs - new Date(row.at).getTime();
+    if (age < 0) continue;
+    if (age < 7 * DAY) current += Number(row.value) || 0;
+    else if (age < 14 * DAY) previous += Number(row.value) || 0;
+  }
+  return { current, previous };
+}
+
 export function sumByWeek(
   weekStarts: readonly string[],
   rows: readonly { at: Date | string; value: number }[],
@@ -514,6 +538,10 @@ export async function getProviderStats(
     earningsPerWeek,
     commissionPerWeek,
     ratingsPerWeek,
+    rolling7: {
+      accepted: rolling7(now, errandsRes.rows.map((r) => ({ at: r.created_at, value: 1 }))),
+      kept: rolling7(now, earningsRes.rows.map((r) => ({ at: r.created_at, value: r.provider_earnings }))),
+    },
     responseRate: (await responseRates(pool, now.toISOString(), caller.id)).get(caller.id) ?? {
       answered: 0,
       received: 0,
@@ -694,5 +722,9 @@ export async function getAdminStats(
     commissionPerWeek,
     errandsPerWeek,
     ratingsPerWeek,
+    rolling7: {
+      errands: rolling7(now, volumeRes.rows.map((r) => ({ at: r.created_at, value: 1 }))),
+      commission: rolling7(now, commRes.rows.map((r) => ({ at: r.created_at, value: r.commission_amount }))),
+    },
   };
 }
