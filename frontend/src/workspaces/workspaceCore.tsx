@@ -24,6 +24,7 @@ import { CountUp } from '../components/common/CountUp';
 import { IncidentReportsPanel } from './IncidentReportsPanel';
 import './workspaceFonts.css';
 import { applyFont, FONTS, readFont, saveFont, type FontId } from '../lib/fonts';
+import { applyTextSize, readTextSize, saveTextSize, TEXT_SIZES, type TextSizeId } from '../lib/textSize';
 
 export const TIME_ZONE = 'Africa/Nairobi';
 export const MS_MIN = 60_000;
@@ -307,6 +308,7 @@ export const I: Record<string, string> = {
   palette:
     '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M4 12h16M12 4v16"/><path d="M12 12h8v4a4 4 0 0 1-4 4h-4z" fill="currentColor" stroke="none"/></svg>',
   font: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19L8.5 5h1L15 19M5.3 14h7.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18.2" cy="16.2" r="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M20.8 13v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  textSize: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 19l4.6-12h.8l4.6 12M4.3 14.5h6.4M14 19l3-8h.6l3 8M15.2 16.3h4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   plus: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   logout:
     '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>',
@@ -450,10 +452,12 @@ export function useWorkspaceTheme(): {
     const root = document.documentElement;
     root.dataset.necWorkspace = 'true';
     applyFont(readFont());
+    applyTextSize(readTextSize());
     return () => {
       delete root.dataset.necWorkspace;
       delete root.dataset.theme;
       delete root.dataset.font;
+      delete root.dataset.textSize;
     };
   }, []);
 
@@ -645,8 +649,8 @@ export function ratingBarsHtml(dist: Record<number, number>): string {
   ).toFixed(1);
   return `<figure class="chart" style="margin:0"><figcaption class="chart-title">Ratings by stars</figcaption>
     <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:16px">
-      <div><span class="display" style="font-size:38px">${avg}</span><span class="note" style="margin-left:6px">/ 5</span></div>
-      <span class="note" style="font-size:10px">${total} rating${total === 1 ? '' : 's'}</span>
+      <div><span class="display" style="font-size:calc(38px * var(--ts, 1))">${avg}</span><span class="note" style="margin-left:6px">/ 5</span></div>
+      <span class="note" style="font-size:calc(10px * var(--ts, 1))">${total} rating${total === 1 ? '' : 's'}</span>
     </div>
     ${[5, 4, 3, 2, 1]
       .map(
@@ -1490,6 +1494,88 @@ export const FontPickerDropdown: React.FC = React.memo(() => {
                 <span className="font-option-info">
                   <b>{f.name}</b>
                   <small>{f.note}</small>
+                </span>
+                <span className="font-option-check" aria-hidden="true">
+                  <Icon name="check" />
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </details>
+  );
+});
+
+/** Text size: makes the words bigger without stretching the layout. Saved per device. */
+export const TextSizeDropdown: React.FC = React.memo(() => {
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const [sizeId, setSizeId] = useState<TextSizeId>(readTextSize);
+  const current = TEXT_SIZES.find((t) => t.id === sizeId) || TEXT_SIZES[0];
+  const choose = (id: TextSizeId) => {
+    setSizeId(id);
+    applyTextSize(id);
+    saveTextSize(id);
+  };
+
+  useEffect(() => {
+    const close = () => {
+      if (detailsRef.current?.open) {
+        detailsRef.current.open = false;
+        setIsOpen(false);
+      }
+    };
+    const onDocClick = (ev: MouseEvent) => {
+      if (ev.target instanceof Element && !ev.target.closest('#text-size-picker')) close();
+    };
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') close();
+    };
+    document.addEventListener('click', onDocClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('click', onDocClick);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, []);
+
+  return (
+    <details
+      className="theme-picker font-picker text-size-picker"
+      id="text-size-picker"
+      ref={detailsRef}
+      onToggle={(ev) => setIsOpen(ev.currentTarget.open)}
+    >
+      <summary
+        className="icon-btn theme-trigger"
+        id="text-size-trigger"
+        aria-label={`Choose text size. Current size: ${current.name}`}
+        title={`Text size: ${current.name}`}
+      >
+        <Icon name="textSize" />
+        <span className="theme-trigger-label">Text size</span>
+      </summary>
+      {isOpen && (
+        <div className="theme-panel font-panel text-size-panel" role="region" aria-labelledby="text-size-title">
+          <h2 id="text-size-title">Text size</h2>
+          <p className="note">Makes the words bigger. The page layout stays the same.</p>
+          <div className="font-options text-size-options" role="group" aria-label="Text size">
+            {TEXT_SIZES.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className="font-option"
+                data-text-size-choice={t.id}
+                aria-pressed={t.id === sizeId}
+                onClick={() => choose(t.id)}
+              >
+                <span className="font-option-aa" aria-hidden="true" style={{ fontSize: `${Math.round(17 * t.scale)}px` }}>
+                  Aa
+                </span>
+                <span className="font-option-info">
+                  <b>{t.name}</b>
+                  <small>{t.note}</small>
                 </span>
                 <span className="font-option-check" aria-hidden="true">
                   <Icon name="check" />

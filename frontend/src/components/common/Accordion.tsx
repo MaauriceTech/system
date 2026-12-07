@@ -51,7 +51,7 @@ export const Accordion: React.FC<AccordionProps> = ({
                 <span className="text-base sm:text-[17px] leading-snug">{item.question}</span>
                 <span
                   aria-hidden="true"
-                  className={`w-7 h-7 rounded-full grid place-items-center text-base font-bold shrink-0 transition-all duration-200 ${
+                  className={`w-7 h-7 rounded-full grid place-items-center text-base leading-none font-bold shrink-0 transition-all duration-200 ${
                     isOpen
                       ? 'rotate-45 bg-[var(--pub-primary,#047857)] text-[var(--pub-primary-ink,#FFFFFF)]'
                       : 'bg-[var(--pub-lime-soft,#ECFDF5)] text-[var(--pub-primary,#047857)] border border-[var(--pub-line,#A7F3D0)]'

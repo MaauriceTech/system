@@ -169,7 +169,7 @@ export const PublicThemePicker: React.FC<{
           <path d="M4 12h16M12 4v16" />
           <path d="M12 12h8v4a4 4 0 0 1-4 4h-4z" fill="currentColor" stroke="none" />
         </svg>
-        <span className="hidden sm:inline">Themes</span>
+        <span className="hidden sm:inline pub-trigger-label">Themes</span>
         <span className="pub-theme-dot" aria-hidden="true" />
       </summary>
 
