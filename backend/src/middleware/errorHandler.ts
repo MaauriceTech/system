@@ -45,6 +45,20 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
     });
     return;
   }
+  // Request body over the 100 KB JSON limit set in app.ts.
+  if (
+    typeof err === 'object' &&
+    err !== null &&
+    (err as { type?: string }).type === 'entity.too.large'
+  ) {
+    res.status(413).json({
+      error: {
+        code: 'PAYLOAD_TOO_LARGE',
+        message: 'The request is too large. Please shorten the text and try again.',
+      },
+    });
+    return;
+  }
   // Unexpected: log details on the server only, send a generic message.
   logger.error(
     { reqId: req.id, err: err instanceof Error ? err.message : 'unknown' },

@@ -86,6 +86,84 @@ describe.skipIf(!hasDb)('database schema', () => {
     expect(res.rows).toEqual([{ public: false }]);
   });
 
+  it('keeps the chat helper out of the API-exposed public schema (0014)', async () => {
+    const fn = await client.query<{ nspname: string }>(
+      `select n.nspname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where p.proname = 'chat_open_for_caller'`,
+    );
+    expect(fn.rows).toEqual([{ nspname: 'private' }]);
+    const pol = await client.query<{ qual: string }>(
+      `select qual from pg_policies
+       where tablename = 'messages' and policyname = 'messages_select_parties_when_open'`,
+    );
+    expect(pol.rows[0]?.qual).toMatch(/private\.chat_open_for_caller/);
+    const priv = await client.query<{ anon_exec: boolean; auth_exec: boolean }>(
+      `select has_function_privilege('anon', 'private.chat_open_for_caller(uuid)', 'execute') as anon_exec,
+              has_function_privilege('authenticated', 'private.chat_open_for_caller(uuid)', 'execute') as auth_exec`,
+    );
+    expect(priv.rows[0]).toEqual({ anon_exec: false, auth_exec: true });
+  });
+
+  it('lets only the two parties read chat messages, and only while the chat is open', async () => {
+    const [cust, prov, outsider] = [
+      '00000000-0000-4000-8000-000000001401',
+      '00000000-0000-4000-8000-000000001402',
+      '00000000-0000-4000-8000-000000001403',
+    ];
+    let errandId = '';
+    const visibleTo = async (uid: string): Promise<number> => {
+      await client.query('savepoint as_user');
+      await client.query('set local role authenticated');
+      await client.query(`select set_config('request.jwt.claim.sub', $1, true)`, [uid]);
+      const r = await client.query<{ n: number }>(
+        `select count(*)::int as n from public.messages where errand_id = $1`,
+        [errandId],
+      );
+      await client.query('rollback to savepoint as_user');
+      return r.rows[0]!.n;
+    };
+    await client.query('begin');
+    try {
+      for (const [id, role, tag] of [
+        [cust, 'customer', 'c'],
+        [prov, 'provider', 'p'],
+        [outsider, 'customer', 'o'],
+      ] as const) {
+        await client.query(`insert into auth.users (id, email) values ($1, $2)`, [
+          id,
+          `chat-rls-${tag}@test.local`,
+        ]);
+        await client.query(
+          `insert into public.users (id, name, email, role, phone)
+           values ($1, 'Chat Test', $2, $3, '+254700001400')`,
+          [id, `chat-rls-${tag}@test.local`, role],
+        );
+      }
+      const e = await client.query<{ id: string }>(
+        `insert into public.errands (customer_id, provider_id, service_type, area, urgency, description, status, service_fee)
+         values ($1, $2, 'Delivery', 'Nyeri CBD', 'standard', 'Chat policy test errand', 'accepted', 250)
+         returning id`,
+        [cust, prov],
+      );
+      errandId = e.rows[0]!.id;
+      await client.query(
+        `insert into public.messages (errand_id, sender_id, text) values ($1, $2, 'Habari')`,
+        [errandId, cust],
+      );
+
+      expect(await visibleTo(cust)).toBe(1);
+      expect(await visibleTo(prov)).toBe(1);
+      expect(await visibleTo(outsider)).toBe(0);
+
+      await client.query(`update public.errands set status = 'cancelled' where id = $1`, [
+        errandId,
+      ]);
+      expect(await visibleTo(cust)).toBe(0);
+    } finally {
+      await client.query('rollback');
+    }
+  });
+
   it('refuses to change a role, and the other checks hold', async () => {
     await client.query('begin');
     try {
