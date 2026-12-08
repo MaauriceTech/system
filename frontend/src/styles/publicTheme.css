@@ -1381,3 +1381,44 @@ html[data-nec-public="true"] .pub-mini-card::after {
   height: 8px;
   border-radius: 999px;
 }
+
+/* Password field with show / hide eye button (components/common/PasswordInput.tsx). */
+.pw-field {
+  position: relative;
+}
+.pw-field .pw-field-input {
+  padding-right: 52px;
+}
+.pw-field-eye {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--pub-muted, #6b7280);
+  cursor: pointer;
+}
+.pw-field-eye:hover {
+  color: var(--pub-ink, #111827);
+  background: color-mix(in srgb, var(--pub-ink, #111827) 7%, transparent);
+}
+.pw-field-eye:focus-visible {
+  outline: 2px solid var(--pub-primary, #2563eb);
+  outline-offset: 1px;
+  color: var(--pub-ink, #111827);
+}
+.pw-field-eye:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+/* Hide Edge's built-in reveal button so only one eye shows. */
+.pw-field .pw-field-input::-ms-reveal,
+.pw-field .pw-field-input::-ms-clear {
+  display: none;
+}

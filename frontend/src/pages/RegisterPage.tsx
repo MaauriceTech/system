@@ -4,6 +4,7 @@ import { mockApi } from '../services/mockApi';
 import { STRINGS } from '../data/strings';
 import { Role } from '../types';
 import { FormField } from '../components/common/FormField';
+import { PasswordInput } from '../components/common/PasswordInput';
 import { BrandLogo } from '../components/common/BrandLogo';
 import { ImageSlot } from '../components/common/ImageSlot';
 import { PublicHeader } from '../components/layout/PublicHeader';
@@ -363,9 +364,9 @@ export const RegisterPage: React.FC = () => {
                     error={errors.password}
                     required
                   >
-                    <input
+                    <PasswordInput
                       id="password"
-                      type="password"
+                      autoComplete="new-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       onBlur={() => validateField('password')}
@@ -381,9 +382,9 @@ export const RegisterPage: React.FC = () => {
                     error={errors.confirmPassword}
                     required
                   >
-                    <input
+                    <PasswordInput
                       id="confirmPassword"
-                      type="password"
+                      autoComplete="new-password"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       onBlur={() => validateField('confirmPassword')}
