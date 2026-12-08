@@ -475,6 +475,30 @@ html[data-nec-public="true"] .pub-theme-swatch[data-sample="lagoon-magenta"] {
   --pub-pop-soft: #423944;
 }
 
+/* Cisco */
+html[data-nec-public="true"][data-theme="cisco"],
+html[data-nec-public="true"] .pub-theme-swatch[data-sample="cisco"] {
+  color-scheme: dark;
+  --pub-canvas: #07192D;
+  --pub-surface: #092037;
+  --pub-surface-raised: #0A2640;
+  --pub-forest: #0060AD;
+  --pub-rail-accent: #9AE5F7;
+  --pub-ink: #F9FBFD;
+  --pub-ink-soft: #E8F1F8;
+  --pub-muted: #8CB8DA;
+  --pub-line: #2A4660;
+  --pub-line-soft: #1E3A54;
+  --pub-line-strong: #3D5972;
+  --pub-forest-mid: #47CFF1;
+  --pub-lime-soft: #103A4C;
+  --pub-primary: #00BCEB;
+  --pub-primary-ink: #001A21;
+  --pub-pop: #66D7F3;
+  --pub-pop-ink: #0E1E22;
+  --pub-pop-soft: #244252;
+}
+
 /* Navy Tangerine */
 html[data-nec-public="true"][data-theme="navy-tangerine"],
 html[data-nec-public="true"] .pub-theme-swatch[data-sample="navy-tangerine"] {

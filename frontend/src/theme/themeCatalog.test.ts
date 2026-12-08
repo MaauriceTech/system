@@ -8,8 +8,9 @@ import {
 } from './themeCatalog';
 
 describe('theme catalogue', () => {
-  it('offers 41 themes with Flamingo Wine first and Cornflower Field as the default', () => {
-    expect(THEME_CATALOG).toHaveLength(41);
+  it('offers 42 themes (incl. Cisco) with Flamingo Wine first and as the default', () => {
+    expect(THEME_CATALOG).toHaveLength(42);
+    expect(THEME_CATALOG.some((t) => t.id === 'cisco' && t.primary === '#00BCEB')).toBe(true);
     expect(THEME_CATALOG[0].id).toBe('flamingo-wine');
     expect(WORKSPACE_DEFAULT_THEME).toBe('flamingo-wine');
     expect(PUBLIC_DEFAULT_THEME).toBe('flamingo-wine');
@@ -17,7 +18,7 @@ describe('theme catalogue', () => {
       (acc, t) => ({ ...acc, [t.group]: (acc[t.group] ?? 0) + 1 }),
       {},
     );
-    expect(groups).toEqual({ dusk: 5, oled: 14, light: 12, mono: 10 });
+    expect(groups).toEqual({ dusk: 6, oled: 14, light: 12, mono: 10 });
   });
 
   it('gives every theme a primary and a distinct matching secondary accent', () => {

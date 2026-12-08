@@ -59,6 +59,8 @@ const THEMES = [
   { id: 'pine-coral', name: 'Pine Coral', tone: 'Forest night, pine & coral', group: 'dusk', main: '#0F1714', second: '#1B3D33', loud: '#FF6B57' },
   { id: 'kahawa-cyan', name: 'Kahawa Cyan', tone: 'Dark roast, espresso & cyan', group: 'dusk', main: '#17120F', second: '#3D2A1E', loud: '#2BD9F0' },
   { id: 'lagoon-magenta', name: 'Lagoon Magenta', tone: 'Deep sea, lagoon & magenta', group: 'dusk', main: '#0D1720', second: '#0F3B4C', loud: '#FF4FA3' },
+  // Cisco brand palette: dark navy #07192D (60%), deep blue #0060AD (30%), cyan #00BCEB (10%).
+  { id: 'cisco', name: 'Cisco', tone: 'Cisco navy, deep blue & cyan', group: 'dusk', main: '#07192D', second: '#0060AD', loud: '#00BCEB' },
   // All-white (like Paper Slate): white page, sidebar and cards. `second` (30 %) colours the
   // details - selected nav item, counters, badges, icons, headings, secondary chart series;
   // `loud` (10 %) colours buttons, links and the key chart series.
