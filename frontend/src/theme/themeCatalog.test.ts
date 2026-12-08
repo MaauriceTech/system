@@ -8,9 +8,15 @@ import {
 } from './themeCatalog';
 
 describe('theme catalogue', () => {
-  it('offers 42 themes (incl. Cisco) with Flamingo Wine first and as the default', () => {
-    expect(THEME_CATALOG).toHaveLength(42);
-    expect(THEME_CATALOG.some((t) => t.id === 'cisco' && t.primary === '#00BCEB')).toBe(true);
+  it('offers exactly the 5 kept themes with Flamingo Wine first and as the default', () => {
+    expect(THEME_CATALOG.map((t) => t.id)).toEqual([
+      'flamingo-wine',
+      'cisco',
+      'mono-rose',
+      'cornflower-field',
+      'paper-slate',
+    ]);
+    expect(THEME_CATALOG.find((t) => t.id === 'cisco')?.primary).toBe('#00BCEB');
     expect(THEME_CATALOG[0].id).toBe('flamingo-wine');
     expect(WORKSPACE_DEFAULT_THEME).toBe('flamingo-wine');
     expect(PUBLIC_DEFAULT_THEME).toBe('flamingo-wine');
@@ -18,7 +24,7 @@ describe('theme catalogue', () => {
       (acc, t) => ({ ...acc, [t.group]: (acc[t.group] ?? 0) + 1 }),
       {},
     );
-    expect(groups).toEqual({ dusk: 6, oled: 14, light: 12, mono: 10 });
+    expect(groups).toEqual({ oled: 1, dusk: 1, mono: 1, light: 2 });
   });
 
   it('gives every theme a primary and a distinct matching secondary accent', () => {
@@ -31,11 +37,17 @@ describe('theme catalogue', () => {
 
   it('maps every retired theme id to a current theme so saved choices keep working', () => {
     const ids = new Set(THEME_CATALOG.map((t) => t.id));
-    expect(Object.keys(LEGACY_THEME_IDS)).toHaveLength(56);
+    expect(Object.keys(LEGACY_THEME_IDS)).toHaveLength(93);
     for (const target of Object.values(LEGACY_THEME_IDS)) expect(ids.has(target)).toBe(true);
     expect(resolveThemeId('flamingo-wine', PUBLIC_DEFAULT_THEME)).toBe('flamingo-wine');
     expect(resolveThemeId('flamingo-noir', PUBLIC_DEFAULT_THEME)).toBe('flamingo-wine');
-    expect(resolveThemeId('nyeri-coffee', WORKSPACE_DEFAULT_THEME)).toBe('ember-noir');
+    expect(resolveThemeId('nyeri-coffee', WORKSPACE_DEFAULT_THEME)).toBe('flamingo-wine');
+    // Themes removed in the cull resolve to the closest kept theme.
+    expect(resolveThemeId('volt-noir', WORKSPACE_DEFAULT_THEME)).toBe('cisco');
+    expect(resolveThemeId('navy-tangerine', PUBLIC_DEFAULT_THEME)).toBe('cornflower-field');
+    expect(resolveThemeId('emerald-coral', PUBLIC_DEFAULT_THEME)).toBe('paper-slate');
+    expect(resolveThemeId('mono-cobalt', WORKSPACE_DEFAULT_THEME)).toBe('mono-rose');
+    expect(resolveThemeId('avocado-noir', WORKSPACE_DEFAULT_THEME)).toBe('cisco');
     expect(resolveThemeId('maasai-shuka', WORKSPACE_DEFAULT_THEME)).toBe('flamingo-wine');
     expect(resolveThemeId('not-a-theme', WORKSPACE_DEFAULT_THEME)).toBe(WORKSPACE_DEFAULT_THEME);
     expect(resolveThemeId(null, PUBLIC_DEFAULT_THEME)).toBe(PUBLIC_DEFAULT_THEME);

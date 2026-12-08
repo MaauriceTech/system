@@ -39,11 +39,42 @@ describe('ForgotPasswordPage & ResetPasswordPage', () => {
     fireEvent.change(emailInput, { target: { value: 'grace@example.com' } });
     fireEvent.click(screen.getByRole('button', { name: /Send reset link/i }));
 
-    await waitFor(() => {
-      expect(spy).toHaveBeenCalledWith('grace@example.com');
-      expect(screen.getByText(/Check your email/i)).toBeInTheDocument();
-      expect(screen.getByText(/grace@example.com/i)).toBeInTheDocument();
-    });
+    // A "Password Reset" confirmation window opens with the Close button focused.
+    const dialog = await screen.findByRole('dialog', { name: /Password Reset/i });
+    expect(spy).toHaveBeenCalledWith('grace@example.com');
+    expect(dialog).toHaveTextContent(/Your request for a password reset has been received/i);
+    const close = screen.getByRole('button', { name: 'Close' });
+    expect(close).toHaveFocus();
+
+    // The old inline "Check your email" message is gone; Close returns to the form as it was.
+    expect(screen.queryByText(/^Check your email$/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/we sent a password reset link/i)).not.toBeInTheDocument();
+    fireEvent.click(close);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect((screen.getByLabelText(/Email Address/i) as HTMLInputElement).value).toBe('grace@example.com');
+    expect(screen.getByRole('button', { name: /Send reset link/i })).toBeInTheDocument();
+  });
+
+  it('closes the Password Reset window with Escape and on a background click', async () => {
+    render(
+      <MemoryRouter initialEntries={['/forgot-password?email=grace%40example.com']}>
+        <Routes>
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Send reset link/i }));
+    await screen.findByRole('dialog', { name: /Password Reset/i });
+    expect(document.body.style.overflow).toBe('hidden');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe('');
+
+    // Sending again opens the window again; clicking the dimmed background closes it.
+    fireEvent.click(screen.getByRole('button', { name: /Send reset link/i }));
+    await screen.findByRole('dialog', { name: /Password Reset/i });
+    fireEvent.mouseDown(document.querySelector('.reset-sent-layer')!);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('validates passwords and completes password reset from Supabase recovery hash, then redirects to /login?reset=1', async () => {

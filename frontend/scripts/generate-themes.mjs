@@ -38,54 +38,11 @@ const THEMES = [
   // the key chart series). Text, lines and status colours are derived and contrast-checked below.
   // True black
   { id: 'flamingo-wine', name: 'Flamingo Wine', tone: 'True black, deep wine & flamingo', group: 'oled', main: '#000000', second: '#3A0F27', loud: '#FF5C8A' },
-  { id: 'volt-noir', name: 'Volt Noir', tone: 'True black, deep navy & volt', group: 'oled', main: '#000000', second: '#0F2440', loud: '#C6F432' },
-  { id: 'ember-noir', name: 'Ember Noir', tone: 'True black, burnt umber & ember', group: 'oled', main: '#000000', second: '#2E1709', loud: '#FF7A1A' },
-  { id: 'jade-gold', name: 'Jade Gold', tone: 'True black, deep jade & gold', group: 'oled', main: '#000000', second: '#06302B', loud: '#FFC53D' },
-  // All-black (the dark twin of the all-white set): black page, sidebar and cards. `second` (30 %)
-  // colours selection, counters, badges, icons and headings; `loud` (10 %) buttons and links.
-  { id: 'ice-tangerine', name: 'Ice Tangerine', tone: 'Black, ice blue & tangerine', group: 'oled', black: true, second: '#9DB4FF', loud: '#FF8A3D' },
-  { id: 'mint-coral', name: 'Mint Coral', tone: 'Black, mint & coral', group: 'oled', black: true, second: '#6EE7B7', loud: '#FF6B6B' },
-  { id: 'silver-crimson', name: 'Silver Crimson', tone: 'Black, silver & crimson', group: 'oled', black: true, second: '#C9CED6', loud: '#FF4D5E' },
-  { id: 'rose-teal', name: 'Rose Teal', tone: 'Black, rose & teal', group: 'oled', black: true, second: '#F9A8C9', loud: '#2DD4BF' },
-  { id: 'sky-fuchsia', name: 'Sky Fuchsia', tone: 'Black, sky & fuchsia', group: 'oled', black: true, second: '#7DD3FC', loud: '#E879F9' },
-  { id: 'lilac-orange', name: 'Lilac Orange', tone: 'Black, lilac & orange', group: 'oled', black: true, second: '#C4B5FD', loud: '#FB923C' },
-  { id: 'lime-violet', name: 'Lime Violet', tone: 'Black, lime & violet', group: 'oled', black: true, second: '#BEF264', loud: '#A78BFA' },
-  { id: 'sand-sky', name: 'Sand Sky', tone: 'Black, sand & sky blue', group: 'oled', black: true, second: '#E7C9A9', loud: '#38BDF8' },
-  { id: 'gold-emerald', name: 'Gold Emerald', tone: 'Black, gold & emerald', group: 'oled', black: true, second: '#FCD34D', loud: '#34D399' },
-  { id: 'aqua-rose', name: 'Aqua Rose', tone: 'Black, aqua & rose', group: 'oled', black: true, second: '#67E8F9', loud: '#FB7185' },
-  // Soft dark
-  { id: 'midnight-saffron', name: 'Midnight Saffron', tone: 'Ink navy, indigo & saffron', group: 'dusk', main: '#11141C', second: '#1E2C52', loud: '#FFB020' },
-  { id: 'plum-mint', name: 'Plum Mint', tone: 'Night violet, plum & mint', group: 'dusk', main: '#15111B', second: '#3A1F4D', loud: '#3EE6B0' },
-  { id: 'pine-coral', name: 'Pine Coral', tone: 'Forest night, pine & coral', group: 'dusk', main: '#0F1714', second: '#1B3D33', loud: '#FF6B57' },
-  { id: 'kahawa-cyan', name: 'Kahawa Cyan', tone: 'Dark roast, espresso & cyan', group: 'dusk', main: '#17120F', second: '#3D2A1E', loud: '#2BD9F0' },
-  { id: 'lagoon-magenta', name: 'Lagoon Magenta', tone: 'Deep sea, lagoon & magenta', group: 'dusk', main: '#0D1720', second: '#0F3B4C', loud: '#FF4FA3' },
   // Cisco brand palette: dark navy #07192D (60%), deep blue #0060AD (30%), cyan #00BCEB (10%).
   { id: 'cisco', name: 'Cisco', tone: 'Cisco navy, deep blue & cyan', group: 'dusk', main: '#07192D', second: '#0060AD', loud: '#00BCEB' },
-  // All-white (like Paper Slate): white page, sidebar and cards. `second` (30 %) colours the
-  // details - selected nav item, counters, badges, icons, headings, secondary chart series;
-  // `loud` (10 %) colours buttons, links and the key chart series.
-  { id: 'navy-tangerine', name: 'Navy Tangerine', tone: 'White, navy & tangerine', group: 'light', white: true, second: '#14213D', loud: '#E85D04' },
-  { id: 'emerald-coral', name: 'Emerald Coral', tone: 'White, emerald & coral', group: 'light', white: true, second: '#065F46', loud: '#E5484D' },
-  { id: 'graphite-crimson', name: 'Graphite Crimson', tone: 'White, graphite & crimson', group: 'light', white: true, second: '#1F2328', loud: '#D7263D' },
-  { id: 'wine-teal', name: 'Wine Teal', tone: 'White, wine & teal', group: 'light', white: true, second: '#6B1A35', loud: '#0F8B8D' },
-  { id: 'cobalt-fuchsia', name: 'Cobalt Fuchsia', tone: 'White, cobalt & fuchsia', group: 'light', white: true, second: '#1E40AF', loud: '#C026D3' },
-  { id: 'plum-orange', name: 'Plum Orange', tone: 'White, plum & orange', group: 'light', white: true, second: '#4C1D95', loud: '#EA580C' },
-  { id: 'indigo-emerald', name: 'Indigo Emerald', tone: 'White, indigo & emerald', group: 'light', white: true, second: '#312E81', loud: '#059669' },
-  { id: 'cocoa-sky', name: 'Cocoa Sky', tone: 'White, cocoa & sky blue', group: 'light', white: true, second: '#4A2C1D', loud: '#0284C7' },
-  { id: 'slate-violet', name: 'Slate Violet', tone: 'White, slate & violet', group: 'light', white: true, second: '#334155', loud: '#7C3AED' },
-  { id: 'pine-rose', name: 'Pine Rose', tone: 'White, pine & rose', group: 'light', white: true, second: '#1F4D3A', loud: '#DB2777' },
   // Black & white: white page and cards (60 %), black sidebar (30 %), one loud colour (10 %) for
   // buttons, links, the selected-item marker and the key chart series.
-  { id: 'mono-tangerine', name: 'Mono Tangerine', tone: 'White, black sidebar & tangerine', group: 'mono', mono: true, second: '#0B0B0D', loud: '#F26B1D' },
-  { id: 'mono-crimson', name: 'Mono Crimson', tone: 'White, black sidebar & crimson', group: 'mono', mono: true, second: '#0B0B0D', loud: '#E11D48' },
-  { id: 'mono-emerald', name: 'Mono Emerald', tone: 'White, black sidebar & emerald', group: 'mono', mono: true, second: '#0B0B0D', loud: '#10B981' },
-  { id: 'mono-cobalt', name: 'Mono Cobalt', tone: 'White, black sidebar & cobalt', group: 'mono', mono: true, second: '#0B0B0D', loud: '#2563EB' },
-  { id: 'mono-violet', name: 'Mono Violet', tone: 'White, black sidebar & violet', group: 'mono', mono: true, second: '#0B0B0D', loud: '#7C3AED' },
-  { id: 'mono-fuchsia', name: 'Mono Fuchsia', tone: 'White, black sidebar & fuchsia', group: 'mono', mono: true, second: '#0B0B0D', loud: '#D946EF' },
-  { id: 'mono-teal', name: 'Mono Teal', tone: 'White, black sidebar & teal', group: 'mono', mono: true, second: '#0B0B0D', loud: '#0D9488' },
-  { id: 'mono-amber', name: 'Mono Amber', tone: 'White, black sidebar & amber', group: 'mono', mono: true, second: '#0B0B0D', loud: '#F59E0B' },
   { id: 'mono-rose', name: 'Mono Rose', tone: 'White, black sidebar & rose', group: 'mono', mono: true, second: '#0B0B0D', loud: '#F43F5E' },
-  { id: 'mono-sky', name: 'Mono Sky', tone: 'White, black sidebar & sky blue', group: 'mono', mono: true, second: '#0B0B0D', loud: '#0EA5E9' },
   {
     id: 'cornflower-field',
     name: 'Cornflower Field',
@@ -194,9 +151,53 @@ const LEGACY_SOURCE = {
   'savanna-sunset': 'terracotta-clay',
   'porcelain-coral': 'terracotta-clay',
 };
+// Themes removed in the cull to 5 (Flamingo Wine, Cisco, Cornflower Field, Paper Slate, Mono Rose)
+// → closest kept theme: dark blues → Cisco, other darks → Flamingo Wine, white with blue → Cornflower
+// Field, other whites → Paper Slate, black-sidebar set → Mono Rose.
+const CULLED = {
+  'volt-noir': 'cisco',
+  'ice-tangerine': 'cisco',
+  'sky-fuchsia': 'cisco',
+  'sand-sky': 'cisco',
+  'midnight-saffron': 'cisco',
+  'kahawa-cyan': 'cisco',
+  'lagoon-magenta': 'cisco',
+  'ember-noir': 'flamingo-wine',
+  'jade-gold': 'flamingo-wine',
+  'mint-coral': 'flamingo-wine',
+  'silver-crimson': 'flamingo-wine',
+  'rose-teal': 'flamingo-wine',
+  'lilac-orange': 'flamingo-wine',
+  'lime-violet': 'flamingo-wine',
+  'gold-emerald': 'flamingo-wine',
+  'aqua-rose': 'flamingo-wine',
+  'plum-mint': 'flamingo-wine',
+  'pine-coral': 'flamingo-wine',
+  'navy-tangerine': 'cornflower-field',
+  'cobalt-fuchsia': 'cornflower-field',
+  'indigo-emerald': 'cornflower-field',
+  'cocoa-sky': 'cornflower-field',
+  'slate-violet': 'cornflower-field',
+  'emerald-coral': 'paper-slate',
+  'graphite-crimson': 'paper-slate',
+  'wine-teal': 'paper-slate',
+  'plum-orange': 'paper-slate',
+  'pine-rose': 'paper-slate',
+  'mono-tangerine': 'mono-rose',
+  'mono-crimson': 'mono-rose',
+  'mono-emerald': 'mono-rose',
+  'mono-cobalt': 'mono-rose',
+  'mono-violet': 'mono-rose',
+  'mono-fuchsia': 'mono-rose',
+  'mono-teal': 'mono-rose',
+  'mono-amber': 'mono-rose',
+  'mono-sky': 'mono-rose',
+};
+const cull = (id) => CULLED[id] ?? id;
 const LEGACY = {
-  ...Object.fromEntries(Object.entries(LEGACY_SOURCE).map(([k, v]) => [k, RETIRED[v] ?? v])),
-  ...RETIRED,
+  ...Object.fromEntries(Object.entries(LEGACY_SOURCE).map(([k, v]) => [k, cull(RETIRED[v] ?? v)])),
+  ...Object.fromEntries(Object.entries(RETIRED).map(([k, v]) => [k, cull(v)])),
+  ...CULLED,
 };
 
 /* ------------------------------------------------------------------ */
