@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { mockApi } from '../services/mockApi';
 import { STRINGS } from '../data/strings';
 import { FormField } from '../components/common/FormField';
+import { PasswordInput } from '../components/common/PasswordInput';
 import { BrandLogo } from '../components/common/BrandLogo';
 import { ImageSlot } from '../components/common/ImageSlot';
 import { PublicHeader } from '../components/layout/PublicHeader';
@@ -293,9 +294,9 @@ export const LoginPage: React.FC = () => {
               </FormField>
 
               <FormField id="login-password" label={STRINGS.auth.passwordLabel} required>
-                <input
+                <PasswordInput
                   id="login-password"
-                  type="password"
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={STRINGS.auth.passwordPlaceholder}

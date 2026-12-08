@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { AlertCircle } from 'lucide-react';
 import { AuthPageShell } from '../components/public/AuthPageShell';
 import { FormField } from '../components/common/FormField';
+import { PasswordInput } from '../components/common/PasswordInput';
 import { PASSWORD_MIN_LENGTH } from '../data/constants';
 import { STRINGS } from '../data/strings';
 import { mockApi } from '../services/mockApi';
@@ -154,9 +155,9 @@ export const ResetPasswordPage: React.FC = () => {
             error={errors.password}
             required
           >
-            <input
+            <PasswordInput
               id="reset-password"
-              type="password"
+              autoComplete="new-password"
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
@@ -175,9 +176,9 @@ export const ResetPasswordPage: React.FC = () => {
             error={errors.confirmPassword}
             required
           >
-            <input
+            <PasswordInput
               id="reset-confirm-password"
-              type="password"
+              autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => {
                 setConfirmPassword(e.target.value);
