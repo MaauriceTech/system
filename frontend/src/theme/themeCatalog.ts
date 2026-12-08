@@ -22,6 +22,7 @@ export const THEME_CATALOG = [
   { id: 'pine-coral', name: 'Pine Coral', tone: 'Forest night, pine & coral', group: 'dusk', primary: '#FF7461', primaryInk: '#24100E', pop: '#FFACA0' },
   { id: 'kahawa-cyan', name: 'Kahawa Cyan', tone: 'Dark roast, espresso & cyan', group: 'dusk', primary: '#2BD9F0', primaryInk: '#061E22', pop: '#80E8F6' },
   { id: 'lagoon-magenta', name: 'Lagoon Magenta', tone: 'Deep sea, lagoon & magenta', group: 'dusk', primary: '#FF6DB3', primaryInk: '#240F19', pop: '#FFA7D1' },
+  { id: 'cisco', name: 'Cisco', tone: 'Cisco navy, deep blue & cyan', group: 'dusk', primary: '#00BCEB', primaryInk: '#001A21', pop: '#66D7F3' },
   { id: 'navy-tangerine', name: 'Navy Tangerine', tone: 'White, navy & tangerine', group: 'light', primary: '#B54804', primaryInk: '#FFFFFF', pop: '#14213D' },
   { id: 'emerald-coral', name: 'Emerald Coral', tone: 'White, emerald & coral', group: 'light', primary: '#BE3C40', primaryInk: '#FFFFFF', pop: '#065F46' },
   { id: 'graphite-crimson', name: 'Graphite Crimson', tone: 'White, graphite & crimson', group: 'light', primary: '#CA2439', primaryInk: '#FFFFFF', pop: '#1F2328' },

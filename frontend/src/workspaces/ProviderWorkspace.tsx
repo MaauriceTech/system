@@ -1425,6 +1425,7 @@ export const ProviderWorkspace: React.FC = () => {
           area={profile?.area}
           rating={profile?.rating || 0}
           ratingCount={profile?.ratingCount || 0}
+          ratingDistribution={stats?.ratingDistribution}
           completedCount={profile?.completedCount || 0}
           errands={errands}
           requests={pendingRequests}

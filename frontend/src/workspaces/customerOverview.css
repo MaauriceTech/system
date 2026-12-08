@@ -1128,7 +1128,7 @@ html[data-nec-workspace='true'] .provider-desk.ow .ow-rec-chev {
   transform: rotate(-90deg);
 }
 
-/* ---------- Runner Overview: "All reviews" side panel ---------- */
+/* ---------- Runner Overview: "All reviews" side panel (design B: tiles + review cards) ---------- */
 html[data-nec-workspace='true'] .ow-reviews-layer {
   position: fixed;
   inset: 0;
@@ -1137,7 +1137,7 @@ html[data-nec-workspace='true'] .ow-reviews-layer {
 html[data-nec-workspace='true'] .ow-reviews-scrim {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(0, 0, 0, 0.6);
   animation: ow-reviews-fade 0.18s ease-out;
 }
 html[data-nec-workspace='true'] .ow-reviews-panel {
@@ -1145,87 +1145,137 @@ html[data-nec-workspace='true'] .ow-reviews-panel {
   top: 0;
   right: 0;
   bottom: 0;
-  width: min(460px, 100%);
+  width: min(480px, 100%);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 22px 22px 28px;
   background: var(--surface);
   color: var(--ink);
   border-left: 1px solid var(--line);
-  box-shadow: -24px 0 48px rgba(0, 0, 0, 0.35);
+  box-shadow: -24px 0 48px rgba(0, 0, 0, 0.4);
   animation: ow-reviews-in 0.22s ease-out;
 }
 html[data-nec-workspace='true'] .ow-reviews-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 14px;
+  padding: 20px 22px 14px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
 }
 html[data-nec-workspace='true'] .ow-reviews-head h2 {
   margin: 0;
-  font-size: 19px;
+  font-size: 20px;
 }
-html[data-nec-workspace='true'] .ow-reviews-head .sub {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: 13.5px;
+html[data-nec-workspace='true'] .ow-reviews-x {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+  cursor: pointer;
 }
-html[data-nec-workspace='true'] .ow-reviews-sum {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
+html[data-nec-workspace='true'] .ow-reviews-x:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+html[data-nec-workspace='true'] .ow-reviews-x:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+html[data-nec-workspace='true'] .ow-reviews-body {
+  padding: 16px 22px 28px;
+}
+html[data-nec-workspace='true'] .ow-reviews-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+html[data-nec-workspace='true'] .ow-reviews-tile {
   border: 1px solid var(--line);
   border-radius: 12px;
-  margin-bottom: 6px;
+  padding: 12px;
+  min-width: 0;
 }
-html[data-nec-workspace='true'] .ow-reviews-sum > b {
-  font-size: 28px;
-  line-height: 1;
+html[data-nec-workspace='true'] .ow-reviews-tile small {
+  display: block;
+  color: var(--muted);
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 650;
+  margin-bottom: 2px;
+}
+html[data-nec-workspace='true'] .ow-reviews-tile b {
+  font-size: 24px;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
-html[data-nec-workspace='true'] .ow-reviews-sum > span {
+html[data-nec-workspace='true'] .ow-reviews-tile-v {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 13px;
-  color: var(--muted);
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+html[data-nec-workspace='true'] .ow-reviews-tile .ow-stars i {
+  font-size: 12px;
 }
 html[data-nec-workspace='true'] .ow-reviews-list {
   list-style: none;
   margin: 0;
   padding: 0;
 }
-html[data-nec-workspace='true'] .ow-reviews-list li {
-  display: flex;
-  gap: 12px;
-  padding: 14px 0;
-  border-top: 1px solid var(--line);
+html[data-nec-workspace='true'] .ow-reviews-card {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ink) 2%, transparent);
 }
-html[data-nec-workspace='true'] .ow-reviews-list li:first-child {
-  border-top: 0;
-}
-html[data-nec-workspace='true'] .ow-reviews-list li > div {
-  min-width: 0;
+html[data-nec-workspace='true'] .ow-reviews-card .ow-stars i {
+  font-size: 14px;
 }
 html[data-nec-workspace='true'] .ow-reviews-text {
-  margin: 0 0 4px;
-  font-size: 15px;
-  line-height: 1.45;
+  margin: 10px 0 0;
+  font-size: 15.5px;
+  line-height: 1.5;
   color: var(--ink);
   overflow-wrap: anywhere;
 }
-html[data-nec-workspace='true'] .ow-reviews-meta {
-  margin: 0;
-  font-size: 12.5px;
+html[data-nec-workspace='true'] .ow-reviews-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+  font-size: 13px;
   color: var(--muted);
 }
-html[data-nec-workspace='true'] .ow-reviews-meta .ow-stars i {
-  font-size: 13px;
+html[data-nec-workspace='true'] .ow-reviews-foot b {
+  color: var(--ink);
+}
+html[data-nec-workspace='true'] .ow-reviews-foot .ow-ava {
+  width: 28px !important;
+  height: 28px !important;
+  font-size: 11px;
+  font-family: inherit;
+}
+html[data-nec-workspace='true'] .ow-reviews-empty {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 14px;
 }
 html[data-nec-workspace='true'] .ow-reviews-more {
-  margin-top: 6px;
+  margin-top: 14px;
 }
 @keyframes ow-reviews-in {
   from { transform: translateX(24px); opacity: 0; }
@@ -1240,8 +1290,10 @@ html[data-nec-workspace='true'] .ow-reviews-more {
   html[data-nec-workspace='true'] .ow-reviews-scrim { animation: none; }
 }
 @media (max-width: 520px) {
-  html[data-nec-workspace='true'] .ow-reviews-panel {
-    border-left: 0;
-    padding: 18px 16px 24px;
-  }
+  html[data-nec-workspace='true'] .ow-reviews-panel { border-left: 0; }
+  html[data-nec-workspace='true'] .ow-reviews-head { padding: 16px; }
+  html[data-nec-workspace='true'] .ow-reviews-body { padding: 14px 16px 24px; }
+  html[data-nec-workspace='true'] .ow-reviews-tiles { gap: 8px; }
+  html[data-nec-workspace='true'] .ow-reviews-tile { padding: 10px; }
+  html[data-nec-workspace='true'] .ow-reviews-tile b { font-size: 20px; }
 }

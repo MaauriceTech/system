@@ -1135,6 +1135,63 @@ html[data-nec-workspace="true"] .theme-swatch[data-sample="lagoon-magenta"] {
   --ch-neutral: #677A82;
 }
 
+/* Cisco - Cisco navy, deep blue & cyan */
+html[data-nec-workspace="true"][data-theme="cisco"],
+html[data-nec-workspace="true"] .theme-swatch[data-sample="cisco"] {
+  color-scheme: dark;
+  --canvas: #07192D;
+  --canvas-deep: #07192D;
+  --surface-raised: #0A2640;
+  --surface: #092037;
+  --forest: #0060AD;
+  --forest-deep: #004F8E;
+  --line-soft: #1E3A54;
+  --line: #2A4660;
+  --line-strong: #3D5972;
+  --ink: #F9FBFD;
+  --ink-soft: #E8F1F8;
+  --muted: #8CB8DA;
+  --muted-2: #7DAED6;
+  --primary: #00BCEB;
+  --pop: #66D7F3;
+  --pop-text: #66D7F3;
+  --forest-mid: #47CFF1;
+  --rail-ink: #FFFFFF;
+  --rail-muted: #CCDFEF;
+  --rail-subtle: #F7F7F7;
+  --rail-hover: #146DB4;
+  --rail-current: #1C78BA;
+  --rail-line: #1E3A54;
+  --rail-tint: #3B93C9;
+  --rail-accent: #9AE5F7;
+  --lime: #00BCEB;
+  --lime-soft: #103A4C;
+  --pop-soft: #244252;
+  --chart: #00BCEB;
+  --amber: #F2C46B;
+  --amber-soft: #3A3E3A;
+  --amber-ink: #F6D99F;
+  --danger: #FF9188;
+  --danger-soft: #3C353F;
+  --danger-on: #241013;
+  --ok: #6ADFA7;
+  --ok-soft: #244244;
+  --info: #A8C9FF;
+  --info-soft: #2E3E52;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, .7);
+  --shadow-float: 0 24px 56px -14px rgba(0, 0, 0, .9);
+  --primary-ink: #001A21;
+  --lime-ink: #001A21;
+  --pop-ink: #0E1E22;
+  --chart-2: #66A0CE;
+  --ch-s1: #335D80;
+  --ch-s2: #66A0CE;
+  --ch-s3: #33AEDD;
+  --ch-s5: #66D7F3;
+  --ch-s4: #00BCEB;
+  --ch-neutral: #5F85A4;
+}
+
 /* Navy Tangerine - White, navy & tangerine */
 html[data-nec-workspace="true"][data-theme="navy-tangerine"],
 html[data-nec-workspace="true"] .theme-swatch[data-sample="navy-tangerine"] {

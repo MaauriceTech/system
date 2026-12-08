@@ -23,6 +23,8 @@ export interface ProviderOverviewProps {
   area?: string;
   rating: number;
   ratingCount: number;
+  /** All-time 1–5 star counts from the stats API (drives the 5-star share in "All reviews"). */
+  ratingDistribution?: { score: number; count: number }[];
   completedCount: number;
   errands: Errand[];
   /** Open requests, soonest to expire first. */
@@ -90,11 +92,12 @@ const ReviewsPanel: React.FC<{
   reviews: Errand[];
   rating: number;
   ratingCount: number;
+  /** Share of rated errands that got 5 stars (null with no ratings). */
+  fiveStarPct: number | null;
   who: (e: Errand) => string;
-  title: (e: Errand) => string;
   avatar: (e: Errand) => string | null;
   onClose: () => void;
-}> = ({ reviews, rating, ratingCount, who, title, avatar, onClose }) => {
+}> = ({ reviews, rating, ratingCount, fiveStarPct, who, avatar, onClose }) => {
   const [shown, setShown] = useState(REVIEWS_PAGE);
   const closeRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLElement>(null);
@@ -145,45 +148,60 @@ const ReviewsPanel: React.FC<{
         aria-labelledby="ow-reviews-h"
       >
         <div className="ow-reviews-head">
-          <div>
-            <h2 id="ow-reviews-h">All reviews</h2>
-            <p className="sub">What customers wrote · newest first</p>
-          </div>
-          <button ref={closeRef} type="button" className="btn btn-sm" onClick={onClose}>
-            Close
+          <h2 id="ow-reviews-h">What customers say</h2>
+          <button ref={closeRef} type="button" className="ow-reviews-x" aria-label="Close" onClick={onClose}>
+            <span aria-hidden="true">✕</span>
           </button>
         </div>
-        <div className="ow-reviews-sum">
-          <b>{ratingCount > 0 ? rating.toFixed(1) : '–'}</b>
-          <span>
-            {ratingCount > 0 && <Stars score={Math.round(rating)} />}
-            <span>
-              {ratingCount} rating{ratingCount === 1 ? '' : 's'} · {reviews.length} written review
-              {reviews.length === 1 ? '' : 's'}
-            </span>
-          </span>
-        </div>
-        <ul className="ow-reviews-list">
-          {reviews.slice(0, shown).map((e) => (
-            <li key={e.id}>
-              <span className="request-avatar ow-ava" aria-hidden="true">
-                <AvatarContent name={who(e)} avatarUrl={avatar(e)} />
+        <div className="ow-reviews-body">
+          <div className="ow-reviews-tiles">
+            <div className="ow-reviews-tile">
+              <small>Average</small>
+              <span className="ow-reviews-tile-v">
+                <b>{ratingCount > 0 ? rating.toFixed(1) : '–'}</b>
+                {ratingCount > 0 && <Stars score={Math.round(rating)} />}
               </span>
-              <div>
-                <p className="ow-reviews-text">“{e.rating!.comment}”</p>
-                <p className="ow-reviews-meta">
-                  <Stars score={e.rating!.score} /> <b>{who(e)}</b> · {title(e)} ·{' '}
-                  {timeAgo(e.completedAt || e.createdAt)}
-                </p>
-              </div>
-            </li>
-          ))}
-        </ul>
-        {shown < reviews.length && (
-          <button type="button" className="btn btn-sm ow-reviews-more" onClick={() => setShown((n) => n + REVIEWS_PAGE)}>
-            Show more ({reviews.length - shown} left)
-          </button>
-        )}
+            </div>
+            <div className="ow-reviews-tile">
+              <small>Ratings</small>
+              <b>{ratingCount}</b>
+            </div>
+            <div className="ow-reviews-tile">
+              <small>5-star</small>
+              <b>{fiveStarPct === null ? '–' : `${fiveStarPct}%`}</b>
+            </div>
+          </div>
+          {reviews.length === 0 ? (
+            <p className="ow-reviews-empty">No written reviews yet.</p>
+          ) : (
+            <ul className="ow-reviews-list">
+              {reviews.slice(0, shown).map((e) => (
+                <li key={e.id} className="ow-reviews-card">
+                  <Stars score={e.rating!.score} />
+                  <p className="ow-reviews-text">“{e.rating!.comment!.trim()}”</p>
+                  <div className="ow-reviews-foot">
+                    <span className="request-avatar ow-ava" aria-hidden="true">
+                      <AvatarContent name={who(e)} avatarUrl={avatar(e)} />
+                    </span>
+                    <b>{who(e)}</b>
+                    <span>
+                      · {e.serviceType} · {timeAgo(e.completedAt || e.createdAt)}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {shown < reviews.length && (
+            <button
+              type="button"
+              className="btn btn-sm ow-reviews-more"
+              onClick={() => setShown((n) => n + REVIEWS_PAGE)}
+            >
+              Show more ({reviews.length - shown} left)
+            </button>
+          )}
+        </div>
       </aside>
     </div>,
     document.body,
@@ -257,6 +275,14 @@ export const ProviderOverview: React.FC<ProviderOverviewProps> = (p) => {
   const reviewAt = (e: Errand) => Date.parse(e.completedAt || e.createdAt);
   const reviews = p.errands.filter((e) => e.rating?.comment?.trim()).sort((a, b) => reviewAt(b) - reviewAt(a));
   const review = reviews[0];
+  // 5-star share from the all-time distribution (same source as the rating); errands only as a fallback.
+  const dist = p.ratingDistribution?.length
+    ? p.ratingDistribution
+    : [1, 2, 3, 4, 5].map((score) => ({ score, count: p.errands.filter((e) => e.rating?.score === score).length }));
+  const distTotal = dist.reduce((sum, d) => sum + d.count, 0);
+  const fiveStarPct = distTotal
+    ? Math.round(((dist.find((d) => d.score === 5)?.count ?? 0) / distTotal) * 100)
+    : null;
   const [reviewsOpen, setReviewsOpen] = useState(false);
   // Idea 2: Express state.
   const expressState = p.expressOffUntil
@@ -801,8 +827,8 @@ export const ProviderOverview: React.FC<ProviderOverviewProps> = (p) => {
               reviews={reviews}
               rating={p.rating}
               ratingCount={p.ratingCount}
+              fiveStarPct={fiveStarPct}
               who={who}
-              title={title}
               avatar={p.customerAvatar}
               onClose={() => setReviewsOpen(false)}
             />

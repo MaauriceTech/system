@@ -3,4 +3,4 @@
  * all workspaces) and every page uses the default theme (Flamingo Wine), ignoring any theme
  * saved on the device or passed in the URL. Set to true to bring the picker back.
  */
-export const THEME_PICKER_VISIBLE = false;
+export const THEME_PICKER_VISIBLE = true;

@@ -1140,7 +1140,11 @@ const testApi = {
       acceptsExpress: profile.acceptsExpress,
       adminVerified: profile.adminVerified,
       verificationRequested: profile.verificationRequested,
-      ratingDistribution: [{ score: 5, count: 8 }, { score: 4, count: 2 }],
+      // Same all-time 1–5 counts the backend returns; demo fallback when the store has no ratings.
+      ratingDistribution: (() => {
+        const mine = store.ratings.filter((r) => r.providerId === session?.user.id);
+        return mine.length ? analytics.ratingDistribution(mine) : [{ score: 5, count: 8 }, { score: 4, count: 2 }];
+      })(),
       ...buildProviderAnalytics(session?.user.id, query.weeks),
     };
   },

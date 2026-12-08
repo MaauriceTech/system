@@ -183,10 +183,10 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
     });
   });
 
-  it('scopes workspace CSS attributes on mount, locks Flamingo Wine while the picker is hidden, and cleans up on unmount', async () => {
+  it('scopes workspace CSS attributes on mount, applies the saved theme with the picker visible, and cleans up on unmount', async () => {
     useAppStore.getState().setSession({ user: customer, token: 'tok_cust' });
-    // A theme saved before the picker was hidden must not win over the primary theme.
-    window.localStorage.setItem('nyeri-workspace-theme', 'cornflower-field');
+    // With the Themes picker visible, a theme saved on the device is applied.
+    window.localStorage.setItem('nyeri-workspace-theme', 'cisco');
 
     const { unmount } = render(
       <MemoryRouter initialEntries={['/home']}>
@@ -197,15 +197,17 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
     );
 
     expect(document.documentElement.getAttribute('data-nec-workspace')).toBe('true');
-    expect(document.documentElement.getAttribute('data-theme')).toBe('flamingo-wine');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('cisco');
 
     await waitFor(() => {
       expect(screen.getByText(/John/i)).toBeInTheDocument();
     });
 
-    // Themes button is hidden for now; no theme choices are reachable.
-    expect(document.getElementById('theme-trigger')).toBeNull();
-    expect(document.querySelectorAll('[data-theme-choice]').length).toBe(0);
+    // Themes button is back and names the current theme.
+    expect(document.getElementById('theme-trigger')).toHaveAttribute(
+      'aria-label',
+      'Choose color theme. Current theme: Cisco',
+    );
 
     unmount();
     window.localStorage.removeItem('nyeri-workspace-theme');
