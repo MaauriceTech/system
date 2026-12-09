@@ -7,6 +7,7 @@ import { createAdminUserRouter } from './routes/adminUsers.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createCommissionRouter, createDarajaCallbackRootRouter } from './routes/commissions.js';
 import { createErrandRouter } from './routes/errands.js';
+import { createIdCheckRouter } from './routes/idChecks.js';
 import { createNotificationRouter } from './routes/notifications.js';
 import { createProviderRouter } from './routes/providers.js';
 import { createStatsRouter } from './routes/stats.js';
@@ -17,6 +18,7 @@ import { processDarajaCallback } from './services/commissionService.js';
 import { createDarajaService } from './services/darajaService.js';
 import { createSupabaseProofStorage } from './services/errandService.js';
 import { createSupabaseAvatarStorage } from './lib/avatar.js';
+import { createSupabaseIdDocStorage } from './services/idCheckService.js';
 
 import type { Express } from 'express';
 import type pg from 'pg';
@@ -32,6 +34,7 @@ export function buildServer(): { app: Express; pool: pg.Pool; env: Env } {
   const authServiceDeps = { pool, supabaseAdmin, supabaseAnon, clientOrigin: env.CLIENT_ORIGIN };
   const proofStorage = createSupabaseProofStorage(supabaseAdmin);
   const avatarStorage = createSupabaseAvatarStorage(supabaseAdmin);
+  const idDocStorage = createSupabaseIdDocStorage(supabaseAdmin);
 
   const darajaService = createDarajaService({
     mode: env.DARAJA_MODE,
@@ -63,6 +66,7 @@ export function buildServer(): { app: Express; pool: pg.Pool; env: Env } {
       a.use('/api', createAdminUserRouter(pool, authDeps));
       a.use('/api', createProviderRouter(pool, authDeps, avatarStorage));
       a.use('/api', createErrandRouter(pool, authDeps, proofStorage));
+      a.use('/api', createIdCheckRouter(pool, authDeps, idDocStorage));
       a.use('/api', createNotificationRouter(pool, authDeps));
       a.use('/api', createSupportRouter(pool, authDeps));
       a.use('/api', createTrustRouter(pool, authDeps));

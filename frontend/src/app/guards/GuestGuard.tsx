@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { useAppStore } from '../../store';
+import { idCheckOf, providerHomePath } from '../providerAccess';
 
 interface GuestGuardProps {
   children: React.ReactNode;
@@ -61,7 +62,7 @@ export const GuestGuard: React.FC<GuestGuardProps> = ({ children }) => {
       const hasListing =
         Boolean((currentSession.user as { hasListing?: boolean }).hasListing) ||
         profiles.some((p) => p.userId === currentSession.user.id);
-      return <Navigate to={hasListing ? '/provider/dashboard' : '/provider/listing'} replace />;
+      return <Navigate to={providerHomePath(idCheckOf(currentSession.user), hasListing)} replace />;
     }
   }
 

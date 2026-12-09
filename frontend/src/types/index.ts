@@ -11,7 +11,45 @@ export interface User {
   avatarUrl?: string | null;
   createdAt: string;
   hasListing?: boolean;
+  /** Runners only: where their ID check stands ('none' = not sent yet). Missing on old sessions. */
+  idCheck?: IdCheckStatus;
   providerProfile?: ProviderProfile | null;
+}
+
+export type IdCheckStatus = 'none' | 'pending' | 'approved' | 'reupload';
+export type IdDocType = 'national_id' | 'passport';
+
+/** The runner's own view of their ID check. */
+export interface MyIdCheck {
+  status: IdCheckStatus;
+  idType: IdDocType | null;
+  /** Only set when an admin asked for a re-upload. */
+  reason: string | null;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+}
+
+/** An ID waiting for an admin, with short-lived photo links. */
+export interface AdminIdCheck {
+  userId: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  idType: IdDocType;
+  idNumber: string;
+  submittedAt: string;
+  resubmitted: boolean;
+  previousReason: string | null;
+  photos: { front: string | null; back: string | null; selfie: string | null };
+  sameNumberOn: { userId: string; name: string }[];
+}
+
+export interface IdCheckSubmission {
+  idType: IdDocType;
+  idNumber: string;
+  front: Blob;
+  back?: Blob | null;
+  selfie: Blob;
 }
 
 export type ServiceType =
@@ -267,7 +305,10 @@ export type NotificationKind =
   | 'errand_help_requested'
   | 'strike_added'
   | 'strike_removed'
-  | 'report_decided';
+  | 'report_decided'
+  | 'id_check_submitted'
+  | 'id_check_approved'
+  | 'id_check_reupload';
 
 export interface Notification {
   id: string;

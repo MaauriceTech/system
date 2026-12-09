@@ -10,6 +10,8 @@ import { PublicHeader } from '../components/layout/PublicHeader';
 import { AlertCircle, ArrowLeft, Check, CheckCircle2, RefreshCw } from 'lucide-react';
 import { useAppStore } from '../store';
 import { safeNextPath } from '../utils/safeNextPath';
+import { idCheckOf, isIdLocked, providerHomePath } from '../app/providerAccess';
+import type { IdCheckStatus } from '../types';
 
 export const LoginPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -76,7 +78,12 @@ export const LoginPage: React.FC = () => {
 
   const profiles = useAppStore((state) => state.profiles);
 
-  const handleRedirect = (role: string, userId: string, hasListingFromServer?: boolean) => {
+  const handleRedirect = (
+    role: string,
+    userId: string,
+    hasListingFromServer?: boolean,
+    idCheck?: IdCheckStatus,
+  ) => {
     if (role === 'admin') {
       navigate('/admin', { replace: true });
       return;
@@ -86,6 +93,13 @@ export const LoginPage: React.FC = () => {
       const hasListing =
         hasListingFromServer ??
         profiles.some((p) => p.userId === userId);
+      const status = idCheckOf({ role: 'provider', idCheck });
+
+      // ID not approved yet: the upload page or the waiting dashboard, whatever ?next says.
+      if (isIdLocked(status)) {
+        navigate(providerHomePath(status, hasListing), { replace: true });
+        return;
+      }
 
       if (hasListing) {
         const target =
@@ -130,7 +144,7 @@ export const LoginPage: React.FC = () => {
         // ignore
       }
       const user = session.user as typeof session.user & { hasListing?: boolean };
-      handleRedirect(session.user.role, session.user.id, user.hasListing);
+      handleRedirect(session.user.role, session.user.id, user.hasListing, session.user.idCheck);
     } catch (err: unknown) {
       const appErr = err as { code?: string; message?: string };
       const msg = appErr.message || 'Login failed. Please check your credentials.';

@@ -30,6 +30,10 @@ import {
   Urgency,
   User,
   UserStatus,
+  AdminIdCheck,
+  IdCheckStatus,
+  IdCheckSubmission,
+  MyIdCheck,
 } from '../types';
 import { useAppStore } from '../store';
 import { matchAndRankProviders, MatchingRequirements } from './rules/matching';
@@ -179,6 +183,44 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return handleResponse<T>(response, normalizedPath);
 }
 
+/** Keeps the signed-in runner's session in step with their ID check status. */
+function syncIdCheckToSession(userId: string, status: IdCheckStatus): void {
+  const store = useAppStore.getState();
+  const cur = store.currentSession;
+  store.updateState((s) => ({
+    users: s.users.map((u) => (u.id === userId ? { ...u, idCheck: status } : u)),
+  }));
+  if (cur && cur.user.id === userId && cur.user.idCheck !== status) {
+    store.setSession({ ...cur, user: { ...cur.user, idCheck: status } });
+  }
+}
+
+/** Same rules as the server: National ID 7-8 digits, passport 1-2 letters then 6-8 digits. */
+export function normalizeIdNumber(raw: string): string {
+  return raw.replace(/[\s-]/g, '').toUpperCase();
+}
+export function idNumberError(idType: 'national_id' | 'passport', idNumber: string): string | null {
+  const v = normalizeIdNumber(idNumber);
+  if (idType === 'passport') {
+    return /^[A-Z]{1,2}\d{6,8}$/.test(v) ? null : 'Should look like AK1234567';
+  }
+  return /^\d{7,8}$/.test(v) ? null : 'Should be 7 or 8 digits';
+}
+
+/** Test mode: a runner with no ID check entry existed before ID checks, so counts as approved. */
+function testIdCheckStatus(userId: string): IdCheckStatus {
+  return useAppStore.getState().idChecks?.[userId]?.status ?? 'approved';
+}
+
+function testBlobUrl(blob: Blob | null | undefined): string | null {
+  if (!blob) return null;
+  try {
+    return typeof URL.createObjectURL === 'function' ? URL.createObjectURL(blob) : 'blob:test';
+  } catch {
+    return 'blob:test';
+  }
+}
+
 // ==========================================
 // Test In-Memory State Adapter (Vitest only)
 // ==========================================
@@ -202,9 +244,29 @@ const testApi = {
       role: input.role,
       status: 'active',
       createdAt: clock.nowISO(),
+      ...(input.role === 'provider' ? { idCheck: 'none' as const } : {}),
     };
     const session: AuthSession = { user, token: `token_${user.id}` };
-    store.updateState((s) => ({ users: [...s.users, user], currentSession: session }));
+    store.updateState((s) => ({
+      users: [...s.users, user],
+      currentSession: session,
+      ...(input.role === 'provider'
+        ? {
+            idChecks: {
+              ...(s.idChecks || {}),
+              [user.id]: {
+                status: 'none' as const,
+                idType: null,
+                idNumber: null,
+                photos: { front: null, back: null, selfie: null },
+                reason: null,
+                submittedAt: null,
+                reviewedAt: null,
+              },
+            },
+          }
+        : {}),
+    }));
     return session;
   },
 
@@ -261,7 +323,8 @@ const testApi = {
         'Your account has been suspended. Please contact county administration.',
       );
     }
-    const session: AuthSession = { user, token: `token_${user.id}` };
+    const withCheck: User = user.role === 'provider' ? { ...user, idCheck: testIdCheckStatus(user.id) } : user;
+    const session: AuthSession = { user: withCheck, token: `token_${user.id}` };
     store.setSession(session);
     return session;
   },
@@ -351,6 +414,16 @@ const testApi = {
     const store = useAppStore.getState();
     const session = store.currentSession;
     if (!session) throw createError('UNAUTHENTICATED', 'Sign in required.');
+    // Same rule as the server: no listing until the runner's ID is approved.
+    const idStatus = testIdCheckStatus(session.user.id);
+    if (idStatus !== 'approved') {
+      throw createError(
+        'FORBIDDEN',
+        idStatus === 'pending'
+          ? 'Your ID is still being checked. You can set up your listing once it is approved.'
+          : 'Please verify your ID before setting up your listing.',
+      );
+    }
 
     const existingIdx = store.profiles.findIndex((p) => p.userId === session.user.id);
     const existing = existingIdx >= 0 ? store.profiles[existingIdx] : undefined;
@@ -1344,6 +1417,141 @@ const testApi = {
     }
     store.updateState((s) => ({ profiles: [...s.profiles] }));
     return profile;
+  },
+
+  async getMyIdCheck(): Promise<MyIdCheck> {
+    const store = useAppStore.getState();
+    const session = store.currentSession;
+    if (!session) throw createError('UNAUTHENTICATED', 'Sign in required.');
+    if (session.user.role !== 'provider') throw createError('FORBIDDEN', 'Only runners have an ID check.');
+    const rec = store.idChecks?.[session.user.id];
+    const mine: MyIdCheck = rec
+      ? {
+          status: rec.status,
+          idType: rec.idType,
+          reason: rec.status === 'reupload' ? rec.reason : null,
+          submittedAt: rec.submittedAt,
+          reviewedAt: rec.reviewedAt,
+        }
+      : { status: 'approved', idType: null, reason: null, submittedAt: null, reviewedAt: null };
+    syncIdCheckToSession(session.user.id, mine.status);
+    return mine;
+  },
+
+  async submitIdCheck(input: IdCheckSubmission): Promise<MyIdCheck> {
+    const store = useAppStore.getState();
+    const session = store.currentSession;
+    if (!session) throw createError('UNAUTHENTICATED', 'Sign in required.');
+    if (session.user.role !== 'provider') throw createError('FORBIDDEN', 'Only runners can send an ID.');
+    const numErr = idNumberError(input.idType, input.idNumber);
+    if (numErr) throw createError('VALIDATION_FAILED', 'Please check the highlighted fields.', { idNumber: numErr });
+    if (!input.front || !input.selfie || (input.idType === 'national_id' && !input.back)) {
+      throw createError('VALIDATION_FAILED', 'Please add every photo.');
+    }
+    const status = testIdCheckStatus(session.user.id);
+    if (status === 'pending') throw createError('INVALID_TRANSITION', 'Your ID is already being checked.');
+    if (status === 'approved') throw createError('INVALID_TRANSITION', 'Your ID is already approved.');
+    const prev = store.idChecks?.[session.user.id];
+    const now = clock.nowISO();
+    const rec = {
+      status: 'pending' as const,
+      idType: input.idType,
+      idNumber: normalizeIdNumber(input.idNumber),
+      photos: {
+        front: testBlobUrl(input.front),
+        back: input.idType === 'passport' ? null : testBlobUrl(input.back),
+        selfie: testBlobUrl(input.selfie),
+      },
+      // Kept so the admin can see why the last try was sent back.
+      reason: prev?.reason ?? null,
+      submittedAt: now,
+      reviewedAt: null,
+    };
+    store.updateState((s) => ({ idChecks: { ...(s.idChecks || {}), [session.user.id]: rec } }));
+    store.users
+      .filter((u) => u.role === 'admin' && u.status === 'active')
+      .forEach((a) =>
+        testNotify(
+          a.id,
+          'id_check_submitted',
+          prev?.status === 'reupload'
+            ? `${session.user.name} sent their ID again for review.`
+            : `${session.user.name} sent their ID for review.`,
+        ),
+      );
+    syncIdCheckToSession(session.user.id, 'pending');
+    return { status: 'pending', idType: rec.idType, reason: null, submittedAt: now, reviewedAt: null };
+  },
+
+  async listIdChecks(): Promise<AdminIdCheck[]> {
+    const store = useAppStore.getState();
+    if (store.currentSession?.user.role !== 'admin') throw createError('FORBIDDEN', 'Only admins can review IDs.');
+    const all = Object.entries(store.idChecks || {});
+    return all
+      .filter(([, r]) => r.status === 'pending')
+      .sort(([, a], [, b]) => Date.parse(a.submittedAt || '') - Date.parse(b.submittedAt || ''))
+      .map(([userId, r]) => {
+        const u = store.users.find((x) => x.id === userId);
+        return {
+          userId,
+          name: u?.name || 'Runner',
+          email: u?.email || '',
+          phone: u?.phone || null,
+          idType: r.idType || 'national_id',
+          idNumber: r.idNumber || '',
+          submittedAt: r.submittedAt || '',
+          resubmitted: Boolean(r.reason),
+          previousReason: r.reason,
+          photos: r.photos,
+          sameNumberOn: all
+            .filter(([id, o]) => id !== userId && o.idNumber && o.idNumber === r.idNumber && o.idType === r.idType)
+            .map(([id]) => ({ userId: id, name: store.users.find((x) => x.id === id)?.name || 'Runner' })),
+        };
+      });
+  },
+
+  async reviewIdCheck(userId: string, decision: 'approve' | 'reupload', reason?: string): Promise<MyIdCheck> {
+    const store = useAppStore.getState();
+    if (store.currentSession?.user.role !== 'admin') throw createError('FORBIDDEN', 'Only admins can review IDs.');
+    const rec = store.idChecks?.[userId];
+    if (!rec) throw createError('NOT_FOUND', 'ID check not found.');
+    if (rec.status !== 'pending') {
+      throw createError(
+        'INVALID_TRANSITION',
+        rec.status === 'approved' ? 'This ID was already approved.' : 'This runner was already asked to re-upload.',
+      );
+    }
+    const why = (reason || '').trim();
+    if (decision === 'reupload' && why.length < 5) {
+      throw createError('VALIDATION_FAILED', 'Please check the highlighted fields.', {
+        reason: 'Tell the runner what to fix (at least 5 characters).',
+      });
+    }
+    const now = clock.nowISO();
+    const next = {
+      ...rec,
+      status: decision === 'approve' ? ('approved' as const) : ('reupload' as const),
+      reason: decision === 'approve' ? rec.reason : why,
+      reviewedAt: now,
+    };
+    store.updateState((s) => ({
+      idChecks: { ...(s.idChecks || {}), [userId]: next },
+      users: s.users.map((u) => (u.id === userId ? { ...u, idCheck: next.status } : u)),
+    }));
+    testNotify(
+      userId,
+      decision === 'approve' ? 'id_check_approved' : 'id_check_reupload',
+      decision === 'approve'
+        ? 'Your ID is approved. Set up your listing to start taking errands.'
+        : `Please send your ID again: ${why}`,
+    );
+    return {
+      status: next.status,
+      idType: next.idType,
+      reason: next.status === 'reupload' ? next.reason : null,
+      submittedAt: next.submittedAt,
+      reviewedAt: now,
+    };
   },
 
   async listCommissionPayments(): Promise<CommissionPayment[]> {
@@ -2611,6 +2819,37 @@ const liveApi = {
       };
     }
     return res as ProviderProfile;
+  },
+
+  async getMyIdCheck(): Promise<MyIdCheck> {
+    const res = await request<MyIdCheck>('/provider/id-check');
+    const uid = useAppStore.getState().currentSession?.user.id;
+    if (uid) syncIdCheckToSession(uid, res.status);
+    return res;
+  },
+
+  async submitIdCheck(input: IdCheckSubmission): Promise<MyIdCheck> {
+    const form = new FormData();
+    form.append('idType', input.idType);
+    form.append('idNumber', normalizeIdNumber(input.idNumber));
+    form.append('front', input.front, 'front.jpg');
+    if (input.idType === 'national_id' && input.back) form.append('back', input.back, 'back.jpg');
+    form.append('selfie', input.selfie, 'selfie.jpg');
+    const res = await request<MyIdCheck>('/provider/id-check', { method: 'POST', body: form });
+    const uid = useAppStore.getState().currentSession?.user.id;
+    if (uid) syncIdCheckToSession(uid, res.status);
+    return res;
+  },
+
+  async listIdChecks(): Promise<AdminIdCheck[]> {
+    return request<AdminIdCheck[]>('/admin/id-checks');
+  },
+
+  async reviewIdCheck(userId: string, decision: 'approve' | 'reupload', reason?: string): Promise<MyIdCheck> {
+    return request<MyIdCheck>(`/admin/id-checks/${encodeURIComponent(userId)}/review`, {
+      method: 'POST',
+      body: JSON.stringify({ decision, reason: reason?.trim() || null }),
+    });
   },
 
   async listCommissionPayments(): Promise<CommissionPayment[]> {

@@ -12,6 +12,8 @@ import {
   SupportTicket,
   Transaction,
   User,
+  IdCheckStatus,
+  IdDocType,
 } from '../types';
 
 // One-time cleanup of legacy mock localStorage cache (nec_state_v1).
@@ -26,6 +28,17 @@ try {
 }
 
 const SESSION_STORAGE_KEY = 'nec_session_v1';
+
+/** In-browser test mode copy of a runner's ID check (photos are local object URLs). */
+export interface TestIdCheckRecord {
+  status: IdCheckStatus;
+  idType: IdDocType | null;
+  idNumber: string | null;
+  photos: { front: string | null; back: string | null; selfie: string | null };
+  reason: string | null;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+}
 
 export interface AppState {
   currentSession: AuthSession | null;
@@ -43,6 +56,8 @@ export interface AppState {
   strikes?: Strike[];
   /** In-browser test mode: runners waiting for an admin strike review (providerId -> true). */
   strikeReview?: Record<string, boolean>;
+  /** In-browser test mode: runner ID checks (userId -> check). No entry = approved (existed before ID checks). */
+  idChecks?: Record<string, TestIdCheckRecord>;
   reseedNotice: string | null;
 
   // Actions
@@ -129,6 +144,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       supportTickets: [],
       commissionPayments: [],
       notifications: [],
+      idChecks: {},
       reseedNotice: null,
     });
     saveSession(null);

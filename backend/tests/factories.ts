@@ -17,6 +17,8 @@ export interface CreateTestUserOptions {
   phone?: string | null;
   status?: 'active' | 'suspended';
   name?: string;
+  /** Runners only. Defaults to an approved (legacy) ID check, like runners who existed before ID checks. */
+  idCheck?: 'none' | 'approved';
 }
 
 export interface TestUserResult {
@@ -50,6 +52,13 @@ export async function createTestUser(
      values ($1, $2, $3, $4, $5, $6)`,
     [id, name, email, phone, options.role, status],
   );
+  if (options.role === 'provider' && (options.idCheck ?? 'approved') === 'approved') {
+    await pool.query(
+      `insert into public.provider_id_checks (user_id, status, legacy, reviewed_at)
+       values ($1, 'approved', true, now())`,
+      [id],
+    );
+  }
 
   return { id, email, name, role: options.role, phone };
 }

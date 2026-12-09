@@ -33,7 +33,11 @@ import {
   Report,
   User,
   StrikeSummary,
+  MyIdCheck,
 } from '../types';
+import { VERIFY_ID_PATH, idCheckOf, isIdLocked } from '../app/providerAccess';
+import { IdCheckWaitCard } from './IdCheckWaitCard';
+import './idCheckLock.css';
 import {
   AvatarContent,
   CHART_WEEKS,
@@ -190,6 +194,10 @@ export const ProviderWorkspace: React.FC = () => {
   const currentSession = useAppStore((s) => s.currentSession);
   const setSession = useAppStore((s) => s.setSession);
   const user = currentSession?.user;
+  /** ID not approved yet: dashboard shows only the waiting message; only Overview and Support open. */
+  const idCheck = idCheckOf(user);
+  const idLocked = isIdLocked(idCheck);
+  const [myIdCheck, setMyIdCheck] = useState<MyIdCheck | null>(null);
 
   const { themeId, setThemeId } = useWorkspaceTheme();
   useChartTooltip();
@@ -417,11 +425,14 @@ export const ProviderWorkspace: React.FC = () => {
         setLiExpressFee(prof.expressFee != null ? String(prof.expressFee) : '');
       }
 
-      const [notifRows, ticketRows, reportRows] = await Promise.all([
+      const [notifRows, ticketRows, reportRows, idRow] = await Promise.all([
         mockApi.listNotifications().catch(() => [] as Notification[]),
         mockApi.listSupportTickets().catch(() => [] as SupportTicket[]),
         mockApi.listMyReports().catch(() => [] as Report[]),
+        // Also refreshes the session's idCheck, so the route guard follows an approval.
+        mockApi.getMyIdCheck().catch(() => null),
       ]);
+      if (idRow) setMyIdCheck(idRow);
       setNotifications(notifRows);
       setSupportTickets(ticketRows);
       setMyReports(reportRows);
@@ -449,6 +460,18 @@ export const ProviderWorkspace: React.FC = () => {
       if (!silent) setLoading(false);
     }
   }, [user?.id]);
+
+  // While the ID is being checked, look for the admin's decision every minute.
+  useEffect(() => {
+    if (idCheck !== 'pending') return;
+    const timer = setInterval(() => {
+      mockApi
+        .getMyIdCheck()
+        .then(setMyIdCheck)
+        .catch(() => undefined);
+    }, 60_000);
+    return () => clearInterval(timer);
+  }, [idCheck]);
 
   // Poll commission endpoint while a Daraja STK Push is pending
   useEffect(() => {
@@ -1391,6 +1414,19 @@ export const ProviderWorkspace: React.FC = () => {
             </button>
           </div>
         </section>
+      );
+    }
+
+    /* ==================== ID CHECK NOT APPROVED: only the waiting message ==================== */
+    if (idLocked && routeInfo.route !== 'support' && routeInfo.route !== 'support_thread') {
+      return (
+        <IdCheckWaitCard
+          status={idCheck}
+          submittedAt={myIdCheck?.submittedAt ?? null}
+          reason={myIdCheck?.reason ?? null}
+          onSupport={() => navigate('/provider/support')}
+          onSendAgain={() => navigate(VERIFY_ID_PATH)}
+        />
       );
     }
 
@@ -3031,13 +3067,18 @@ export const ProviderWorkspace: React.FC = () => {
           </div>
           <p className="rail-label">Workspace</p>
           <div id="side-links">
-            {navItems.map((n) => (
+            {navItems.map((n) => {
+              const navLocked = idLocked
+                ? n.id !== 'overview' && n.id !== 'support'
+                : !hasSavedListing && n.id !== 'listing' && n.id !== 'support';
+              return (
               <button
                 key={n.id}
                 type="button"
                 className="nav-btn"
                 aria-current={n.id === parentNav ? 'page' : undefined}
-                disabled={!hasSavedListing && n.id !== 'listing' && n.id !== 'support'}
+                disabled={navLocked}
+                title={idLocked && navLocked ? 'Opens after your ID is approved' : undefined}
                 onClick={() => {
                   closeDrawer();
                   navigate(n.path);
@@ -3045,13 +3086,19 @@ export const ProviderWorkspace: React.FC = () => {
               >
                 <Icon name={n.icon} />
                 <span>{n.label}</span>
-                {Boolean(n.count) && (
+                {idLocked && navLocked && (
+                  <span className="nav-lock" aria-label="Locked">
+                    <Icon name="lock" />
+                  </span>
+                )}
+                {!navLocked && Boolean(n.count) && (
                   <span className="nav-count" aria-label={`${n.count} new requests`}>
                     {n.count}
                   </span>
                 )}
               </button>
-            ))}
+              );
+            })}
           </div>
           <div className="rail-spacer" />
           <div className="rail-card">
@@ -3076,7 +3123,11 @@ export const ProviderWorkspace: React.FC = () => {
             <div style={{ minWidth: 0 }}>
               <b id="rail-name">{user?.name || 'Provider'}</b>
               <span id="rail-sub">
-                {profile?.serviceType || liService} · {profile?.area || liArea}
+                {idLocked
+                  ? idCheck === 'reupload'
+                    ? 'Send your ID again'
+                    : 'Awaiting verification'
+                  : `${profile?.serviceType || liService} · ${profile?.area || liArea}`}
               </span>
             </div>
             <button
@@ -3113,7 +3164,7 @@ export const ProviderWorkspace: React.FC = () => {
                   aria-label="Nyeri Errands Connect, overview"
                   onClick={(ev) => {
                     ev.preventDefault();
-                    navigate(hasSavedListing ? '/provider/dashboard' : '/provider/listing');
+                    navigate(idLocked || hasSavedListing ? '/provider/dashboard' : '/provider/listing');
                   }}
                 >
                   <span className="brand-mark" aria-hidden="true">
@@ -3135,7 +3186,7 @@ export const ProviderWorkspace: React.FC = () => {
                   <b id="crumb">{crumbLabels[routeInfo.route]}</b>
                 </div>
                 <div className="top-actions">
-                  {hasSavedListing && profile && (
+                  {!idLocked && hasSavedListing && profile && (
                     <div
                       className={`presence ${presenceStateClass}`}
                       id="presence"
@@ -3212,6 +3263,10 @@ export const ProviderWorkspace: React.FC = () => {
                         navigate('/provider/support');
                       } else if (n.kind === 'report_decided') {
                         navigate('/provider/support?show=reports');
+                      } else if (n.kind === 'id_check_reupload') {
+                        navigate(VERIFY_ID_PATH);
+                      } else if (n.kind === 'id_check_approved') {
+                        navigate(hasSavedListing ? '/provider/dashboard' : '/provider/listing');
                       } else if (n.kind === 'payment_settled') {
                         navigate('/provider/commission');
                       } else if (n.errandId) {

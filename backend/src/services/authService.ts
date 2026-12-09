@@ -26,6 +26,8 @@ export interface UserResponse {
   avatarUrl?: string | null;
   createdAt: string;
   hasListing?: boolean;
+  /** Runners only: where their ID check stands ('none' = not sent yet). */
+  idCheck?: 'none' | 'pending' | 'approved' | 'reupload';
 }
 
 export interface SessionResponse {
@@ -58,6 +60,7 @@ interface DbUserRow {
   avatar_url?: string | null;
   created_at: Date | string;
   has_listing: boolean;
+  id_check_status?: 'pending' | 'approved' | 'reupload' | null;
 }
 
 function toIsoString(val: Date | string): string {
@@ -77,6 +80,7 @@ function mapUserRow(row: DbUserRow): UserResponse {
   };
   if (row.role === 'provider') {
     base.hasListing = Boolean(row.has_listing);
+    base.idCheck = row.id_check_status ?? 'none';
   }
   return base;
 }
@@ -129,6 +133,7 @@ export async function getUserById(pool: pg.Pool, userId: string): Promise<UserRe
   const res = await pool.query<DbUserRow>(
     `select u.id, u.name, u.email, u.phone, u.role, u.status, u.avatar_url, u.created_at,
             exists (select 1 from public.provider_profiles p where p.user_id = u.id) as has_listing
+            , (select c.status from public.provider_id_checks c where c.user_id = u.id) as id_check_status
      from public.users u
      where u.id = $1`,
     [userId],
@@ -433,6 +438,7 @@ export async function login(
   const userRes = await deps.pool.query<DbUserRow>(
     `select u.id, u.name, u.email, u.phone, u.role, u.status, u.avatar_url, u.created_at,
             exists (select 1 from public.provider_profiles p where p.user_id = u.id) as has_listing
+            , (select c.status from public.provider_id_checks c where c.user_id = u.id) as id_check_status
      from public.users u
      where u.email = $1`,
     [input.email],

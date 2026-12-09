@@ -13,7 +13,10 @@ export type NotificationKind =
   | 'verification_requested'
   | 'errand_reported'
   | 'support_ticket_created'
-  | 'support_ticket_reply';
+  | 'support_ticket_reply'
+  | 'id_check_submitted'
+  | 'id_check_approved'
+  | 'id_check_reupload';
 
 export interface NotificationResponse {
   id: string;

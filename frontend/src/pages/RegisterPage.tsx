@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { VERIFY_ID_PATH } from '../app/providerAccess';
 import { mockApi } from '../services/mockApi';
 import { STRINGS } from '../data/strings';
 import { Role } from '../types';
@@ -111,7 +112,8 @@ export const RegisterPage: React.FC = () => {
       if (role === 'customer') {
         navigate('/home', { replace: true });
       } else {
-        navigate('/provider/listing', { replace: true });
+        // New runners send their ID first; the listing comes after an admin approves it.
+        navigate(VERIFY_ID_PATH, { replace: true });
       }
     } catch (err: unknown) {
       const appErr = err as { code?: string; message?: string; fieldErrors?: Record<string, string> };
