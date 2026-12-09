@@ -1151,6 +1151,10 @@ export interface ReasonDialogState {
   /** Show a free-text box; `noteRequired` makes it mandatory (min 10 characters). */
   withNote?: boolean;
   noteRequired?: boolean;
+  /** Reason ids that make the note mandatory (e.g. "Something else"). */
+  noteRequiredFor?: ReadonlyArray<string>;
+  /** Text of the close button (default "Keep it"). */
+  cancelLabel?: string;
   notePlaceholder?: string;
   danger?: boolean;
   onSubmit: (reason: string, note: string) => void | Promise<void>;
@@ -1181,7 +1185,8 @@ export const ReasonDialog: React.FC<{ modal: ReasonDialogState | null; onClose: 
   }, [modal]);
 
   if (!modal) return null;
-  const noteOk = !modal.noteRequired || note.trim().length >= 10;
+  const noteNeeded = Boolean(modal.noteRequired) || Boolean(reason && modal.noteRequiredFor?.includes(reason));
+  const noteOk = !noteNeeded || note.trim().length >= 10;
   const ready = Boolean(reason) && noteOk && !busy;
 
   return (
@@ -1231,7 +1236,9 @@ export const ReasonDialog: React.FC<{ modal: ReasonDialogState | null; onClose: 
         </fieldset>
         {modal.withNote && (
           <div className="field">
-            <label htmlFor="dr-note">{modal.noteRequired ? 'What happened?' : 'Add a note (optional)'}</label>
+            <label htmlFor="dr-note">
+              {modal.noteRequired ? 'What happened?' : noteNeeded ? 'Add a note' : 'Add a note (optional)'}
+            </label>
             <textarea
               id="dr-note"
               className="input"
@@ -1245,7 +1252,7 @@ export const ReasonDialog: React.FC<{ modal: ReasonDialogState | null; onClose: 
         )}
         <div className="dlg-actions">
           <button type="button" className="btn btn-quiet" onClick={onClose}>
-            Keep it
+            {modal.cancelLabel ?? 'Keep it'}
           </button>
           <button
             type="submit"

@@ -8,6 +8,7 @@ import { NotFoundPage } from '../pages/NotFoundPage';
 import { NotAllowedPage } from '../pages/NotAllowedPage';
 import { ErrorPage } from '../pages/ErrorPage';
 import { useAppStore } from '../store';
+import { isStaleChunkError, reloadForStaleChunk } from '../utils/staleChunkReload';
 
 /**
  * Code splitting: each workspace and public page is its own chunk, downloaded only when that
@@ -17,7 +18,15 @@ function lazyNamed<M extends Record<string, unknown>, K extends keyof M>(
   load: () => Promise<M>,
   name: K,
 ) {
-  return lazy(async () => ({ default: (await load())[name] as ComponentType }));
+  return lazy(async () => {
+    try {
+      return { default: (await load())[name] as ComponentType };
+    } catch (err) {
+      // Old build's chunk is gone after a deploy: reload once onto the new build (no error page).
+      if (isStaleChunkError(err) && reloadForStaleChunk()) return new Promise<never>(() => {});
+      throw err;
+    }
+  });
 }
 
 const LandingPage = lazyNamed(() => import('../pages/LandingPage'), 'LandingPage');
@@ -38,6 +47,7 @@ const ResetPasswordPage = lazyNamed(
   () => import('../pages/ResetPasswordPage'),
   'ResetPasswordPage',
 );
+const VerifyIdPage = lazyNamed(() => import('../pages/VerifyIdPage'), 'VerifyIdPage');
 const CustomerWorkspace = lazyNamed(
   () => import('../workspaces/CustomerWorkspace'),
   'CustomerWorkspace',
@@ -271,6 +281,16 @@ export const router = createBrowserRouter([
       element: (
         <RoleGuard allowedRoles={['customer', 'provider', 'admin']}>
           <SharedWorkspaceRoute />
+        </RoleGuard>
+      ),
+    },
+
+    // New runner: send ID (standalone page between sign-up and the dashboard)
+    {
+      path: '/provider/verify-id',
+      element: (
+        <RoleGuard allowedRoles={['provider']}>
+          <VerifyIdPage />
         </RoleGuard>
       ),
     },

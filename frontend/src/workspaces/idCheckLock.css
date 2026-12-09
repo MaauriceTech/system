@@ -1,0 +1,249 @@
+/* Runner dashboard while the ID is not approved yet (option B). */
+html[data-nec-workspace="true"] .nav-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+html[data-nec-workspace="true"] .nav-btn:disabled:hover {
+  background: none;
+  color: var(--rail-muted);
+}
+html[data-nec-workspace="true"] .nav-btn .nav-lock {
+  margin-left: auto;
+  display: inline-flex;
+}
+html[data-nec-workspace="true"] .nav-btn .nav-lock svg {
+  width: 14px;
+  height: 14px;
+}
+
+html[data-nec-workspace="true"] .idwait {
+  min-height: calc(100vh - 160px);
+  display: grid;
+  place-items: center;
+  padding: 24px 0;
+}
+html[data-nec-workspace="true"] .idwait-card {
+  width: 100%;
+  max-width: 448px;
+  text-align: center;
+  background: var(--surface-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: 20px;
+  padding: 32px 28px;
+  box-shadow: var(--shadow-card);
+}
+html[data-nec-workspace="true"] .idwait-icon {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  box-shadow: 0 0 0 9px color-mix(in srgb, var(--primary) 6%, transparent);
+}
+html[data-nec-workspace="true"] .idwait-icon svg {
+  width: 30px;
+  height: 30px;
+}
+html[data-nec-workspace="true"] .idwait-icon--warn {
+  color: var(--danger);
+  background: var(--danger-soft);
+  box-shadow: 0 0 0 9px color-mix(in srgb, var(--danger) 8%, transparent);
+}
+html[data-nec-workspace="true"] .idwait-card h1 {
+  margin: 0 0 10px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+html[data-nec-workspace="true"] .idwait-text {
+  margin: 0 auto;
+  max-width: 360px;
+  color: var(--ink-soft);
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+html[data-nec-workspace="true"] .idwait-text b {
+  color: var(--ink);
+}
+html[data-nec-workspace="true"] .idwait-reason {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--danger-soft);
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+html[data-nec-workspace="true"] .idwait-actions {
+  margin-top: 22px;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+html[data-nec-workspace="true"] .idwait-actions .btn {
+  min-height: 42px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-size: 14px;
+}
+@media (max-width: 520px) {
+  html[data-nec-workspace="true"] .idwait {
+    min-height: 0;
+    padding-top: 8px;
+  }
+  html[data-nec-workspace="true"] .idwait-card {
+    padding: 26px 18px;
+  }
+}
+
+/* Admin: "ID checks" card on the Verification page */
+html[data-nec-workspace="true"] .idq-row {
+  padding: 16px 0;
+  border-top: 1px solid var(--line-soft);
+  display: grid;
+  gap: 12px;
+}
+html[data-nec-workspace="true"] .idq-row:first-of-type {
+  border-top: 0;
+  padding-top: 4px;
+}
+html[data-nec-workspace="true"] .idq-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+html[data-nec-workspace="true"] .idq-top .num {
+  overflow-wrap: anywhere;
+}
+html[data-nec-workspace="true"] .idq-tags {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+html[data-nec-workspace="true"] .idq-tag {
+  font-size: 11.5px;
+  font-weight: 650;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--amber-soft);
+  color: var(--amber-ink);
+}
+html[data-nec-workspace="true"] .idq-when {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+html[data-nec-workspace="true"] .idq-warn,
+html[data-nec-workspace="true"] .idq-prev {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 9px 12px;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+html[data-nec-workspace="true"] .idq-warn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--danger-soft);
+  color: var(--ink);
+  font-weight: 600;
+}
+html[data-nec-workspace="true"] .idq-warn svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--danger);
+}
+html[data-nec-workspace="true"] .idq-prev {
+  background: var(--surface);
+  color: var(--ink-soft);
+}
+html[data-nec-workspace="true"] .idq-prev b {
+  color: var(--ink);
+}
+html[data-nec-workspace="true"] .idq-photos {
+  display: grid;
+  gap: 12px;
+}
+html[data-nec-workspace="true"] .idq-photo {
+  margin: 0;
+  min-width: 0;
+}
+html[data-nec-workspace="true"] .idq-photo img,
+html[data-nec-workspace="true"] .idq-missing {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1.6;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+html[data-nec-workspace="true"] .idq-photo figcaption {
+  margin-top: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+html[data-nec-workspace="true"] .idq-photo figcaption a {
+  color: var(--primary);
+  text-decoration: none;
+}
+html[data-nec-workspace="true"] .idq-photo figcaption a:hover {
+  text-decoration: underline;
+}
+html[data-nec-workspace="true"] .idq-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+html[data-nec-workspace="true"] .idq-facts > div {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  color: var(--ink-soft);
+  min-width: 0;
+}
+html[data-nec-workspace="true"] .idq-facts b {
+  display: block;
+  font-size: 15px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+html[data-nec-workspace="true"] .idq-k {
+  display: block;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+html[data-nec-workspace="true"] .idq-row .desk-actions.idq-actions {
+  justify-content: flex-end;
+}
+@media (max-width: 640px) {
+  html[data-nec-workspace="true"] .idq-photos {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  html[data-nec-workspace="true"] .idq-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html[data-nec-workspace="true"] .idq-actions .btn {
+    flex: 1;
+  }
+}

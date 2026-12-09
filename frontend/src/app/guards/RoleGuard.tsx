@@ -2,6 +2,7 @@ import React from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { Role } from '../../types';
 import { useAppStore } from '../../store';
+import { idCheckOf, isIdLocked, pathOpenWhileIdLocked, providerHomePath } from '../providerAccess';
 
 interface RoleGuardProps {
   allowedRoles: Role[];
@@ -22,15 +23,22 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({ allowedRoles, children }) 
     return <Navigate to="/not-allowed" replace />;
   }
 
-  // Provider specific check: Without a saved listing, redirect to /provider/listing first
-  if (
-    currentSession.user.role === 'provider' &&
-    location.pathname !== '/provider/listing'
-  ) {
+  if (currentSession.user.role === 'provider') {
     const hasListing =
       Boolean((currentSession.user as { hasListing?: boolean }).hasListing) ||
       profiles.some((p) => p.userId === currentSession.user.id);
-    if (!hasListing) {
+    const idCheck = idCheckOf(currentSession.user);
+
+    // ID not approved yet: only the upload page, the waiting dashboard and Support.
+    if (isIdLocked(idCheck)) {
+      if (!pathOpenWhileIdLocked(idCheck, location.pathname)) {
+        return <Navigate to={providerHomePath(idCheck, hasListing)} replace />;
+      }
+      return <>{children}</>;
+    }
+
+    // Approved: without a saved listing, set that up first.
+    if (location.pathname !== '/provider/listing' && !hasListing) {
       return <Navigate to="/provider/listing" replace />;
     }
   }

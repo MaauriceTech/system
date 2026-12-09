@@ -28,6 +28,7 @@ import {
   Strike,
   StrikeSummary,
   ReportSeverity,
+  AdminIdCheck,
 } from '../types';
 import {
   AvatarContent,
@@ -72,6 +73,8 @@ import {
   AdminSettlementsList,
 } from './AdminCalmLists';
 import './workspace.css';
+import './idCheckLock.css';
+import { AdminIdChecks, ID_REUPLOAD_REASONS } from './AdminIdChecks';
 import { AdminStrikeCard } from './StrikePanels';
 import { strikeDay } from './strikeDates';
 import { CountUp } from '../components/common/CountUp';
@@ -256,6 +259,8 @@ export const AdminWorkspace: React.FC = () => {
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [confirmModal, setConfirmModal] = useState<ConfirmModalState | null>(null);
   const [reasonModal, setReasonModal] = useState<ReasonDialogState | null>(null);
+  /** New runners waiting for an ID review (shown above the Express queue on Verification). */
+  const [idChecks, setIdChecks] = useState<AdminIdCheck[]>([]);
   const [strikeSummary, setStrikeSummary] = useState<StrikeSummary | null>(null);
   const [strikeBusy, setStrikeBusy] = useState<string | null>(null);
 
@@ -288,6 +293,7 @@ export const AdminWorkspace: React.FC = () => {
         reportList,
         ticketList,
         notifList,
+        idCheckList,
       ] = await Promise.all([
         mockApi.getAdminStats(),
         mockApi.listAllErrands().catch(() => [] as Errand[]),
@@ -309,8 +315,10 @@ export const AdminWorkspace: React.FC = () => {
         mockApi.listReports().catch(() => [] as Report[]),
         mockApi.listSupportTickets().catch(() => [] as SupportTicket[]),
         mockApi.listNotifications().catch(() => [] as Notification[]),
+        mockApi.listIdChecks().catch(() => null),
       ]);
 
+      if (idCheckList) setIdChecks(idCheckList);
       const provUsers = allUsers.filter((u) => u.role === 'provider');
       const verifMap = new Map(verifReqs.map((v) => [v.profile.userId, v]));
       const owingMap = new Map(
@@ -714,6 +722,63 @@ export const AdminWorkspace: React.FC = () => {
   );
 
   // Actions
+  const refreshIdChecks = useCallback(async () => {
+    try {
+      setIdChecks(await mockApi.listIdChecks());
+    } catch {
+      // keep the current list
+    }
+  }, []);
+
+  const handleApproveIdCheck = (c: AdminIdCheck) => {
+    setConfirmModal({
+      title: `Approve ${c.name}?`,
+      body: `${c.name} can then set up their listing and start taking errands. They get a notification.`,
+      okLabel: 'Approve runner',
+      onConfirm: async () => {
+        try {
+          setBusyKey(`idc-${c.userId}`);
+          await mockApi.reviewIdCheck(c.userId, 'approve');
+          toast(`${c.name} approved.`);
+        } catch (err) {
+          toast((err as AppError)?.message || 'Could not approve this ID.', true);
+        } finally {
+          setBusyKey(null);
+          await refreshIdChecks();
+        }
+      },
+    });
+  };
+
+  const handleReuploadIdCheck = (c: AdminIdCheck) => {
+    setReasonModal({
+      kicker: 'ID check',
+      title: `Ask ${c.name} to send their ID again`,
+      body: 'They see this reason and send all the photos again.',
+      reasons: ID_REUPLOAD_REASONS,
+      okLabel: 'Ask to re-upload',
+      withNote: true,
+      noteRequiredFor: ['other'],
+      cancelLabel: 'Cancel',
+      notePlaceholder: 'e.g. Retake the back photo in good light.',
+      onSubmit: async (reasonId, note) => {
+        const picked = ID_REUPLOAD_REASONS.find((r) => r.id === reasonId);
+        const text =
+          reasonId === 'other' ? note || '' : [picked?.label || '', note].filter(Boolean).join(' ');
+        try {
+          setBusyKey(`idc-${c.userId}`);
+          await mockApi.reviewIdCheck(c.userId, 'reupload', text.slice(0, 300));
+          toast(`${c.name} was asked to send their ID again.`);
+        } catch (err) {
+          toast((err as AppError)?.message || 'Could not send the request.', true);
+        } finally {
+          setBusyKey(null);
+          await refreshIdChecks();
+        }
+      },
+    });
+  };
+
   const handleReviewVerification = (p: AdminProviderRow, outcome: 'approve' | 'decline') => {
     setConfirmModal({
       title: outcome === 'approve' ? 'Approve Express access?' : 'Decline Express request?',
@@ -993,6 +1058,15 @@ export const AdminWorkspace: React.FC = () => {
 
   const noticeItems = useMemo((): WorkspaceNoticeItem[] => {
     const items: WorkspaceNoticeItem[] = [];
+    idChecks.forEach((c) => {
+      items.push({
+        id: `idc-${c.userId}`,
+        icon: 'shield',
+        title: `ID check · ${c.name}`,
+        detail: c.resubmitted ? 'Sent again for review' : 'New runner waiting for approval',
+        onSelect: () => navigate('/admin/verification'),
+      });
+    });
     pendingVerifications.forEach((p) => {
       items.push({
         id: `ver-${p.id}`,
@@ -1032,7 +1106,7 @@ export const AdminWorkspace: React.FC = () => {
       });
     });
     return items.slice(0, 8);
-  }, [pendingVerifications, providerRows, openReports, openSupportTickets, navigate]);
+  }, [idChecks, pendingVerifications, providerRows, openReports, openSupportTickets, navigate]);
 
   const parentNav =
     routeInfo.route === 'errand'
@@ -1086,7 +1160,7 @@ export const AdminWorkspace: React.FC = () => {
       label: 'Verification',
       short: 'Verify',
       icon: 'check',
-      count: pendingVerifications.length,
+      count: idChecks.length + pendingVerifications.length,
     },
     {
       id: 'finance',
@@ -1205,6 +1279,20 @@ export const AdminWorkspace: React.FC = () => {
         action: string;
         onClick: () => void;
       }> = [];
+
+      if (idChecks.length) {
+        triage.push({
+          id: 'tri-idc',
+          tone: 'warn',
+          icon: 'shield',
+          priority: 'Attention',
+          title: `${idChecks.length} new runner ID${idChecks.length === 1 ? '' : 's'} to check`,
+          detail: idChecks.map((c) => c.name).join(' · '),
+          age: timeAgo(idChecks[0].submittedAt),
+          action: 'Open queue',
+          onClick: () => navigate('/admin/verification'),
+        });
+      }
 
       if (pendingVerifications.length) {
         const oldestVerifIso =
@@ -2645,7 +2733,7 @@ export const AdminWorkspace: React.FC = () => {
                 Verification
               </h1>
               <p className="masthead-sub">
-                Review provider verification requests to unlock Express eligibility.
+                Check new runners' IDs, then review Express requests.
               </p>
             </div>
             <button
@@ -2733,6 +2821,14 @@ export const AdminWorkspace: React.FC = () => {
               </section>
             </div>
           </div>
+
+          <AdminIdChecks
+            checks={idChecks}
+            busyKey={busyKey}
+            onApprove={handleApproveIdCheck}
+            onReupload={handleReuploadIdCheck}
+            onPhotosExpired={refreshIdChecks}
+          />
 
           <section className="card" aria-labelledby="h-queue">
             <div className="card-head">
@@ -4081,7 +4177,10 @@ export const AdminWorkspace: React.FC = () => {
                   <NotificationsDropdown
                     items={noticeItems}
                     serverNotifications={notifications.filter(
-                      (n) => n.kind !== 'verification_requested' && n.kind !== 'errand_reported',
+                      (n) =>
+                        n.kind !== 'verification_requested' &&
+                        n.kind !== 'errand_reported' &&
+                        n.kind !== 'id_check_submitted',
                     )}
                     onMarkServerRead={(id) => {
                       mockApi.markNotificationRead(id).catch(() => { });

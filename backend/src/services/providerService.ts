@@ -9,6 +9,7 @@ import {
 } from '../lib/avatar.js';
 import { isStrikeHidden } from './strikeService.js';
 import { clock } from '../lib/clock.js';
+import { assertIdApproved } from './idCheckService.js';
 import { AppError } from '../lib/errors.js';
 import type { AuthUser } from '../middleware/auth.js';
 import {
@@ -328,6 +329,8 @@ export async function saveListing(
 ): Promise<ProviderProfileResponse> {
   ensureRole(caller, ['provider']);
   const input = validateListingInput(rawInput);
+  // New runners must have their ID approved before they can be listed (and so booked).
+  await assertIdApproved(pool, caller.id);
   const nowIso = clock.now().toISOString();
 
   const res = await pool.query<DbProviderProfileRow>(
