@@ -400,7 +400,7 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
 
     // Verification approval
     const { unmount: unmountVerify } = render(
-      <MemoryRouter initialEntries={['/admin/verification']}>
+      <MemoryRouter initialEntries={['/admin/verification#express']}>
         <Routes>
           <Route path="/admin/verification" element={<AdminWorkspace />} />
         </Routes>

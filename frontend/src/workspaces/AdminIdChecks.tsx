@@ -1,8 +1,27 @@
-import React, { useRef } from 'react';
-import type { AdminIdCheck } from '../types';
+/*
+ * "ID checks" tab on /admin/verification#ids.
+ * - The server sends 20 runners at a time (search, filters and sort run on the server). Rows carry
+ *   no photos and only the last 4 ID digits.
+ * - Opening a runner loads the full number and short-lived photo links, and tells other admins
+ *   "<name> is reviewing this" for 2 minutes.
+ * - Approve unlocks after the 3 checks. A decision is sent after 6 seconds so "Undo" can cancel it
+ *   (no confirm pop-up). Leaving the page sends any decision that is still waiting.
+ */
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { AdminIdCheck, AdminIdCheckPage, AdminIdCheckRow, AppError, IdQueueFilter } from '../types';
+import { mockApi } from '../services/mockApi';
 import { AvatarContent, Icon, timeAgo } from './workspaceCore';
+import {
+  EmptyState,
+  Kpi,
+  Pager,
+  SearchBox,
+  VF_PAGE_SIZE,
+  idTypeLabel,
+  isOverADay,
+  waitLabel,
+} from './verificationParts';
 
-/** Reasons offered when asking a runner to send their ID again (an optional note is added after). */
 export const ID_REUPLOAD_REASONS = [
   { id: 'blurry', label: 'A photo is blurry or too dark.' },
   { id: 'cut', label: 'Part of the ID is cut off.' },
@@ -12,140 +31,725 @@ export const ID_REUPLOAD_REASONS = [
   { id: 'other', label: 'Something else (explain in the note).' },
 ] as const;
 
-const typeLabel = (t: AdminIdCheck['idType']) => (t === 'passport' ? 'Passport' : 'National ID');
+/** How long "Undo" stays on screen before the decision is sent. */
+export const ID_UNDO_MS = 6000;
+const SEARCH_DEBOUNCE_MS = 300;
+/** Re-claim the open runner before the server's 2-minute claim runs out. */
+const CLAIM_REFRESH_MS = 75_000;
 
-/**
- * "ID checks" card on /admin/verification (above the Express verification queue):
- * every new runner waiting for an ID review, with the photos, the number and the two decisions.
- */
-export const AdminIdChecks: React.FC<{
-  checks: AdminIdCheck[];
-  busyKey: string | null;
-  onApprove: (c: AdminIdCheck) => void;
-  onReupload: (c: AdminIdCheck) => void;
-  /** Photo links expire after 10 minutes; called (at most once a minute) when one fails to load. */
-  onPhotosExpired: () => void;
-}> = ({ checks, busyKey, onApprove, onReupload, onPhotosExpired }) => {
-  const lastRefresh = useRef(0);
-  const photoFailed = () => {
-    if (Date.now() - lastRefresh.current < 60_000) return;
-    lastRefresh.current = Date.now();
-    onPhotosExpired();
+type Decision = 'approve' | 'reupload';
+interface PendingDecision {
+  row: AdminIdCheckRow;
+  decision: Decision;
+  reason?: string;
+  timer: number;
+}
+
+const FILTERS: Array<[IdQueueFilter, string]> = [
+  ['all', 'All'],
+  ['old', 'Waiting over 24 h'],
+  ['again', 'Sent again'],
+  ['flag', 'Same ID number'],
+];
+
+export const IdChecksTab: React.FC<{
+  /** False while the Express tab is showing (the tab stays mounted so Undo keeps working). */
+  active: boolean;
+  /** Bumped by the page when something changed elsewhere (realtime, another tab). */
+  refreshKey: number;
+  /** A decision reached the server: the page refreshes the bell, nav count and badge. */
+  onQueueChanged: () => void;
+  /** Runners hidden while their decision waits for Undo (the tab badge subtracts them). */
+  onPendingCount: (n: number) => void;
+  onError: (message: string) => void;
+}> = ({ active, refreshKey, onQueueChanged, onPendingCount, onError }) => {
+  const [qInput, setQInput] = useState('');
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<IdQueueFilter>('all');
+  const [sort, setSort] = useState<'old' | 'new'>('old');
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState<AdminIdCheckPage | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [openFirstOnLoad, setOpenFirstOnLoad] = useState(false);
+  const [pending, setPending] = useState<Record<string, PendingDecision>>({});
+  const pendingRef = useRef(pending);
+  pendingRef.current = pending;
+  const [toast, setToast] = useState<{ text: string; undoId?: string } | null>(null);
+  const toastTimer = useRef<number>();
+  const lastFocus = useRef<HTMLElement | null>(null);
+  const reqSeq = useRef(0);
+
+  // Callbacks from the page can change every render; read them through refs so effects stay put.
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
+  const onQueueChangedRef = useRef(onQueueChanged);
+  onQueueChangedRef.current = onQueueChanged;
+  const onPendingCountRef = useRef(onPendingCount);
+  onPendingCountRef.current = onPendingCount;
+
+  const reload = useCallback(() => setReloadTick((n) => n + 1), []);
+
+  // Search waits until typing pauses.
+  useEffect(() => {
+    const t = window.setTimeout(() => setQ(qInput.trim()), SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(t);
+  }, [qInput]);
+  useEffect(() => setPage(1), [q, filter, sort]);
+
+  useEffect(() => {
+    const seq = ++reqSeq.current;
+    setLoading(true);
+    mockApi
+      .listIdChecks({ page, pageSize: VF_PAGE_SIZE, q, filter, sort })
+      .then((res) => {
+        if (seq !== reqSeq.current) return;
+        // The page emptied (e.g. after decisions): step back to the last page that has rows.
+        if (res.items.length === 0 && res.total > 0 && page > 1) {
+          setPage(Math.max(1, Math.ceil(res.total / VF_PAGE_SIZE)));
+          return;
+        }
+        setData(res);
+        setLoadError(null);
+      })
+      .catch((err: AppError) => {
+        if (seq !== reqSeq.current) return;
+        setLoadError(err?.message || 'The ID queue could not load.');
+      })
+      .finally(() => {
+        if (seq === reqSeq.current) setLoading(false);
+      });
+  }, [page, q, filter, sort, refreshKey, reloadTick]);
+
+  const pendingRows = useMemo(() => Object.values(pending).map((p) => p.row), [pending]);
+  useEffect(() => onPendingCountRef.current(pendingRows.length), [pendingRows.length]);
+
+  const rows = useMemo(() => (data?.items || []).filter((r) => !pending[r.userId]), [data, pending]);
+  const hiddenHere = (data?.items.length || 0) - rows.length;
+  const total = Math.max(0, (data?.total || 0) - hiddenHere);
+  const counts = useMemo(() => {
+    const c = data?.counts || { all: 0, old: 0, again: 0, flag: 0 };
+    return {
+      all: Math.max(0, c.all - pendingRows.length),
+      old: Math.max(0, c.old - pendingRows.filter((r) => isOverADay(r.submittedAt)).length),
+      again: Math.max(0, c.again - pendingRows.filter((r) => r.resubmitted).length),
+      flag: Math.max(0, c.flag - pendingRows.filter((r) => r.sameNumber).length),
+    };
+  }, [data, pendingRows]);
+
+  // "Next" from the last row of a page opens the first row of the next page.
+  useEffect(() => {
+    if (openFirstOnLoad && !loading && rows.length) {
+      setOpenFirstOnLoad(false);
+      setOpenId(rows[0].userId);
+    }
+  }, [openFirstOnLoad, loading, rows]);
+
+  const idx = openId ? rows.findIndex((r) => r.userId === openId) : -1;
+  const current = idx >= 0 ? rows[idx] : null;
+  const hasNextPage = page * VF_PAGE_SIZE < (data?.total || 0);
+
+  // Panel closed because its row went away (decided elsewhere, filtered out): put focus back.
+  useEffect(() => {
+    if (openId && !current && !loading && !openFirstOnLoad) setOpenId(null);
+  }, [openId, current, loading, openFirstOnLoad]);
+  useEffect(() => {
+    if (!active) setOpenId(null);
+  }, [active]);
+
+  const openRow = (userId: string) => {
+    if (!openId) lastFocus.current = document.activeElement as HTMLElement | null;
+    setOpenId(userId);
+  };
+  const closePanel = useCallback(() => {
+    setOpenId(null);
+    const el = lastFocus.current;
+    window.setTimeout(() => {
+      if (el && document.contains(el)) el.focus();
+    }, 0);
+  }, []);
+
+  const showToast = useCallback((t: { text: string; undoId?: string }) => {
+    window.clearTimeout(toastTimer.current);
+    setToast(t);
+    toastTimer.current = window.setTimeout(() => setToast(null), ID_UNDO_MS);
+  }, []);
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+
+  const send = useCallback(
+    async (p: PendingDecision, keepalive = false) => {
+      try {
+        await mockApi.reviewIdCheck(p.row.userId, p.decision, p.reason, { keepalive });
+      } catch (err) {
+        onErrorRef.current(
+          (err as AppError)?.code === 'INVALID_TRANSITION'
+            ? `${p.row.name} was already reviewed by another admin.`
+            : (err as AppError)?.message || `Could not save the decision for ${p.row.name}.`,
+        );
+      }
+    },
+    [],
+  );
+
+  const commit = useCallback(
+    async (userId: string) => {
+      const p = pendingRef.current[userId];
+      if (!p) return;
+      window.clearTimeout(p.timer);
+      await send(p);
+      setPending((all) => {
+        const next = { ...all };
+        delete next[userId];
+        return next;
+      });
+      reload();
+      onQueueChangedRef.current();
+    },
+    [send, reload],
+  );
+
+  // Leaving the page or closing the tab: send what is still waiting.
+  useEffect(() => {
+    const flush = () => {
+      Object.values(pendingRef.current).forEach((p) => {
+        window.clearTimeout(p.timer);
+        void send(p, true);
+      });
+      pendingRef.current = {};
+    };
+    window.addEventListener('pagehide', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      const left = Object.values(pendingRef.current);
+      if (left.length) {
+        flush();
+        onQueueChangedRef.current();
+      }
+    };
+  }, [send]);
+
+  const decide = (row: AdminIdCheckRow, decision: Decision, reason?: string) => {
+    const at = rows.findIndex((r) => r.userId === row.userId);
+    const after = rows.slice(at + 1);
+    const before = rows.slice(0, at).reverse();
+    const pick = after.find((r) => !r.reviewingBy) || before.find((r) => !r.reviewingBy) || after[0] || before[0];
+    const timer = window.setTimeout(() => void commit(row.userId), ID_UNDO_MS);
+    setPending((all) => ({ ...all, [row.userId]: { row, decision, reason, timer } }));
+    if (pick) setOpenId(pick.userId);
+    else if (hasNextPage) setOpenFirstOnLoad(true);
+    else closePanel();
+    showToast({
+      text: decision === 'approve' ? `${row.name} approved.` : `${row.name} was asked to send their ID again.`,
+      undoId: row.userId,
+    });
   };
 
+  const undo = (userId: string) => {
+    const p = pendingRef.current[userId];
+    if (!p) return;
+    window.clearTimeout(p.timer);
+    setPending((all) => {
+      const next = { ...all };
+      delete next[userId];
+      return next;
+    });
+    setOpenFirstOnLoad(false);
+    setOpenId(userId);
+    showToast({ text: `Undone. ${p.row.name} is back in the queue.` });
+  };
+
+  const goNext = () => {
+    if (idx < rows.length - 1) setOpenId(rows[idx + 1].userId);
+    else if (hasNextPage) {
+      setOpenFirstOnLoad(true);
+      setPage(page + 1);
+    }
+  };
+  const goPrev = idx > 0 ? () => setOpenId(rows[idx - 1].userId) : undefined;
+
+  const reviewedToday = (data?.reviewedToday || 0) + pendingRows.length;
+  const pos = (page - 1) * VF_PAGE_SIZE + idx + 1;
+
   return (
-    <section className="card idq" aria-labelledby="h-idq" style={{ marginBottom: 16 }}>
-      <div className="card-head">
-        <div>
-          <h2 id="h-idq">ID checks</h2>
-          <p className="sub">New runners waiting for their ID to be approved</p>
-        </div>
-        <span className="count">{checks.length}</span>
+    <>
+      <div className="kpi-strip vf-kpis" style={{ marginBottom: 16 }} role="group" aria-label="ID check summary">
+        <Kpi
+          label="IDs waiting"
+          icon="clock"
+          value={counts.all}
+          note={data?.oldestSubmittedAt && counts.all ? `Oldest waiting ${waitLabel(data.oldestSubmittedAt)}` : 'Queue clear'}
+        />
+        <Kpi label="Waiting over 24 h" icon="alert" value={counts.old} note="Review these first" warn={counts.old > 0} />
+        <Kpi label="Reviewed today" icon="check" value={reviewedToday} note="Approved or sent back" />
+        <Kpi label="Same ID number" icon="shield" value={counts.flag} note="Used on another account" warn={counts.flag > 0} />
       </div>
 
-      {checks.length === 0 ? (
-        <div className="page-empty">
-          <div className="state">
-            <span className="state-icon">
-              <Icon name="check" />
-            </span>
-            <div>
-              <strong>No IDs waiting</strong>
-              <p>New runners appear here after they send their ID.</p>
+      <section className="card vf-card" aria-labelledby="h-idq">
+        <h2 id="h-idq" className="sr-only">
+          ID checks
+        </h2>
+        <div className="vf-toolbar">
+          <SearchBox value={qInput} onChange={setQInput} placeholder="Search name, phone or ID number" />
+          <label className="vf-sort">
+            <span>Sort</span>
+            <select value={sort} onChange={(e) => setSort(e.target.value as 'old' | 'new')} aria-label="Sort ID checks">
+              <option value="old">Oldest first</option>
+              <option value="new">Newest first</option>
+            </select>
+          </label>
+        </div>
+        <div className="vf-chips" role="group" aria-label="Filter ID checks">
+          {FILTERS.map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={filter === k}
+              onClick={() => setFilter(k)}
+              className={k === 'flag' && counts.flag ? 'vf-chip-flag' : undefined}
+            >
+              {label} <span>{counts[k]}</span>
+            </button>
+          ))}
+        </div>
+
+        {loadError && !data ? (
+          <div className="page-empty">
+            <div className="state">
+              <span className="state-icon">
+                <Icon name="alert" />
+              </span>
+              <div>
+                <strong>The ID queue could not load</strong>
+                <p>
+                  {loadError}{' '}
+                  <button type="button" className="vf-link" onClick={reload}>
+                    Try again
+                  </button>
+                </p>
+              </div>
             </div>
           </div>
-        </div>
-      ) : (
-        checks.map((c) => {
-          const photos: Array<{ key: string; label: string; url: string | null }> = [
-            { key: 'front', label: c.idType === 'passport' ? 'Passport photo page' : 'Front of ID', url: c.photos.front },
-            ...(c.idType === 'national_id' ? [{ key: 'back', label: 'Back of ID', url: c.photos.back }] : []),
-            { key: 'selfie', label: 'Selfie with ID', url: c.photos.selfie },
-          ];
-          const busy = busyKey === `idc-${c.userId}`;
-          return (
-            <article key={c.userId} className="idq-row" aria-label={`ID check for ${c.name}`}>
-              <div className="idq-top">
-                <div className="desk-person">
+        ) : rows.length ? (
+          <div className="vf-list" role="table" aria-label="Runners waiting for an ID check" aria-busy={loading}>
+            <div className="vf-row vf-head" role="row">
+              <span role="columnheader">Runner</span>
+              <span role="columnheader">ID</span>
+              <span role="columnheader">Waiting</span>
+              <span role="columnheader">Notes</span>
+              <span role="columnheader" className="vf-right">
+                Action
+              </span>
+            </div>
+            {rows.map((r) => (
+              <div
+                key={r.userId}
+                className="vf-row vf-click"
+                role="row"
+                aria-label={`ID check for ${r.name}`}
+                onClick={() => openRow(r.userId)}
+              >
+                <span role="cell" className="desk-person vf-person">
                   <span className="request-avatar" aria-hidden="true">
-                    <AvatarContent name={c.name} avatarUrl={null} />
+                    <AvatarContent name={r.name} avatarUrl={null} />
                   </span>
-                  <div style={{ minWidth: 0 }}>
-                    <strong>{c.name}</strong>
-                    <p className="num">
-                      {c.email}
-                      {c.phone ? ` · ${c.phone}` : ''}
-                    </p>
-                  </div>
-                </div>
-                <div className="idq-tags">
-                  {c.resubmitted && <span className="idq-tag">Sent again</span>}
-                  <span className="idq-when">Sent {timeAgo(c.submittedAt)}</span>
-                </div>
+                  <span>
+                    <strong>{r.name}</strong>
+                    <small className="num">{r.phone || r.email}</small>
+                  </span>
+                </span>
+                <span role="cell" className="vf-id">
+                  <b>{idTypeLabel(r.idType)}</b>
+                  <small className="num">•••• {r.idLast4}</small>
+                </span>
+                <span role="cell">
+                  <span className={isOverADay(r.submittedAt) ? 'vf-wait vf-wait-old' : 'vf-wait'}>{waitLabel(r.submittedAt)}</span>
+                </span>
+                <span role="cell" className="vf-notes">
+                  {r.reviewingBy && <span className="vf-tag vf-tag-claim">{r.reviewingBy} is reviewing</span>}
+                  {r.sameNumber && <span className="vf-tag vf-tag-flag">Same ID number</span>}
+                  {r.resubmitted && <span className="vf-tag">Sent again</span>}
+                  {!r.sameNumber && !r.resubmitted && !r.reviewingBy && <span className="vf-none">-</span>}
+                </span>
+                <span role="cell" className="vf-right">
+                  <button
+                    type="button"
+                    className="btn vf-sm"
+                    aria-label={`Review ${r.name}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openRow(r.userId);
+                    }}
+                  >
+                    Review
+                  </button>
+                </span>
               </div>
+            ))}
+          </div>
+        ) : loading && !data ? (
+          <EmptyState title="Loading">Getting the runners waiting for an ID check.</EmptyState>
+        ) : counts.all ? (
+          <EmptyState title="No matches">
+            Nothing matches this search or filter.{' '}
+            <button
+              type="button"
+              className="vf-link"
+              onClick={() => {
+                setQInput('');
+                setQ('');
+                setFilter('all');
+              }}
+            >
+              Show all
+            </button>
+          </EmptyState>
+        ) : (
+          <EmptyState title="All caught up">New runners appear here after they send their ID.</EmptyState>
+        )}
+        <Pager page={page} pageSize={VF_PAGE_SIZE} total={total} setPage={setPage} noun="runners" />
+      </section>
 
-              {c.sameNumberOn.length > 0 && (
-                <p className="idq-warn" role="note">
-                  <Icon name="alert" />
-                  Same ID number on another account: {c.sameNumberOn.map((o) => o.name).join(', ')}
-                </p>
-              )}
-              {c.resubmitted && c.previousReason && (
-                <p className="idq-prev">
-                  <b>Last time you asked:</b> {c.previousReason}
-                </p>
-              )}
+      {current && active && (
+        <IdReviewPanel
+          key={current.userId}
+          row={current}
+          pos={pos}
+          total={total}
+          onClose={closePanel}
+          onPrev={goPrev}
+          onNext={idx < rows.length - 1 || hasNextPage ? goNext : undefined}
+          onDecide={(decision, reason) => decide(current, decision, reason)}
+          onGone={(message) => {
+            onErrorRef.current(message);
+            reload();
+            onQueueChangedRef.current();
+          }}
+        />
+      )}
+      {toast && (
+        <div className={current && active ? 'vf-toast vf-toast-panel' : 'vf-toast'} role="status">
+          <span>{toast.text}</span>
+          {toast.undoId && pending[toast.undoId] && (
+            <button type="button" onClick={() => undo(toast.undoId!)}>
+              Undo
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  );
+};
 
-              <div className="idq-photos" style={{ gridTemplateColumns: `repeat(${photos.length}, minmax(0, 1fr))` }}>
-                {photos.map((p) => (
-                  <figure key={p.key} className="idq-photo">
-                    {p.url ? (
-                      <a href={p.url} target="_blank" rel="noreferrer noopener" aria-label={`Open ${p.label} full size`}>
-                        <img src={p.url} alt={`${p.label} of ${c.name}`} loading="lazy" onError={photoFailed} />
-                      </a>
-                    ) : (
-                      <span className="idq-missing">Photo unavailable</span>
-                    )}
-                    <figcaption>
-                      {p.label}
-                      {p.url && (
-                        <>
-                          {' · '}
-                          <a href={p.url} target="_blank" rel="noreferrer noopener">
-                            Open full size
-                          </a>
-                        </>
-                      )}
-                    </figcaption>
-                  </figure>
-                ))}
-              </div>
+/* ---------- one runner at a time ---------- */
+export const ID_CHECKS = ['The name matches the account', 'The face matches the selfie', 'The ID number is readable'];
 
-              <div className="idq-facts">
-                <div>
-                  <span className="idq-k">ID type · number</span>
-                  <b className="num">
-                    {typeLabel(c.idType)} · {c.idNumber}
-                  </b>
-                </div>
-                <div>
-                  <span className="idq-k">Check</span>
-                  <span>Name matches · Face matches the selfie · Number readable</span>
-                </div>
-              </div>
+const IdReviewPanel: React.FC<{
+  row: AdminIdCheckRow;
+  pos: number;
+  total: number;
+  onClose: () => void;
+  onPrev?: () => void;
+  onNext?: () => void;
+  onDecide: (decision: Decision, reason?: string) => void;
+  /** The ID is no longer waiting (another admin decided it). */
+  onGone: (message: string) => void;
+}> = ({ row, pos, total, onClose, onPrev, onNext, onDecide, onGone }) => {
+  const [detail, setDetail] = useState<AdminIdCheck | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [ticks, setTicks] = useState([false, false, false]);
+  const [mode, setMode] = useState<'view' | 'reupload'>('view');
+  const [reason, setReason] = useState('');
+  const [note, setNote] = useState('');
+  const [zoom, setZoom] = useState<{ url: string; label: string } | null>(null);
+  const lastPhotoRefresh = useRef(0);
+  const ref = useRef<HTMLElement>(null);
+  const onGoneRef = useRef(onGone);
+  onGoneRef.current = onGone;
+  const allTicked = ticks.every(Boolean);
+  const canApprove = allTicked && Boolean(detail);
+  const noteNeeded = reason === 'other' && !note.trim();
 
-              <div className="desk-actions idq-actions">
-                <button type="button" className="btn btn-ghost-danger" disabled={busy} onClick={() => onReupload(c)}>
+  const load = useCallback(
+    async (keepPhotos: boolean) => {
+      try {
+        const d = await mockApi.getIdCheck(row.userId);
+        setDetail((old) => (keepPhotos && old ? { ...old, reviewingBy: d.reviewingBy ?? null } : d));
+        setError(null);
+      } catch (err) {
+        const e = err as AppError;
+        if (e?.code === 'INVALID_TRANSITION' || e?.code === 'NOT_FOUND') {
+          onGoneRef.current(`${row.name} was already reviewed by another admin.`);
+        } else if (!keepPhotos) {
+          setError(e?.message || 'This ID could not load.');
+        }
+      }
+    },
+    [row.userId, row.name],
+  );
+
+  // Open: load photos and claim it. Keep the claim fresh while open; let it go on close.
+  useEffect(() => {
+    void load(false);
+    const t = window.setInterval(() => void load(true), CLAIM_REFRESH_MS);
+    return () => {
+      window.clearInterval(t);
+      void mockApi.releaseIdCheck(row.userId).catch(() => undefined);
+    };
+  }, [load, row.userId]);
+
+  // Photo links last 10 minutes; if one has run out, get fresh links (at most every 30 s).
+  const onPhotoError = () => {
+    if (Date.now() - lastPhotoRefresh.current < 30_000) return;
+    lastPhotoRefresh.current = Date.now();
+    void load(false);
+  };
+
+  useEffect(() => {
+    ref.current?.focus();
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
+
+  const sendReupload = () => {
+    if (!reason || noteNeeded) return;
+    const picked = ID_REUPLOAD_REASONS.find((r) => r.id === reason);
+    const text = reason === 'other' ? note.trim() : [picked?.label, note.trim()].filter(Boolean).join(' ');
+    onDecide('reupload', text.slice(0, 300));
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      const typing =
+        !!el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && (el as HTMLInputElement).type !== 'checkbox' && (el as HTMLInputElement).type !== 'radio';
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (zoom) setZoom(null);
+        else if (mode === 'reupload') setMode('view');
+        else onClose();
+        return;
+      }
+      if (typing || zoom) return;
+      if (e.key === 'ArrowRight' && onNext) onNext();
+      else if (e.key === 'ArrowLeft' && onPrev) onPrev();
+      else if (mode === 'view' && (e.key === '1' || e.key === '2' || e.key === '3')) {
+        setTicks((t) => t.map((v, i) => (i === Number(e.key) - 1 ? !v : v)));
+      } else if ((e.key === 'a' || e.key === 'A') && canApprove && mode === 'view') onDecide('approve');
+      else if ((e.key === 'r' || e.key === 'R') && mode === 'view') setMode('reupload');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [zoom, mode, canApprove, onNext, onPrev, onClose, onDecide]);
+
+  const idType = detail?.idType || row.idType;
+  const photos = [
+    { key: 'front', label: idType === 'passport' ? 'Passport photo page' : 'Front of ID', url: detail?.photos.front },
+    { key: 'selfie', label: 'Selfie with ID', url: detail?.photos.selfie },
+    ...(idType === 'national_id' ? [{ key: 'back', label: 'Back of ID', url: detail?.photos.back }] : []),
+  ];
+  const sameOn = detail?.sameNumberOn || [];
+  const claimedBy = detail?.reviewingBy || row.reviewingBy;
+
+  return (
+    <>
+      <div className="vf-scrim" onClick={onClose} />
+      <aside
+        className="vf-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Review ID for ${row.name}`}
+        tabIndex={-1}
+        ref={ref}
+      >
+        <header className="vf-ph">
+          <div className="desk-person">
+            <span className="request-avatar" aria-hidden="true">
+              <AvatarContent name={row.name} avatarUrl={null} />
+            </span>
+            <div style={{ minWidth: 0 }}>
+              <strong>{row.name}</strong>
+              <p className="num">
+                <span className="vf-hide-sm">{row.email}</span>
+                {row.email && row.phone ? <span className="vf-hide-sm"> · </span> : null}
+                {row.phone}
+              </p>
+            </div>
+          </div>
+          <div className="vf-ph-nav">
+            <span className="vf-pos">
+              {pos} of {total}
+            </span>
+            <button type="button" className="vf-icon" disabled={!onPrev} onClick={onPrev} aria-label="Previous runner">
+              <span className="vf-rot-l">
+                <Icon name="chevron" />
+              </span>
+            </button>
+            <button type="button" className="vf-icon" disabled={!onNext} onClick={onNext} aria-label="Next runner">
+              <span className="vf-rot-r">
+                <Icon name="chevron" />
+              </span>
+            </button>
+            <button type="button" className="vf-icon" onClick={onClose} aria-label="Close">
+              <Icon name="x" />
+            </button>
+          </div>
+        </header>
+
+        <div className="vf-pb">
+          <div className="vf-meta">
+            <span className={isOverADay(row.submittedAt) ? 'vf-wait vf-wait-old' : 'vf-wait'}>Waiting {waitLabel(row.submittedAt)}</span>
+            <span>Sent {timeAgo(row.submittedAt)}</span>
+          </div>
+          {claimedBy && (
+            <p className="vf-claim" role="note">
+              <Icon name="info" />
+              <span>
+                <b>{claimedBy}</b> is reviewing this runner right now. Pick another one unless you agreed to take it.
+              </span>
+            </p>
+          )}
+          {(sameOn.length > 0 || (!detail && row.sameNumber)) && (
+            <p className="idq-warn" role="note">
+              <Icon name="alert" />
+              Same ID number on another account{sameOn.length ? `: ${sameOn.map((o) => o.name).join(', ')}` : ''}
+            </p>
+          )}
+          {row.resubmitted && row.previousReason && (
+            <p className="idq-prev">
+              <b>Last time you asked:</b> {row.previousReason}
+            </p>
+          )}
+
+          {error ? (
+            <div className="vf-panel-error" role="alert">
+              <span>{error}</span>
+              <button type="button" className="btn vf-sm" onClick={() => void load(false)}>
+                Try again
+              </button>
+            </div>
+          ) : (
+            <div className="vf-photos">
+              {photos.map((ph) => (
+                <figure key={ph.key} className={ph.key === 'back' ? 'vf-photo vf-photo-wide' : 'vf-photo'}>
+                  {!detail ? (
+                    <span className="vf-photo-skel" aria-hidden="true" />
+                  ) : ph.url ? (
+                    <button type="button" onClick={() => setZoom({ url: ph.url!, label: ph.label })} aria-label={`Enlarge ${ph.label}`}>
+                      <img src={ph.url} alt={`${ph.label} of ${row.name}`} onError={onPhotoError} />
+                      <span className="vf-zoomhint">Tap to enlarge</span>
+                    </button>
+                  ) : (
+                    <span className="vf-photo-missing">No photo</span>
+                  )}
+                  <figcaption>{ph.label}</figcaption>
+                </figure>
+              ))}
+            </div>
+          )}
+
+          <div className="idq-facts">
+            <div>
+              <span className="idq-k">Name on account</span>
+              <b>{row.name}</b>
+            </div>
+            <div>
+              <span className="idq-k">{idTypeLabel(idType)} number</span>
+              <b className="num">{detail ? detail.idNumber : `•••• ${row.idLast4}`}</b>
+            </div>
+          </div>
+
+          {mode === 'view' ? (
+            <fieldset className="vf-checks">
+              <legend>Before you approve, check:</legend>
+              {ID_CHECKS.map((label, i) => (
+                <label key={label}>
+                  <input
+                    type="checkbox"
+                    checked={ticks[i]}
+                    onChange={() => setTicks((t) => t.map((v, j) => (j === i ? !v : v)))}
+                  />
+                  <span>{label}</span>
+                  <kbd aria-hidden="true">{i + 1}</kbd>
+                </label>
+              ))}
+            </fieldset>
+          ) : (
+            <fieldset className="vf-checks vf-reasons">
+              <legend>Why do they need to send it again?</legend>
+              {ID_REUPLOAD_REASONS.map((r) => (
+                <label key={r.id}>
+                  <input type="radio" name="vf-reason" checked={reason === r.id} onChange={() => setReason(r.id)} />
+                  <span>{r.label}</span>
+                </label>
+              ))}
+              <textarea
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                maxLength={200}
+                aria-label={reason === 'other' ? 'Explain what to fix' : 'Add a note (optional)'}
+                placeholder={
+                  reason === 'other' ? 'Explain what to fix (needed)' : 'Add a note (optional), e.g. Retake the back photo in good light.'
+                }
+                rows={2}
+              />
+            </fieldset>
+          )}
+        </div>
+
+        <footer className="vf-pf">
+          {mode === 'view' ? (
+            <>
+              <span className="vf-keys" aria-hidden="true">
+                <kbd>←</kbd>
+                <kbd>→</kbd> move · <kbd>A</kbd> approve · <kbd>R</kbd> re-upload
+              </span>
+              <div className="vf-pf-btns">
+                <button type="button" className="btn btn-ghost-danger" onClick={() => setMode('reupload')}>
                   Ask to re-upload
                 </button>
-                <button type="button" className="btn btn-primary" disabled={busy} onClick={() => onApprove(c)}>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={!canApprove}
+                  onClick={() => onDecide('approve')}
+                  aria-describedby={canApprove ? undefined : 'vf-gate'}
+                >
                   Approve runner
                 </button>
               </div>
-            </article>
-          );
-        })
+            </>
+          ) : (
+            <>
+              <span className="vf-keys">They see this reason and send all the photos again.</span>
+              <div className="vf-pf-btns">
+                <button type="button" className="btn" onClick={() => setMode('view')}>
+                  Back
+                </button>
+                <button type="button" className="btn btn-primary" disabled={!reason || noteNeeded} onClick={sendReupload}>
+                  Send request
+                </button>
+              </div>
+            </>
+          )}
+        </footer>
+        {!canApprove && mode === 'view' && (
+          <p className="vf-gate" id="vf-gate">
+            {detail ? 'Tick all three checks to approve.' : 'Loading the photos…'}
+          </p>
+        )}
+      </aside>
+      {zoom && (
+        <div className="vf-zoom" role="dialog" aria-label={zoom.label} onClick={() => setZoom(null)}>
+          <img src={zoom.url} alt={zoom.label} />
+          <span>{zoom.label} · click anywhere or press Esc to close</span>
+        </div>
       )}
-    </section>
+    </>
   );
 };

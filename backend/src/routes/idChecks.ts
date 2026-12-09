@@ -6,7 +6,9 @@ import { requireAuth, requireRole, type AuthDeps } from '../middleware/auth.js';
 import {
   ID_PHOTO_MAX_BYTES,
   getMyIdCheck,
-  listPendingIdChecks,
+  getIdCheckForReview,
+  releaseIdCheckClaim,
+  listIdCheckQueue,
   reviewIdCheck,
   submitIdCheck,
   type IdDocStorageAdapter,
@@ -65,7 +67,18 @@ export function createIdCheckRouter(pool: pg.Pool, authDeps: AuthDeps, storage: 
 
   router.get('/admin/id-checks', auth, requireRole('admin'), async (req, res) => {
     if (!req.user) throw new AppError('UNAUTHENTICATED', 'Please sign in.');
-    res.status(200).json(await listPendingIdChecks(pool, req.user, storage));
+    res.status(200).json(await listIdCheckQueue(pool, req.user, req.query));
+  });
+
+  router.get('/admin/id-checks/:userId', auth, requireRole('admin'), async (req, res) => {
+    if (!req.user) throw new AppError('UNAUTHENTICATED', 'Please sign in.');
+    res.status(200).json(await getIdCheckForReview(pool, req.user, String(req.params.userId), storage));
+  });
+
+  router.delete('/admin/id-checks/:userId/claim', auth, requireRole('admin'), async (req, res) => {
+    if (!req.user) throw new AppError('UNAUTHENTICATED', 'Please sign in.');
+    await releaseIdCheckClaim(pool, req.user, String(req.params.userId));
+    res.status(204).end();
   });
 
   router.post('/admin/id-checks/:userId/review', auth, requireRole('admin'), async (req, res) => {

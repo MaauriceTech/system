@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, beforeAll } from 'vitest';
-import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
+import { describe, it, expect, beforeEach, beforeAll, afterEach, vi } from 'vitest';
+import { render, screen, waitFor, fireEvent, within, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router';
 import { RoleGuard } from '../app/guards/RoleGuard';
 import { GuestGuard } from '../app/guards/GuestGuard';
@@ -38,6 +38,13 @@ function appRoutes(initial: string) {
     </MemoryRouter>
   );
 }
+
+/** The Undo toast on the Verification page (the app has other status regions). */
+const undoToast = () => {
+  const el = document.querySelector('.vf-toast');
+  if (!el) throw new Error('No Undo toast on screen');
+  return el as HTMLElement;
+};
 
 const jpeg = (name: string) => new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])], name, { type: 'image/jpeg' });
 
@@ -220,8 +227,9 @@ describe('Runner ID check', () => {
     const runner = await registerRunner('flow@gmail.com');
     await sendIdAs('flow@gmail.com');
 
-    // Admin: the card sits above the Express queue.
+    // Admin: the ID checks tab opens by default; the list shows no photos and only the last 4 digits.
     await mockApi.login(admin.email, 'x');
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const { unmount } = render(
       <MemoryRouter initialEntries={['/admin/verification']}>
         <Routes>
@@ -229,21 +237,32 @@ describe('Runner ID check', () => {
         </Routes>
       </MemoryRouter>,
     );
-    const card = (await screen.findByRole('heading', { name: 'ID checks' })).closest('section')!;
-    const queue = screen.getByRole('heading', { name: 'Verification queue' });
-    expect(card.compareDocumentPosition(queue) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const row = await within(card).findByRole('article', { name: 'ID check for Kevin Mwangi' });
-    expect(within(row).getByText('National ID · 32145678')).toBeInTheDocument();
-    expect(within(row).getAllByRole('img')).toHaveLength(3);
+    expect(await screen.findByRole('tab', { name: /ID checks/ })).toHaveAttribute('aria-selected', 'true');
+    const row = await screen.findByRole('row', { name: 'ID check for Kevin Mwangi' });
+    expect(within(row).getByText('National ID')).toBeInTheDocument();
+    expect(within(row).getByText('•••• 5678')).toBeInTheDocument();
+    expect(within(row).queryAllByRole('img')).toHaveLength(0);
 
-    fireEvent.click(within(row).getByRole('button', { name: 'Ask to re-upload' }));
-    const dlg = await screen.findByRole('dialog', { hidden: true });
-    fireEvent.click(within(dlg).getByLabelText('A photo is blurry or too dark.'));
-    fireEvent.change(within(dlg).getByLabelText(/Add a note/), { target: { value: 'Retake the back.' } });
-    fireEvent.click(within(dlg).getByRole('button', { name: 'Ask to re-upload', hidden: true }));
-    await waitFor(() =>
-      expect(within(card).queryByRole('article', { name: 'ID check for Kevin Mwangi' })).not.toBeInTheDocument(),
-    );
+    // One runner at a time: photos load in the panel, with the full number.
+    fireEvent.click(within(row).getByRole('button', { name: 'Review Kevin Mwangi' }));
+    const panel = await screen.findByRole('dialog', { name: 'Review ID for Kevin Mwangi' });
+    await waitFor(() => expect(within(panel).getAllByRole('img')).toHaveLength(3));
+    expect(within(panel).getByText('32145678')).toBeInTheDocument();
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Ask to re-upload' }));
+    fireEvent.click(within(panel).getByLabelText('A photo is blurry or too dark.'));
+    fireEvent.change(within(panel).getByLabelText('Add a note (optional)'), { target: { value: 'Retake the back.' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Send request' }));
+
+    // No pop-up: the row leaves the list at once and "Undo" shows for 6 seconds.
+    await waitFor(() => expect(screen.queryByRole('row', { name: 'ID check for Kevin Mwangi' })).not.toBeInTheDocument());
+    expect(undoToast()).toHaveTextContent('Kevin Mwangi was asked to send their ID again.');
+    expect(useAppStore.getState().idChecks?.[runner.id]?.status).toBe('pending'); // not sent yet
+    await act(async () => {
+      vi.advanceTimersByTime(6100);
+    });
+    await waitFor(() => expect(useAppStore.getState().idChecks?.[runner.id]?.status).toBe('reupload'));
+    vi.useRealTimers();
     unmount();
 
     const reuploadNote = useAppStore
@@ -264,7 +283,7 @@ describe('Runner ID check', () => {
     const list = (await (async () => {
       await mockApi.login(admin.email, 'x');
       return mockApi.listIdChecks();
-    })())[0];
+    })()).items[0];
     expect(list).toMatchObject({ resubmitted: true, previousReason: expect.stringMatching(/blurry/) });
     await mockApi.reviewIdCheck(runner.id, 'approve');
 
@@ -276,7 +295,7 @@ describe('Runner ID check', () => {
     await expect(
       mockApi.saveListing({ serviceType: 'Shopping', area: 'Nyeri CBD', price: 300 }),
     ).resolves.toBeTruthy();
-  });
+  }, 30000);
 
   it('a pending runner on the dashboard sees the reason when an admin asks for a re-upload', async () => {
     const runner = await registerRunner('dash@gmail.com');
@@ -299,4 +318,163 @@ describe('Runner ID check', () => {
     expect(session.user.idCheck).toBe('approved');
     expect(providerHomePath(idCheckOf(session.user), true)).toBe('/provider/dashboard');
   });
+});
+
+describe('Admin Verification page (ID checks + Express tabs)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    useAppStore.getState().clearState();
+    document.documentElement.removeAttribute('data-nec-workspace');
+  });
+  afterEach(() => vi.useRealTimers());
+
+  /** n runners waiting; runner i sent their ID (69.5 - 2i) hours ago, so runner 0 is the oldest. */
+  function seedQueue(n: number) {
+    const runners = Array.from({ length: n }, (_, i) =>
+      createTestUser({
+        id: `usr_q_${String(i).padStart(2, '0')}`,
+        name: `Runner ${String(i).padStart(2, '0')}`,
+        email: `q${i}@gmail.com`,
+        phone: `+2547000000${String(i).padStart(2, '0')}`,
+        role: 'provider',
+      }),
+    );
+    const idChecks = Object.fromEntries(
+      runners.map((r, i) => [
+        r.id,
+        {
+          status: 'pending' as const,
+          idType: 'national_id' as const,
+          idNumber: i === 3 || i === 4 ? '11112222' : String(30000000 + i),
+          photos: { front: `blob:f${i}`, back: `blob:b${i}`, selfie: `blob:s${i}` },
+          reason: i === 6 ? 'Part of the ID is cut off.' : null,
+          submittedAt: new Date(Date.now() - (69.5 - i * 2) * 3600_000).toISOString(),
+          reviewedAt: null,
+        },
+      ]),
+    );
+    useAppStore.setState({ users: [admin, ...runners], idChecks });
+    return runners;
+  }
+
+  async function openPage(path = '/admin/verification') {
+    await mockApi.login(admin.email, 'x');
+    return render(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/admin/verification" element={<AdminWorkspace />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+  }
+
+  const rowNames = () => screen.queryAllByRole('row', { name: /^ID check for / }).map((r) => r.getAttribute('aria-label')!.slice(13));
+
+  it('shows 20 runners per page, oldest first, with search, filters and counts', async () => {
+    seedQueue(25);
+    await openPage();
+    await waitFor(() => expect(rowNames()).toHaveLength(20));
+    expect(rowNames()[0]).toBe('Runner 00');
+    expect(screen.getByText('1-20 of 25 runners')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('tab', { name: /ID checks/ })).toHaveTextContent('25'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(rowNames()).toEqual(['Runner 20', 'Runner 21', 'Runner 22', 'Runner 23', 'Runner 24']));
+
+    // Filters: runners 0-22 waited over a day (23 is at 23.5 h); one was sent again; two share a number.
+    const chips = screen.getByRole('group', { name: 'Filter ID checks' });
+    expect(within(chips).getByRole('button', { name: /Waiting over 24 h/ })).toHaveTextContent('23');
+    fireEvent.click(within(chips).getByRole('button', { name: /Sent again/ }));
+    await waitFor(() => expect(rowNames()).toEqual(['Runner 06']));
+    fireEvent.click(within(chips).getByRole('button', { name: /Same ID number/ }));
+    await waitFor(() => expect(rowNames()).toEqual(['Runner 03', 'Runner 04']));
+
+    // Search by phone (local form) and by ID number.
+    fireEvent.click(within(chips).getByRole('button', { name: /^All/ }));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search name, phone or ID number' }), { target: { value: '0700000012' } });
+    await waitFor(() => expect(rowNames()).toEqual(['Runner 12']));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search name, phone or ID number' }), { target: { value: '30000017' } });
+    await waitFor(() => expect(rowNames()).toEqual(['Runner 17']));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search name, phone or ID number' }), { target: { value: 'nobody' } });
+    expect(await screen.findByText('No matches')).toBeInTheDocument();
+  }, 30000);
+
+  it('Approve unlocks after the 3 checks; keyboard works; Undo brings the runner back; then it moves on', async () => {
+    seedQueue(3);
+    await openPage('/admin/verification#ids');
+    fireEvent.click(await screen.findByRole('button', { name: 'Review Runner 00' }));
+    let panel = await screen.findByRole('dialog', { name: 'Review ID for Runner 00' });
+    await waitFor(() => expect(within(panel).getAllByRole('img')).toHaveLength(3));
+    expect(within(panel).getByText('1 of 3')).toBeInTheDocument();
+
+    const approve = within(panel).getByRole('button', { name: 'Approve runner' });
+    expect(approve).toBeDisabled();
+    fireEvent.click(within(panel).getByLabelText(/The name matches the account/));
+    fireEvent.keyDown(window, { key: '2' });
+    expect(approve).toBeDisabled();
+    fireEvent.keyDown(window, { key: '3' });
+    expect(approve).toBeEnabled();
+
+    // Arrow keys move between runners (and the ticks reset).
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    panel = await screen.findByRole('dialog', { name: 'Review ID for Runner 01' });
+    expect(within(panel).getByRole('button', { name: 'Approve runner' })).toBeDisabled();
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    panel = await screen.findByRole('dialog', { name: 'Review ID for Runner 00' });
+    await waitFor(() => expect(within(panel).getAllByRole('img')).toHaveLength(3));
+
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    ['1', '2', '3', 'a'].forEach((key) => fireEvent.keyDown(window, { key }));
+    // Approved without a pop-up; the next runner opens.
+    expect(await screen.findByRole('dialog', { name: 'Review ID for Runner 01' })).toBeInTheDocument();
+    expect(undoToast()).toHaveTextContent('Runner 00 approved.');
+    await waitFor(() => expect(screen.getByRole('tab', { name: /ID checks/ })).toHaveTextContent(/ID checks\s*2$/));
+
+    fireEvent.click(within(undoToast()).getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByRole('dialog', { name: 'Review ID for Runner 00' })).toBeInTheDocument();
+    expect(undoToast()).toHaveTextContent('Undone. Runner 00 is back in the queue.');
+    await act(async () => {
+      vi.advanceTimersByTime(7000);
+    });
+    expect(useAppStore.getState().idChecks?.usr_q_00?.status).toBe('pending');
+
+    // Approve for real this time.
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getAllByRole('img')).toHaveLength(3));
+    ['1', '2', '3', 'a'].forEach((key) => fireEvent.keyDown(window, { key }));
+    await act(async () => {
+      vi.advanceTimersByTime(6100);
+    });
+    await waitFor(() => expect(useAppStore.getState().idChecks?.usr_q_00?.status).toBe('approved'));
+
+    // Esc closes the panel.
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(rowNames()).toEqual(['Runner 01', 'Runner 02']));
+  }, 30000);
+
+  it('a decision still waiting for Undo is sent when the admin leaves the page', async () => {
+    seedQueue(2);
+    const { unmount } = await openPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Review Runner 01' }));
+    const panel = await screen.findByRole('dialog', { name: 'Review ID for Runner 01' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Ask to re-upload' }));
+    fireEvent.click(within(panel).getByLabelText('Part of the ID is cut off.'));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Send request' }));
+    expect(useAppStore.getState().idChecks?.usr_q_01?.status).toBe('pending');
+    unmount();
+    await waitFor(() => expect(useAppStore.getState().idChecks?.usr_q_01?.status).toBe('reupload'));
+    expect(useAppStore.getState().idChecks?.usr_q_01?.reason).toBe('Part of the ID is cut off.');
+  }, 30000);
+
+  it('#express opens the Express tab; switching tabs updates the link', async () => {
+    seedQueue(1);
+    await openPage('/admin/verification#express');
+    const expressTab = await screen.findByRole('tab', { name: /Express requests/ });
+    expect(expressTab).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('button', { name: 'Review policy' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Express summary' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /ID checks/ }));
+    expect(await screen.findByRole('row', { name: 'ID check for Runner 00' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Review policy' })).not.toBeInTheDocument();
+  }, 30000);
 });

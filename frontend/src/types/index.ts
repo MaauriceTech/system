@@ -29,7 +29,48 @@ export interface MyIdCheck {
   reviewedAt: string | null;
 }
 
-/** An ID waiting for an admin, with short-lived photo links. */
+export type IdQueueFilter = 'all' | 'old' | 'again' | 'flag';
+
+export interface IdQueueQuery {
+  /** 1-based. */
+  page?: number;
+  /** Default 20, max 50. */
+  pageSize?: number;
+  /** Name, email, phone or ID number. */
+  q?: string;
+  filter?: IdQueueFilter;
+  sort?: 'old' | 'new';
+}
+
+/** One row of the admin ID queue: no photos, only the last 4 digits. */
+export interface AdminIdCheckRow {
+  userId: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  idType: IdDocType;
+  idLast4: string;
+  submittedAt: string;
+  resubmitted: boolean;
+  previousReason: string | null;
+  sameNumber: boolean;
+  /** Another admin has this runner open right now. */
+  reviewingBy: string | null;
+}
+
+export interface AdminIdCheckPage {
+  items: AdminIdCheckRow[];
+  /** Rows matching the filter and search. */
+  total: number;
+  page: number;
+  pageSize: number;
+  /** The whole queue (ignores filter and search). */
+  counts: Record<IdQueueFilter, number>;
+  reviewedToday: number;
+  oldestSubmittedAt: string | null;
+}
+
+/** One ID opened for review, with the full number and short-lived photo links. */
 export interface AdminIdCheck {
   userId: string;
   name: string;
@@ -42,6 +83,8 @@ export interface AdminIdCheck {
   previousReason: string | null;
   photos: { front: string | null; back: string | null; selfie: string | null };
   sameNumberOn: { userId: string; name: string }[];
+  /** Another admin opened this runner in the last 2 minutes. */
+  reviewingBy?: string | null;
 }
 
 export interface IdCheckSubmission {
