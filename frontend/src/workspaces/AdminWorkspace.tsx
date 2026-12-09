@@ -28,7 +28,7 @@ import {
   Strike,
   StrikeSummary,
   ReportSeverity,
-  AdminIdCheck,
+  AdminIdCheckPage,
 } from '../types';
 import {
   AvatarContent,
@@ -74,7 +74,7 @@ import {
 } from './AdminCalmLists';
 import './workspace.css';
 import './idCheckLock.css';
-import { AdminIdChecks, ID_REUPLOAD_REASONS } from './AdminIdChecks';
+import { AdminVerification } from './AdminVerification';
 import { AdminStrikeCard } from './StrikePanels';
 import { strikeDay } from './strikeDates';
 import { CountUp } from '../components/common/CountUp';
@@ -260,7 +260,12 @@ export const AdminWorkspace: React.FC = () => {
   const [confirmModal, setConfirmModal] = useState<ConfirmModalState | null>(null);
   const [reasonModal, setReasonModal] = useState<ReasonDialogState | null>(null);
   /** New runners waiting for an ID review (shown above the Express queue on Verification). */
-  const [idChecks, setIdChecks] = useState<AdminIdCheck[]>([]);
+  /** ID queue summary (oldest 8 + counts) for the bell, the nav count and the overview card. */
+  const [idQueue, setIdQueue] = useState<AdminIdCheckPage | null>(null);
+  /** Bumped when something may have changed the ID queue (realtime), so the open tab reloads. */
+  const [idRefreshKey, setIdRefreshKey] = useState(0);
+  const idWaiting = idQueue?.counts.all ?? 0;
+  const idPreview = idQueue?.items ?? [];
   const [strikeSummary, setStrikeSummary] = useState<StrikeSummary | null>(null);
   const [strikeBusy, setStrikeBusy] = useState<string | null>(null);
 
@@ -315,10 +320,10 @@ export const AdminWorkspace: React.FC = () => {
         mockApi.listReports().catch(() => [] as Report[]),
         mockApi.listSupportTickets().catch(() => [] as SupportTicket[]),
         mockApi.listNotifications().catch(() => [] as Notification[]),
-        mockApi.listIdChecks().catch(() => null),
+        mockApi.listIdChecks({ pageSize: 8 }).catch(() => null),
       ]);
 
-      if (idCheckList) setIdChecks(idCheckList);
+      if (idCheckList) setIdQueue(idCheckList);
       const provUsers = allUsers.filter((u) => u.role === 'provider');
       const verifMap = new Map(verifReqs.map((v) => [v.profile.userId, v]));
       const owingMap = new Map(
@@ -464,7 +469,10 @@ export const AdminWorkspace: React.FC = () => {
     loadAdminWorkspace();
     const u1 = realtime.subscribe('errand:updated', () => loadAdminWorkspace(true));
     const u2 = realtime.subscribe('payment:updated', () => loadAdminWorkspace(true));
-    const u3 = realtime.subscribe('notification:created', () => loadAdminWorkspace(true));
+    const u3 = realtime.subscribe('notification:created', () => {
+      loadAdminWorkspace(true);
+      setIdRefreshKey((n) => n + 1);
+    });
     return () => {
       u1();
       u2();
@@ -722,62 +730,13 @@ export const AdminWorkspace: React.FC = () => {
   );
 
   // Actions
-  const refreshIdChecks = useCallback(async () => {
+  const refreshIdQueue = useCallback(async () => {
     try {
-      setIdChecks(await mockApi.listIdChecks());
+      setIdQueue(await mockApi.listIdChecks({ pageSize: 8 }));
     } catch {
-      // keep the current list
+      // keep the current summary
     }
   }, []);
-
-  const handleApproveIdCheck = (c: AdminIdCheck) => {
-    setConfirmModal({
-      title: `Approve ${c.name}?`,
-      body: `${c.name} can then set up their listing and start taking errands. They get a notification.`,
-      okLabel: 'Approve runner',
-      onConfirm: async () => {
-        try {
-          setBusyKey(`idc-${c.userId}`);
-          await mockApi.reviewIdCheck(c.userId, 'approve');
-          toast(`${c.name} approved.`);
-        } catch (err) {
-          toast((err as AppError)?.message || 'Could not approve this ID.', true);
-        } finally {
-          setBusyKey(null);
-          await refreshIdChecks();
-        }
-      },
-    });
-  };
-
-  const handleReuploadIdCheck = (c: AdminIdCheck) => {
-    setReasonModal({
-      kicker: 'ID check',
-      title: `Ask ${c.name} to send their ID again`,
-      body: 'They see this reason and send all the photos again.',
-      reasons: ID_REUPLOAD_REASONS,
-      okLabel: 'Ask to re-upload',
-      withNote: true,
-      noteRequiredFor: ['other'],
-      cancelLabel: 'Cancel',
-      notePlaceholder: 'e.g. Retake the back photo in good light.',
-      onSubmit: async (reasonId, note) => {
-        const picked = ID_REUPLOAD_REASONS.find((r) => r.id === reasonId);
-        const text =
-          reasonId === 'other' ? note || '' : [picked?.label || '', note].filter(Boolean).join(' ');
-        try {
-          setBusyKey(`idc-${c.userId}`);
-          await mockApi.reviewIdCheck(c.userId, 'reupload', text.slice(0, 300));
-          toast(`${c.name} was asked to send their ID again.`);
-        } catch (err) {
-          toast((err as AppError)?.message || 'Could not send the request.', true);
-        } finally {
-          setBusyKey(null);
-          await refreshIdChecks();
-        }
-      },
-    });
-  };
 
   const handleReviewVerification = (p: AdminProviderRow, outcome: 'approve' | 'decline') => {
     setConfirmModal({
@@ -1058,22 +1017,22 @@ export const AdminWorkspace: React.FC = () => {
 
   const noticeItems = useMemo((): WorkspaceNoticeItem[] => {
     const items: WorkspaceNoticeItem[] = [];
-    idChecks.forEach((c) => {
+    idPreview.forEach((c) => {
       items.push({
         id: `idc-${c.userId}`,
         icon: 'shield',
         title: `ID check · ${c.name}`,
         detail: c.resubmitted ? 'Sent again for review' : 'New runner waiting for approval',
-        onSelect: () => navigate('/admin/verification'),
+        onSelect: () => navigate('/admin/verification#ids'),
       });
     });
     pendingVerifications.forEach((p) => {
       items.push({
         id: `ver-${p.id}`,
         icon: 'shield',
-        title: `Verification · ${p.name}`,
+        title: `Express request · ${p.name}`,
         detail: `${p.service} · ${p.area}`,
-        onSelect: () => navigate('/admin/verification'),
+        onSelect: () => navigate('/admin/verification#express'),
       });
     });
     providerRows
@@ -1106,7 +1065,7 @@ export const AdminWorkspace: React.FC = () => {
       });
     });
     return items.slice(0, 8);
-  }, [idChecks, pendingVerifications, providerRows, openReports, openSupportTickets, navigate]);
+  }, [idPreview, pendingVerifications, providerRows, openReports, openSupportTickets, navigate]);
 
   const parentNav =
     routeInfo.route === 'errand'
@@ -1160,7 +1119,7 @@ export const AdminWorkspace: React.FC = () => {
       label: 'Verification',
       short: 'Verify',
       icon: 'check',
-      count: idChecks.length + pendingVerifications.length,
+      count: idWaiting + pendingVerifications.length,
     },
     {
       id: 'finance',
@@ -1280,17 +1239,18 @@ export const AdminWorkspace: React.FC = () => {
         onClick: () => void;
       }> = [];
 
-      if (idChecks.length) {
+      if (idWaiting) {
+        const shown = idPreview.slice(0, 3).map((c) => c.name);
         triage.push({
           id: 'tri-idc',
           tone: 'warn',
           icon: 'shield',
           priority: 'Attention',
-          title: `${idChecks.length} new runner ID${idChecks.length === 1 ? '' : 's'} to check`,
-          detail: idChecks.map((c) => c.name).join(' · '),
-          age: timeAgo(idChecks[0].submittedAt),
+          title: `${idWaiting} new runner ID${idWaiting === 1 ? '' : 's'} to check`,
+          detail: shown.join(' · ') + (idWaiting > shown.length ? ` · and ${idWaiting - shown.length} more` : ''),
+          age: timeAgo(idQueue?.oldestSubmittedAt),
           action: 'Open queue',
-          onClick: () => navigate('/admin/verification'),
+          onClick: () => navigate('/admin/verification#ids'),
         });
       }
 
@@ -1305,11 +1265,13 @@ export const AdminWorkspace: React.FC = () => {
           tone: 'warn',
           icon: 'shield',
           priority: 'Attention',
-          title: `${pendingVerifications.length} verification application${pendingVerifications.length === 1 ? '' : 's'} waiting`,
-          detail: pendingVerifications.map((p) => p.name).join(' · '),
+          title: `${pendingVerifications.length} Express request${pendingVerifications.length === 1 ? '' : 's'} waiting`,
+          detail:
+            pendingVerifications.slice(0, 3).map((p) => p.name).join(' · ') +
+            (pendingVerifications.length > 3 ? ` · and ${pendingVerifications.length - 3} more` : ''),
           age: oldestVerifIso ? timeAgo(oldestVerifIso) : 'waiting',
           action: 'Open queue',
-          onClick: () => navigate('/admin/verification'),
+          onClick: () => navigate('/admin/verification#express'),
         });
       }
 
@@ -2718,200 +2680,22 @@ export const AdminWorkspace: React.FC = () => {
 
     /* ==================== 6. VERIFICATION QUEUE ==================== */
     if (routeInfo.route === 'verification') {
-      const verifiedTotal = providerRows.filter((p) => p.verified).length;
-      const oldestVerifIso =
-        pendingVerifications
-          .map((p) => p.verificationSubmittedAt)
-          .filter((x): x is string => Boolean(x))
-          .sort((a, b) => Date.parse(a) - Date.parse(b))[0] || null;
       return (
-        <>
-          <div className="page-head">
-            <div>
-              <div className="eyebrow">Trust &amp; safety</div>
-              <h1 className="page-title" tabIndex={-1} id="page-h">
-                Verification
-              </h1>
-              <p className="masthead-sub">
-                Check new runners' IDs, then review Express requests.
-              </p>
-            </div>
-            <button
-              type="button"
-              className="btn"
-              onClick={() =>
-                setConfirmModal({
-                  title: 'Express approval checklist',
-                  body: 'Approve only when the provider listing, Kenyan phone number, and track record are reliable for urgent Express dispatch (15-minute reply). Runners with 2 or more active strikes stay without Express until the date shown, even if approved.',
-                  infoOnly: true,
-                })
-              }
-            >
-              <Icon name="shield" />
-              Review policy
-            </button>
-          </div>
-
-          <div
-            className="kpi-strip"
-            style={{ marginBottom: 16 }}
-            role="group"
-            aria-label="Verification summary"
-          >
-            <div data-w="">
-              <section className="card kpi-card">
-                <div className="kpi-head">
-                  <span className="kpi-label">Awaiting review</span>
-                  <span className="kpi-icon">
-                    <Icon name="clock" />
-                  </span>
-                </div>
-                <div className="kpi-value"><CountUp text={String(pendingVerifications.length)} /></div>
-                <div className="kpi-foot">
-                  <span className="kpi-note">
-                    {pendingVerifications.length
-                      ? oldestVerifIso
-                        ? `Oldest ${timeAgo(oldestVerifIso)}`
-                        : 'Awaiting admin check'
-                      : 'Queue clear'}
-                  </span>
-                </div>
-              </section>
-            </div>
-            <div data-w="">
-              <section className="card kpi-card">
-                <div className="kpi-head">
-                  <span className="kpi-label">Admin approved</span>
-                  <span className="kpi-icon">
-                    <Icon name="shield" />
-                  </span>
-                </div>
-                <div className="kpi-value"><CountUp text={String(verifiedTotal)} /></div>
-                <div className="kpi-foot">
-                  <span className="kpi-note">of {providerRows.length} in the book</span>
-                </div>
-              </section>
-            </div>
-            <div data-w="">
-              <section className="card kpi-card">
-                <div className="kpi-head">
-                  <span className="kpi-label">Express eligible</span>
-                  <span className="kpi-icon">
-                    <Icon name="bolt" />
-                  </span>
-                </div>
-                <div className="kpi-value"><CountUp text={String(providerRows.filter((p) => p.expressEligible).length)} /></div>
-                <div className="kpi-foot">
-                  <span className="kpi-note">4.0★+ merit or admin approved</span>
-                </div>
-              </section>
-            </div>
-            <div data-w="">
-              <section className="card kpi-card">
-                <div className="kpi-head">
-                  <span className="kpi-label">Open reports</span>
-                  <span className="kpi-icon">
-                    <Icon name="alert" />
-                  </span>
-                </div>
-                <div className="kpi-value"><CountUp text={String(openReports.length)} /></div>
-                <div className="kpi-foot">
-                  <span className="kpi-note">2+ strikes turn Express off</span>
-                </div>
-              </section>
-            </div>
-          </div>
-
-          <AdminIdChecks
-            checks={idChecks}
-            busyKey={busyKey}
-            onApprove={handleApproveIdCheck}
-            onReupload={handleReuploadIdCheck}
-            onPhotosExpired={refreshIdChecks}
-          />
-
-          <section className="card" aria-labelledby="h-queue">
-            <div className="card-head">
-              <div>
-                <h2 id="h-queue">Verification queue</h2>
-                <p className="sub">Approve or decline pending Express requests</p>
-              </div>
-              <span className="count">{pendingVerifications.length}</span>
-            </div>
-
-            {pendingVerifications.length > 0 ? (
-              pendingVerifications.map((p) => (
-                <div key={p.id} className="verify-row">
-                  <div className="desk-person">
-                    <span className="request-avatar" aria-hidden="true">
-                      <AvatarContent name={p.name} avatarUrl={p.avatarUrl} />
-                    </span>
-                    <div>
-                      <strong>{p.name}</strong>
-                      <p>
-                        {p.service} · {p.area}
-                      </p>
-                      <p className="num">{p.phone || p.email}</p>
-                    </div>
-                  </div>
-                  <div className="verify-meta">
-                    <p>
-                      Submitted {timeAgo(p.verificationSubmittedAt)} · {p.completed} completed errands ·{' '}
-                      {p.ratingCount ? `${p.rating.toFixed(1)}★` : 'Unrated'}
-                    </p>
-                  </div>
-                  <div className="desk-actions">
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() => navigate(`/admin/providers/${p.id}`)}
-                    >
-                      Profile
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost-danger"
-                      disabled={busyKey === `ver-${p.id}`}
-                      onClick={() => handleReviewVerification(p, 'decline')}
-                    >
-                      Reject
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      disabled={busyKey === `ver-${p.id}`}
-                      onClick={() => handleReviewVerification(p, 'approve')}
-                    >
-                      Approve
-                    </button>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="page-empty">
-                <div className="state">
-                  <span className="state-icon">
-                    <Icon name="check" />
-                  </span>
-                  <div>
-                    <strong>The queue is clear</strong>
-                    <p>Every applicant has been reviewed. New requests will appear here.</p>
-                  </div>
-                </div>
-              </div>
-            )}
-          </section>
-
-          <div className="info-card" style={{ marginTop: 16 }}>
-            <h3>
-              <Icon name="info" />
-              Review standard
-            </h3>
-            <p>
-              Approve to grant Express dispatch manually. Providers also earn Express automatically once they reach a 4.0★+ average across 5+ rated errands, as long as they have fewer than 2 active strikes.
-            </p>
-          </div>
-        </>
+        <AdminVerification
+          idWaiting={idWaiting}
+          expressPending={pendingVerifications}
+          expressEligibleCount={providerRows.filter((p) => p.expressEligible).length}
+          openReportsCount={openReports.length}
+          busyKey={busyKey}
+          refreshKey={idRefreshKey}
+          onReviewExpress={(row, outcome) => {
+            const p = pendingVerifications.find((x) => x.id === row.id);
+            if (p) handleReviewVerification(p, outcome);
+          }}
+          onShowPolicy={(title, body) => setConfirmModal({ title, body, infoOnly: true })}
+          onIdQueueChanged={refreshIdQueue}
+          onError={(message) => toast(message, true)}
+        />
       );
     }
 

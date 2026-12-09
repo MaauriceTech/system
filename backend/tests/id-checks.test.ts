@@ -133,6 +133,8 @@ describe('Runner ID check', () => {
     const runner = await seed('provider', 'idnew2', 'none');
     const list = await request(app).get('/api/admin/id-checks').set('Authorization', `Bearer ${runner}`);
     expect(list.status).toBe(403);
+    const one = await request(app).get(`/api/admin/id-checks/${runner}`).set('Authorization', `Bearer ${runner}`);
+    expect(one.status).toBe(403);
     const review = await request(app)
       .post(`/api/admin/id-checks/${runner}/review`)
       .set('Authorization', `Bearer ${runner}`)
@@ -212,9 +214,17 @@ describe('Runner ID check', () => {
     expect(save1.status).toBe(403);
     expect(save1.body.error.message).toMatch(/still being checked/);
 
-    const list = await request(app).get('/api/admin/id-checks').set('Authorization', `Bearer ${adminId}`);
+    const list = await request(app).get('/api/admin/id-checks?q=idflow').set('Authorization', `Bearer ${adminId}`);
     expect(list.status).toBe(200);
-    const mine = list.body.find((r: { userId: string }) => r.userId === runner);
+    const row = list.body.items.find((r: { userId: string }) => r.userId === runner);
+    // The list is light and private: last 4 digits only, no photos.
+    expect(row).toMatchObject({ name: 'Name idflow', idType: 'national_id', idLast4: '5678', resubmitted: false, sameNumber: false });
+    expect(row.idNumber).toBeUndefined();
+    expect(row.photos).toBeUndefined();
+    // Opening one runner gives the full number and short-lived photo links.
+    const detail = await request(app).get(`/api/admin/id-checks/${runner}`).set('Authorization', `Bearer ${adminId}`);
+    expect(detail.status).toBe(200);
+    const mine = detail.body;
     expect(mine).toMatchObject({ name: 'Name idflow', idType: 'national_id', idNumber: '32145678', resubmitted: false });
     expect(mine.photos.front).toMatch(/^https:\/\/signed\.test\//);
     expect(mine.photos.back).toBeTruthy();
@@ -256,8 +266,8 @@ describe('Runner ID check', () => {
     expect(resend.status).toBe(201);
     expect(resend.body).toMatchObject({ status: 'pending', reason: null });
     expect(firstPaths.some((p) => store.files.has(p))).toBe(false);
-    const list2 = await request(app).get('/api/admin/id-checks').set('Authorization', `Bearer ${adminId}`);
-    const second = list2.body.find((r: { userId: string }) => r.userId === runner);
+    const list2 = await request(app).get('/api/admin/id-checks?q=idflow').set('Authorization', `Bearer ${adminId}`);
+    const second = list2.body.items.find((r: { userId: string }) => r.userId === runner);
     expect(second).toMatchObject({ resubmitted: true, previousReason: expect.stringMatching(/blurry/) });
 
     const approve = await request(app)
@@ -266,6 +276,10 @@ describe('Runner ID check', () => {
       .send({ decision: 'approve' });
     expect(approve.status).toBe(200);
     expect(approve.body).toMatchObject({ status: 'approved', reason: null });
+
+    // Once decided, the runner can no longer be opened for review.
+    const gone = await request(app).get(`/api/admin/id-checks/${runner}`).set('Authorization', `Bearer ${adminId}`);
+    expect(gone.status).toBe(409);
 
     const approvedNote = await pool.query(
       "select message from public.notifications where user_id = $1 and kind = 'id_check_approved'",
@@ -289,9 +303,21 @@ describe('Runner ID check', () => {
     const b = await seed('provider', 'iddupb', 'none');
     expect((await sendId(a, { idNumber: '11223344' })).status).toBe(201);
     expect((await sendId(b, { idNumber: '11223344' })).status).toBe(201);
-    const list = await request(app).get('/api/admin/id-checks').set('Authorization', `Bearer ${adminId}`);
-    const rowB = list.body.find((r: { userId: string }) => r.userId === b);
-    expect(rowB.sameNumberOn).toEqual([{ userId: a, name: 'Name iddupa' }]);
+    const list = await request(app).get('/api/admin/id-checks?q=iddup').set('Authorization', `Bearer ${adminId}`);
+    const rowB = list.body.items.find((r: { userId: string }) => r.userId === b);
+    expect(rowB.sameNumber).toBe(true);
+    const detailB = await request(app).get(`/api/admin/id-checks/${b}`).set('Authorization', `Bearer ${adminId}`);
+    expect(detailB.body.sameNumberOn).toEqual([{ userId: a, name: 'Name iddupa' }]);
+    // The "Same ID number" filter finds both.
+    const flagged = await request(app).get('/api/admin/id-checks?filter=flag&q=iddup').set('Authorization', `Bearer ${adminId}`);
+    expect(flagged.body.items.map((r: { userId: string }) => r.userId).sort()).toEqual([a, b].sort());
+
+    const missingDetail = await request(app)
+      .get('/api/admin/id-checks/00000000-0000-4000-8000-000000000999')
+      .set('Authorization', `Bearer ${adminId}`);
+    expect(missingDetail.status).toBe(404);
+    const badDetail = await request(app).get('/api/admin/id-checks/nope').set('Authorization', `Bearer ${adminId}`);
+    expect(badDetail.status).toBe(404);
 
     const missing = await request(app)
       .post('/api/admin/id-checks/00000000-0000-4000-8000-000000000999/review')
@@ -303,6 +329,117 @@ describe('Runner ID check', () => {
       .set('Authorization', `Bearer ${adminId}`)
       .send({ decision: 'approve' });
     expect(bad.status).toBe(404);
+  });
+
+  it('queue: 20 per page, oldest first, filters, search (name, phone, ID number) and counts', async () => {
+    const q = (qs: string) => request(app).get(`/api/admin/id-checks?${qs}`).set('Authorization', `Bearer ${adminId}`);
+    const before = (await q('pageSize=1')).body;
+
+    // 23 runners send an ID; spread their send times over the last 3 days.
+    const ids: string[] = [];
+    for (let i = 0; i < 23; i++) {
+      const r = await seed('provider', `idq${String(i).padStart(2, '0')}`, 'none');
+      ids.push(r);
+      expect((await sendId(r, { idNumber: String(40000000 + i) })).status).toBe(201);
+      await pool.query(`update public.provider_id_checks set submitted_at = now() - ($2 || ' hours')::interval where user_id = $1`, [
+        r,
+        String(70 - i * 3), // idq00 is the oldest (70 h), idq22 the newest (4 h)
+      ]);
+    }
+    await pool.query(`update public.users set phone = '+254711222333' where id = $1`, [ids[5]]);
+    // One was sent back before and sent again.
+    await pool.query(`update public.provider_id_checks set reason = 'Part of the ID is cut off.' where user_id = $1`, [ids[7]]);
+
+    const p1 = (await q('q=idq')).body;
+    expect(p1.pageSize).toBe(20);
+    expect(p1.total).toBe(23);
+    expect(p1.items).toHaveLength(20);
+    expect(p1.items[0].name).toBe('Name idq00'); // oldest first
+    expect(p1.items[19].name).toBe('Name idq19');
+    const p2 = (await q('q=idq&page=2')).body;
+    expect(p2.items.map((r: { name: string }) => r.name)).toEqual(['Name idq20', 'Name idq21', 'Name idq22']);
+    const p3 = (await q('q=idq&page=3')).body;
+    expect(p3).toMatchObject({ total: 23, items: [] });
+
+    const newest = (await q('q=idq&sort=new&pageSize=2')).body;
+    expect(newest.items.map((r: { name: string }) => r.name)).toEqual(['Name idq22', 'Name idq21']);
+
+    // Waiting over 24 h: sent 70..25 h ago -> idq00..idq15 (16 runners).
+    expect((await q('q=idq&filter=old&pageSize=50')).body.total).toBe(16);
+    const again = (await q('q=idq&filter=again')).body;
+    expect(again.items.map((r: { userId: string }) => r.userId)).toEqual([ids[7]]);
+    expect(again.items[0]).toMatchObject({ resubmitted: true, previousReason: 'Part of the ID is cut off.' });
+
+    // Search by phone (local 07.. form finds +2547..), by ID number, and by name.
+    expect((await q('q=0711222333')).body.items.map((r: { userId: string }) => r.userId)).toEqual([ids[5]]);
+    expect((await q('q=4000 0012')).body.items.map((r: { userId: string }) => r.userId)).toEqual([ids[12]]);
+    expect((await q('q=NAME%20IDQ03')).body.items.map((r: { userId: string }) => r.userId)).toEqual([ids[3]]);
+    // Wildcards in the search are taken literally.
+    expect((await q('q=%25')).body.total).toBe(0);
+    expect((await q('q=idq_0')).body.total).toBe(0);
+
+    // Counts cover the whole queue and ignore the search.
+    const now = (await q('q=nothing-matches')).body;
+    expect(now.total).toBe(0);
+    expect(now.counts.all).toBe(before.counts.all + 23);
+    expect(now.counts.old).toBe(before.counts.old + 16);
+    expect(now.counts.again).toBe(before.counts.again + 1);
+    expect(Date.parse(now.oldestSubmittedAt)).toBeLessThanOrEqual(Date.now() - 69 * 3600_000);
+
+    // Reviewing one adds to "reviewed today" and removes it from the queue.
+    const ok = await request(app)
+      .post(`/api/admin/id-checks/${ids[0]}/review`)
+      .set('Authorization', `Bearer ${adminId}`)
+      .send({ decision: 'approve' });
+    expect(ok.status).toBe(200);
+    const after = (await q('q=idq')).body;
+    expect(after.total).toBe(22);
+    expect(after.items[0].name).toBe('Name idq01');
+    expect(after.reviewedToday).toBe(now.reviewedToday + 1);
+
+    // Bad paging input is refused.
+    expect((await q('pageSize=500')).status).toBe(400);
+    expect((await q('page=0')).status).toBe(400);
+    expect((await q('filter=weird')).status).toBe(400);
+  });
+
+  it('"Grace is reviewing this": opening a runner claims it for 2 minutes; others see who', async () => {
+    const admin2 = await seed('admin', 'idadmin2');
+    await pool.query(`update public.users set name = 'Grace Wanjiru' where id = $1`, [admin2]);
+    const runner = await seed('provider', 'idclaim', 'none');
+    expect((await sendId(runner, { idNumber: '55500011' })).status).toBe(201);
+    const list = (who: string) =>
+      request(app).get('/api/admin/id-checks?q=idclaim').set('Authorization', `Bearer ${who}`);
+
+    // Grace opens it.
+    const g = await request(app).get(`/api/admin/id-checks/${runner}`).set('Authorization', `Bearer ${admin2}`);
+    expect(g.body.reviewingBy).toBeNull();
+    // The other admin sees "Grace Wanjiru" in the list and in the panel; Grace does not see herself.
+    expect((await list(adminId)).body.items[0].reviewingBy).toBe('Grace Wanjiru');
+    expect((await list(admin2)).body.items[0].reviewingBy).toBeNull();
+    const other = await request(app).get(`/api/admin/id-checks/${runner}`).set('Authorization', `Bearer ${adminId}`);
+    expect(other.body.reviewingBy).toBe('Grace Wanjiru');
+
+    // A claim older than 2 minutes has run out; the next admin to open it takes it over.
+    await pool.query(`update public.provider_id_checks set reviewing_at = now() - interval '3 minutes' where user_id = $1`, [runner]);
+    expect((await list(adminId)).body.items[0].reviewingBy).toBeNull();
+    await request(app).get(`/api/admin/id-checks/${runner}`).set('Authorization', `Bearer ${adminId}`);
+    expect((await list(admin2)).body.items[0].reviewingBy).toBe('Name idadm');
+
+    // Closing the panel lets it go (only your own claim).
+    expect((await request(app).delete(`/api/admin/id-checks/${runner}/claim`).set('Authorization', `Bearer ${admin2}`)).status).toBe(204);
+    expect((await list(admin2)).body.items[0].reviewingBy).toBe('Name idadm');
+    await request(app).delete(`/api/admin/id-checks/${runner}/claim`).set('Authorization', `Bearer ${adminId}`);
+    expect((await list(admin2)).body.items[0].reviewingBy).toBeNull();
+
+    // A decision clears any claim.
+    await request(app).get(`/api/admin/id-checks/${runner}`).set('Authorization', `Bearer ${admin2}`);
+    await request(app)
+      .post(`/api/admin/id-checks/${runner}/review`)
+      .set('Authorization', `Bearer ${adminId}`)
+      .send({ decision: 'reupload', reason: 'The selfie is too dark.' });
+    const row = await pool.query(`select reviewing_by from public.provider_id_checks where user_id = $1`, [runner]);
+    expect(row.rows[0].reviewing_by).toBeNull();
   });
 
   it('two sends at the same moment: exactly one wins', async () => {

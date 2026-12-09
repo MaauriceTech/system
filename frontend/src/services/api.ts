@@ -31,6 +31,8 @@ import {
   User,
   UserStatus,
   AdminIdCheck,
+  AdminIdCheckPage,
+  IdQueueQuery,
   IdCheckStatus,
   IdCheckSubmission,
   MyIdCheck,
@@ -1483,13 +1485,15 @@ const testApi = {
     return { status: 'pending', idType: rec.idType, reason: null, submittedAt: now, reviewedAt: null };
   },
 
-  async listIdChecks(): Promise<AdminIdCheck[]> {
+  async listIdChecks(query: IdQueueQuery = {}): Promise<AdminIdCheckPage> {
     const store = useAppStore.getState();
     if (store.currentSession?.user.role !== 'admin') throw createError('FORBIDDEN', 'Only admins can review IDs.');
+    const pageSize = Math.min(Math.max(query.pageSize ?? 20, 1), 50);
+    const page = Math.max(query.page ?? 1, 1);
     const all = Object.entries(store.idChecks || {});
-    return all
+    const now = Date.now();
+    const rows = all
       .filter(([, r]) => r.status === 'pending')
-      .sort(([, a], [, b]) => Date.parse(a.submittedAt || '') - Date.parse(b.submittedAt || ''))
       .map(([userId, r]) => {
         const u = store.users.find((x) => x.id === userId);
         return {
@@ -1497,20 +1501,87 @@ const testApi = {
           name: u?.name || 'Runner',
           email: u?.email || '',
           phone: u?.phone || null,
-          idType: r.idType || 'national_id',
+          idType: r.idType || ('national_id' as const),
           idNumber: r.idNumber || '',
+          idLast4: (r.idNumber || '').slice(-4),
           submittedAt: r.submittedAt || '',
           resubmitted: Boolean(r.reason),
           previousReason: r.reason,
-          photos: r.photos,
-          sameNumberOn: all
-            .filter(([id, o]) => id !== userId && o.idNumber && o.idNumber === r.idNumber && o.idType === r.idType)
-            .map(([id]) => ({ userId: id, name: store.users.find((x) => x.id === id)?.name || 'Runner' })),
+          sameNumber: all.some(([id, o]) => id !== userId && o.idNumber && o.idNumber === r.idNumber && o.idType === r.idType),
+          reviewingBy: null,
         };
       });
+    const isOld = (r: { submittedAt: string }) => now - Date.parse(r.submittedAt) > 24 * 3600_000;
+    const counts = {
+      all: rows.length,
+      old: rows.filter(isOld).length,
+      again: rows.filter((r) => r.resubmitted).length,
+      flag: rows.filter((r) => r.sameNumber).length,
+    };
+    const q = (query.q || '').trim().toLowerCase();
+    const qDigits = /^[+\d\s()-]+$/.test(q) ? q.replace(/\D/g, '').replace(/^0/, '254') : '';
+    const qId = normalizeIdNumber(q);
+    const f = query.filter || 'all';
+    const matched = rows
+      .filter((r) => (f === 'old' ? isOld(r) : f === 'again' ? r.resubmitted : f === 'flag' ? r.sameNumber : true))
+      .filter(
+        (r) =>
+          !q ||
+          r.name.toLowerCase().includes(q) ||
+          r.email.toLowerCase().includes(q) ||
+          (qId && r.idNumber.includes(qId)) ||
+          (qDigits.length >= 4 && (r.phone || '').replace(/\D/g, '').replace(/^0/, '254').includes(qDigits)),
+      )
+      .sort((a, b) => (query.sort === 'new' ? -1 : 1) * (Date.parse(a.submittedAt) - Date.parse(b.submittedAt)));
+    const today = new Date().toDateString();
+    return {
+      items: matched.slice((page - 1) * pageSize, page * pageSize).map(({ idNumber: _n, ...row }) => row),
+      total: matched.length,
+      page,
+      pageSize,
+      counts,
+      reviewedToday: all.filter(([, r]) => r.status !== 'pending' && r.reviewedAt && new Date(r.reviewedAt).toDateString() === today)
+        .length,
+      oldestSubmittedAt: rows.map((r) => r.submittedAt).sort()[0] || null,
+    };
   },
 
-  async reviewIdCheck(userId: string, decision: 'approve' | 'reupload', reason?: string): Promise<MyIdCheck> {
+  async getIdCheck(userId: string): Promise<AdminIdCheck> {
+    const store = useAppStore.getState();
+    if (store.currentSession?.user.role !== 'admin') throw createError('FORBIDDEN', 'Only admins can review IDs.');
+    const all = Object.entries(store.idChecks || {});
+    const r = store.idChecks?.[userId];
+    if (!r) throw createError('NOT_FOUND', 'ID check not found.');
+    if (r.status !== 'pending') throw createError('INVALID_TRANSITION', 'This ID is no longer waiting for review.');
+    const u = store.users.find((x) => x.id === userId);
+    return {
+      userId,
+      name: u?.name || 'Runner',
+      email: u?.email || '',
+      phone: u?.phone || null,
+      idType: r.idType || 'national_id',
+      idNumber: r.idNumber || '',
+      submittedAt: r.submittedAt || '',
+      resubmitted: Boolean(r.reason),
+      previousReason: r.reason,
+      photos: r.photos,
+      sameNumberOn: all
+        .filter(([id, o]) => id !== userId && o.idNumber && o.idNumber === r.idNumber && o.idType === r.idType)
+        .map(([id]) => ({ userId: id, name: store.users.find((x) => x.id === id)?.name || 'Runner' })),
+      reviewingBy: null,
+    };
+  },
+
+  async releaseIdCheck(_userId: string): Promise<void> {
+    // Only one admin in the test store; nothing to release.
+  },
+
+  async reviewIdCheck(
+    userId: string,
+    decision: 'approve' | 'reupload',
+    reason?: string,
+    _opts: { keepalive?: boolean } = {},
+  ): Promise<MyIdCheck> {
     const store = useAppStore.getState();
     if (store.currentSession?.user.role !== 'admin') throw createError('FORBIDDEN', 'Only admins can review IDs.');
     const rec = store.idChecks?.[userId];
@@ -2841,14 +2912,36 @@ const liveApi = {
     return res;
   },
 
-  async listIdChecks(): Promise<AdminIdCheck[]> {
-    return request<AdminIdCheck[]>('/admin/id-checks');
+  async listIdChecks(query: IdQueueQuery = {}): Promise<AdminIdCheckPage> {
+    const qs = new URLSearchParams();
+    if (query.page && query.page > 1) qs.set('page', String(query.page));
+    if (query.pageSize) qs.set('pageSize', String(query.pageSize));
+    if (query.q?.trim()) qs.set('q', query.q.trim());
+    if (query.filter && query.filter !== 'all') qs.set('filter', query.filter);
+    if (query.sort && query.sort !== 'old') qs.set('sort', query.sort);
+    const tail = qs.toString();
+    return request<AdminIdCheckPage>(`/admin/id-checks${tail ? `?${tail}` : ''}`);
   },
 
-  async reviewIdCheck(userId: string, decision: 'approve' | 'reupload', reason?: string): Promise<MyIdCheck> {
+  async getIdCheck(userId: string): Promise<AdminIdCheck> {
+    return request<AdminIdCheck>(`/admin/id-checks/${encodeURIComponent(userId)}`);
+  },
+
+  /** Let other admins take this runner (closing the panel). Fire-and-forget; also used on page unload. */
+  async releaseIdCheck(userId: string): Promise<void> {
+    await request<void>(`/admin/id-checks/${encodeURIComponent(userId)}/claim`, { method: 'DELETE', keepalive: true });
+  },
+
+  async reviewIdCheck(
+    userId: string,
+    decision: 'approve' | 'reupload',
+    reason?: string,
+    opts: { keepalive?: boolean } = {},
+  ): Promise<MyIdCheck> {
     return request<MyIdCheck>(`/admin/id-checks/${encodeURIComponent(userId)}/review`, {
       method: 'POST',
       body: JSON.stringify({ decision, reason: reason?.trim() || null }),
+      keepalive: opts.keepalive,
     });
   },
 

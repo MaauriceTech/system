@@ -78,6 +78,8 @@ export interface AdminIdCheckResponse {
   photos: { front: string | null; back: string | null; selfie: string | null };
   /** Other accounts that sent the same ID number (a warning sign for the admin). */
   sameNumberOn: { userId: string; name: string }[];
+  /** Another admin opened this runner in the last 2 minutes. */
+  reviewingBy?: string | null;
 }
 
 export interface UploadedIdFile {
@@ -304,6 +306,8 @@ export async function submitIdCheck(
              back_path = excluded.back_path,
              selfie_path = excluded.selfie_path,
              submitted_at = excluded.submitted_at,
+             reviewing_by = null,
+             reviewing_at = null,
              updated_at = excluded.updated_at
          where public.provider_id_checks.status = 'reupload'
          returning *`,
@@ -345,51 +349,256 @@ export async function submitIdCheck(
   return mapMine(saved);
 }
 
-/** GET /api/admin/id-checks: IDs waiting for review, oldest first, with short-lived photo links. */
-export async function listPendingIdChecks(
+/** One row of the admin queue (no photos and only the last 4 ID digits, to keep the list light and private). */
+export interface AdminIdCheckRow {
+  userId: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  idType: IdType;
+  idLast4: string;
+  submittedAt: string;
+  resubmitted: boolean;
+  previousReason: string | null;
+  /** Another account sent the same ID number. */
+  sameNumber: boolean;
+  /** Another admin has this runner open right now. */
+  reviewingBy: string | null;
+}
+
+export interface AdminIdCheckPage {
+  items: AdminIdCheckRow[];
+  /** Rows matching the current filter and search. */
+  total: number;
+  page: number;
+  pageSize: number;
+  /** Whole queue, ignoring filter and search. */
+  counts: { all: number; old: number; again: number; flag: number };
+  reviewedToday: number;
+  oldestSubmittedAt: string | null;
+}
+
+export const ID_QUEUE_PAGE_MAX = 50;
+/** An admin's "I'm looking at this" claim lasts this long unless refreshed. */
+export const ID_REVIEW_CLAIM_MS = 2 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const listQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(100000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(ID_QUEUE_PAGE_MAX).default(20),
+  q: z.string().trim().max(80, 'Keep the search under 80 characters.').default(''),
+  filter: z.enum(['all', 'old', 'again', 'flag']).default('all'),
+  sort: z.enum(['old', 'new']).default('old'),
+});
+
+const likeEscape = (v: string) => v.replace(/[\\%_]/g, (m) => `\\${m}`);
+
+function activeClaimBy(
+  row: { reviewing_by: string | null; reviewing_at: Date | string | null; reviewing_name: string | null },
+  callerId: string,
+  now: Date,
+): string | null {
+  if (!row.reviewing_by || row.reviewing_by === callerId || !row.reviewing_at) return null;
+  const at = new Date(row.reviewing_at).getTime();
+  return now.getTime() - at < ID_REVIEW_CLAIM_MS ? row.reviewing_name || 'Another admin' : null;
+}
+
+/** Pending checks with the runner and a "same ID number elsewhere" flag. */
+const QUEUE_BASE = `
+  select c.user_id, c.id_type, c.id_number, c.reason, c.submitted_at, u.name, u.email, u.phone,
+         c.reviewing_by, c.reviewing_at, ru.name as reviewing_name,
+         exists (
+           select 1 from public.provider_id_checks o
+            where o.user_id <> c.user_id and o.legacy = false
+              and o.id_type = c.id_type and o.id_number = c.id_number
+         ) as same_number
+    from public.provider_id_checks c
+    join public.users u on u.id = c.user_id
+    left join public.users ru on ru.id = c.reviewing_by
+   where c.status = 'pending'`;
+
+/**
+ * GET /api/admin/id-checks?page&pageSize&q&filter&sort
+ * One page of the ID queue (oldest first by default), plus counts for the filter chips and summary boxes.
+ */
+export async function listIdCheckQueue(
   pool: pg.Pool,
   caller: AuthUser,
-  storage: IdDocStorageAdapter,
-): Promise<AdminIdCheckResponse[]> {
+  rawQuery: unknown,
+): Promise<AdminIdCheckPage> {
   if (caller.role !== 'admin') {
     throw new AppError('FORBIDDEN', 'Only admins can review IDs.');
   }
+  const query = parseInput(listQuerySchema, rawQuery ?? {});
+  const now = clock.now();
+  const oldBefore = new Date(now.getTime() - DAY_MS).toISOString();
+
+  // Search: name, email, phone (0712... also finds +254712...) or ID number.
+  const q = query.q;
+  const text = q ? `%${likeEscape(q)}%` : '';
+  const idNum = q ? `%${likeEscape(q.replace(/[\s-]/g, '').toUpperCase())}%` : '';
+  // Phone search only when the text looks like a phone number (digits, spaces, +, -, brackets).
+  const digits = /^[+\d\s()-]+$/.test(q) ? q.replace(/\D/g, '') : '';
+  const phone = digits.length >= 4 ? `%${digits.startsWith('0') ? `254${digits.slice(1)}` : digits}%` : '';
+
+  const where = `
+    where ($1 = 'all'
+           or ($1 = 'old' and b.submitted_at < $2::timestamptz)
+           or ($1 = 'again' and coalesce(b.reason, '') <> '')
+           or ($1 = 'flag' and b.same_number))
+      and ($3 = '' or b.name ilike $3 or b.email ilike $3
+           or b.id_number like $4
+           or ($5 <> '' and regexp_replace(coalesce(b.phone, ''), '\\D', '', 'g') like $5))`;
+  const params = [query.filter, oldBefore, text, idNum || '', phone];
+
+  const [countsRes, totalRes, itemsRes] = await Promise.all([
+    pool.query<{ all: number; old: number; again: number; flag: number; oldest: Date | string | null; reviewed_today: number }>(
+      `with b as (${QUEUE_BASE})
+       select count(*)::int as all,
+              count(*) filter (where b.submitted_at < $1::timestamptz)::int as old,
+              count(*) filter (where coalesce(b.reason, '') <> '')::int as again,
+              count(*) filter (where b.same_number)::int as flag,
+              min(b.submitted_at) as oldest,
+              (select count(*)::int from public.provider_id_checks r
+                where r.legacy = false and r.status <> 'pending'
+                  and r.reviewed_at >= (date_trunc('day', $2::timestamptz at time zone 'Africa/Nairobi')
+                                        at time zone 'Africa/Nairobi')) as reviewed_today
+         from b`,
+      [oldBefore, now.toISOString()],
+    ),
+    pool.query<{ n: number }>(`with b as (${QUEUE_BASE}) select count(*)::int as n from b ${where}`, params),
+    pool.query<{
+      user_id: string;
+      id_type: IdType;
+      id_number: string;
+      reason: string | null;
+      submitted_at: Date | string;
+      name: string;
+      email: string;
+      phone: string | null;
+      same_number: boolean;
+      reviewing_by: string | null;
+      reviewing_at: Date | string | null;
+      reviewing_name: string | null;
+    }>(
+      `with b as (${QUEUE_BASE})
+       select b.* from b ${where}
+        order by case when $6 = 'new' then -extract(epoch from b.submitted_at)
+                      else extract(epoch from b.submitted_at) end,
+                 b.user_id
+        limit $7 offset $8`,
+      [...params, query.sort, query.pageSize, (query.page - 1) * query.pageSize],
+    ),
+  ]);
+
+  const c = countsRes.rows[0]!;
+  return {
+    items: itemsRes.rows.map((row) => ({
+      userId: row.user_id,
+      name: row.name,
+      email: row.email,
+      phone: row.phone,
+      idType: row.id_type,
+      idLast4: (row.id_number || '').slice(-4),
+      submittedAt: toIso(row.submitted_at) as string,
+      resubmitted: Boolean(row.reason),
+      previousReason: row.reason,
+      sameNumber: row.same_number,
+      reviewingBy: activeClaimBy(row, caller.id, now),
+    })),
+    total: totalRes.rows[0]?.n ?? 0,
+    page: query.page,
+    pageSize: query.pageSize,
+    counts: { all: c.all, old: c.old, again: c.again, flag: c.flag },
+    reviewedToday: c.reviewed_today,
+    oldestSubmittedAt: toIso(c.oldest),
+  };
+}
+
+/**
+ * GET /api/admin/id-checks/:userId: one ID waiting for review, with the full number and
+ * short-lived photo links (made only when the admin opens it).
+ */
+export async function getIdCheckForReview(
+  pool: pg.Pool,
+  caller: AuthUser,
+  userId: string,
+  storage: IdDocStorageAdapter,
+): Promise<AdminIdCheckResponse> {
+  if (caller.role !== 'admin') {
+    throw new AppError('FORBIDDEN', 'Only admins can review IDs.');
+  }
+  if (!uuidSchema.safeParse(userId).success) {
+    throw new AppError('NOT_FOUND', 'ID check not found.');
+  }
+  // Claim it for a short time, unless another admin already has a fresh claim.
+  const now = clock.now();
+  await pool.query(
+    `update public.provider_id_checks
+        set reviewing_by = $2, reviewing_at = $3
+      where user_id = $1 and status = 'pending'
+        and (reviewing_by is null or reviewing_by = $2 or reviewing_at < $4::timestamptz)`,
+    [userId, caller.id, now.toISOString(), new Date(now.getTime() - ID_REVIEW_CLAIM_MS).toISOString()],
+  );
   const res = await pool.query<
-    DbIdCheckRow & { name: string; email: string; phone: string | null; same_on: { userId: string; name: string }[] | null }
+    DbIdCheckRow & {
+      name: string;
+      email: string;
+      phone: string | null;
+      same_on: { userId: string; name: string }[] | null;
+      reviewing_by: string | null;
+      reviewing_at: Date | string | null;
+      reviewing_name: string | null;
+    }
   >(
-    `select c.*, u.name, u.email, u.phone,
+    `select c.*, u.name, u.email, u.phone, ru.name as reviewing_name,
             (select json_agg(json_build_object('userId', o.user_id, 'name', ou.name) order by ou.name)
                from public.provider_id_checks o
                join public.users ou on ou.id = o.user_id
               where o.user_id <> c.user_id and o.legacy = false
                 and o.id_type = c.id_type and o.id_number = c.id_number) as same_on
-     from public.provider_id_checks c
-     join public.users u on u.id = c.user_id
-     where c.status = 'pending'
-     order by c.submitted_at asc
-     limit 200`,
+       from public.provider_id_checks c
+       join public.users u on u.id = c.user_id
+       left join public.users ru on ru.id = c.reviewing_by
+      where c.user_id = $1`,
+    [userId],
   );
-  return Promise.all(
-    res.rows.map(async (row) => {
-      const [front, back, selfie] = await Promise.all([
-        row.front_path ? storage.signedUrl(row.front_path) : Promise.resolve(null),
-        row.back_path ? storage.signedUrl(row.back_path) : Promise.resolve(null),
-        row.selfie_path ? storage.signedUrl(row.selfie_path) : Promise.resolve(null),
-      ]);
-      return {
-        userId: row.user_id,
-        name: row.name,
-        email: row.email,
-        phone: row.phone,
-        idType: row.id_type as IdType,
-        idNumber: row.id_number as string,
-        submittedAt: toIso(row.submitted_at) as string,
-        resubmitted: Boolean(row.reason),
-        previousReason: row.reason,
-        photos: { front, back, selfie },
-        sameNumberOn: row.same_on ?? [],
-      };
-    }),
+  const row = res.rows[0];
+  if (!row) throw new AppError('NOT_FOUND', 'ID check not found.');
+  if (row.status !== 'pending') {
+    throw new AppError('INVALID_TRANSITION', 'This ID is no longer waiting for review.');
+  }
+  const [front, back, selfie] = await Promise.all([
+    row.front_path ? storage.signedUrl(row.front_path) : Promise.resolve(null),
+    row.back_path ? storage.signedUrl(row.back_path) : Promise.resolve(null),
+    row.selfie_path ? storage.signedUrl(row.selfie_path) : Promise.resolve(null),
+  ]);
+  return {
+    userId: row.user_id,
+    name: row.name,
+    email: row.email,
+    phone: row.phone,
+    idType: row.id_type as IdType,
+    idNumber: row.id_number as string,
+    submittedAt: toIso(row.submitted_at) as string,
+    resubmitted: Boolean(row.reason),
+    previousReason: row.reason,
+    photos: { front, back, selfie },
+    sameNumberOn: row.same_on ?? [],
+    reviewingBy: activeClaimBy(row, caller.id, now),
+  };
+}
+
+/** DELETE /api/admin/id-checks/:userId/claim: the admin closed the panel; let others take it. */
+export async function releaseIdCheckClaim(pool: pg.Pool, caller: AuthUser, userId: string): Promise<void> {
+  if (caller.role !== 'admin') {
+    throw new AppError('FORBIDDEN', 'Only admins can review IDs.');
+  }
+  if (!uuidSchema.safeParse(userId).success) return;
+  await pool.query(
+    `update public.provider_id_checks set reviewing_by = null, reviewing_at = null
+      where user_id = $1 and reviewing_by = $2`,
+    [userId, caller.id],
   );
 }
 
@@ -449,7 +658,8 @@ export async function reviewIdCheck(
     const approve = input.decision === 'approve';
     const res = await client.query<DbIdCheckRow>(
       `update public.provider_id_checks
-          set status = $2, reason = $3, reviewed_at = $4, reviewed_by = $5, updated_at = $4
+          set status = $2, reason = $3, reviewed_at = $4, reviewed_by = $5, updated_at = $4,
+              reviewing_by = null, reviewing_at = null
         where user_id = $1
         returning *`,
       [userId, approve ? 'approved' : 'reupload', approve ? existing.reason : input.reason, nowIso, caller.id],
