@@ -9,11 +9,12 @@ import { AppError, parseInput } from '../lib/errors.js';
 import type { AuthUser } from '../middleware/auth.js';
 
 /**
- * ID check for new runners. A runner uploads their ID once after sign up; an admin approves it
- * or asks for a re-upload with a reason. Until approved the runner cannot save a listing.
+ * ID check for new runners. A runner uploads their ID once after sign up; an admin approves it,
+ * asks for a re-upload, or rejects it (both with a reason). Until approved the runner cannot
+ * save a listing. A rejected runner cannot send again unless an admin reopens the check.
  */
 
-export type IdCheckStatus = 'none' | 'pending' | 'approved' | 'reupload';
+export type IdCheckStatus = 'none' | 'pending' | 'approved' | 'reupload' | 'rejected';
 export type IdType = 'national_id' | 'passport';
 export type IdPhotoSlot = 'front' | 'back' | 'selfie';
 
@@ -114,7 +115,7 @@ function mapMine(row: DbIdCheckRow | undefined): MyIdCheckResponse {
   return {
     status: row.status,
     idType: row.id_type,
-    reason: row.status === 'reupload' ? row.reason : null,
+    reason: row.status === 'reupload' || row.status === 'rejected' ? row.reason : null,
     submittedAt: toIso(row.submitted_at),
     reviewedAt: toIso(row.reviewed_at),
   };
@@ -140,7 +141,9 @@ export async function assertIdApproved(db: pg.Pool | pg.PoolClient, userId: stri
       'FORBIDDEN',
       status === 'pending'
         ? 'Your ID is still being checked. You can set up your listing once it is approved.'
-        : 'Please verify your ID before setting up your listing.',
+        : status === 'rejected'
+          ? 'Your ID was not accepted, so you cannot set up a listing. Contact support if you think this is a mistake.'
+          : 'Please verify your ID before setting up your listing.',
     );
   }
 }
@@ -252,6 +255,9 @@ export async function submitIdCheck(
   if (before === 'approved') {
     throw new AppError('INVALID_TRANSITION', 'Your ID is already approved.');
   }
+  if (before === 'rejected') {
+    throw new AppError('INVALID_TRANSITION', 'Your ID was not accepted. Contact support if you think this is a mistake.');
+  }
 
   const slots: IdPhotoSlot[] = input.idType === 'passport' ? ['front', 'selfie'] : ['front', 'back', 'selfie'];
   const prepared: Partial<Record<IdPhotoSlot, Buffer>> = {};
@@ -286,7 +292,11 @@ export async function submitIdCheck(
       if (row && row.status !== 'reupload') {
         throw new AppError(
           'INVALID_TRANSITION',
-          row.status === 'pending' ? 'Your ID is already being checked.' : 'Your ID is already approved.',
+          row.status === 'pending'
+            ? 'Your ID is already being checked.'
+            : row.status === 'rejected'
+              ? 'Your ID was not accepted. Contact support if you think this is a mistake.'
+              : 'Your ID is already approved.',
         );
       }
       if (row) {
@@ -602,9 +612,13 @@ export async function releaseIdCheckClaim(pool: pg.Pool, caller: AuthUser, userI
   );
 }
 
+export type IdReviewDecision = 'approve' | 'reupload' | 'reject' | 'reopen';
+
 const reviewSchema = z
   .object({
-    decision: z.enum(['approve', 'reupload'], { message: 'Choose approve or ask to re-upload.' }),
+    decision: z.enum(['approve', 'reupload', 'reject', 'reopen'], {
+      message: 'Choose approve, ask to re-upload, or reject.',
+    }),
     reason: z
       .string()
       .trim()
@@ -613,18 +627,31 @@ const reviewSchema = z
       .nullable(),
   })
   .superRefine((v, ctx) => {
-    if (v.decision === 'reupload' && (!v.reason || v.reason.length < 5)) {
+    if (v.decision !== 'approve' && (!v.reason || v.reason.length < 5)) {
       ctx.addIssue({
         code: 'custom',
         path: ['reason'],
-        message: 'Tell the runner what to fix (at least 5 characters).',
+        message:
+          v.decision === 'reject'
+            ? 'Tell the runner why their ID was not accepted (at least 5 characters).'
+            : 'Tell the runner what to fix (at least 5 characters).',
       });
     }
   });
 
 const uuidSchema = z.string().uuid();
 
-/** POST /api/admin/id-checks/:userId/review { decision: 'approve' | 'reupload', reason? } */
+const ALREADY: Record<Exclude<IdCheckStatus, 'none' | 'pending'>, string> = {
+  approved: 'This ID was already approved.',
+  reupload: 'This runner was already asked to re-upload.',
+  rejected: 'This ID was already rejected.',
+};
+
+/**
+ * POST /api/admin/id-checks/:userId/review { decision, reason? }
+ * - approve / reupload / reject: only while the ID is waiting (pending).
+ * - reopen: only after a rejection; the runner may send their ID again (reason = what to fix).
+ */
 export async function reviewIdCheck(
   pool: pg.Pool,
   caller: AuthUser,
@@ -647,37 +674,230 @@ export async function reviewIdCheck(
     );
     const existing = cur.rows[0];
     if (!existing) throw new AppError('NOT_FOUND', 'ID check not found.');
-    if (existing.status !== 'pending') {
-      throw new AppError(
-        'INVALID_TRANSITION',
-        existing.status === 'approved'
-          ? 'This ID was already approved.'
-          : 'This runner was already asked to re-upload.',
-      );
+    if (input.decision === 'reopen') {
+      if (existing.status !== 'rejected') {
+        throw new AppError(
+          'INVALID_TRANSITION',
+          existing.status === 'pending' ? 'This ID is waiting for review.' : 'Only a rejected ID can be reopened.',
+        );
+      }
+    } else if (existing.status !== 'pending') {
+      throw new AppError('INVALID_TRANSITION', ALREADY[existing.status]);
     }
-    const approve = input.decision === 'approve';
+
+    const status =
+      input.decision === 'approve' ? 'approved' : input.decision === 'reject' ? 'rejected' : 'reupload';
+    const reason = input.decision === 'approve' ? existing.reason : input.reason;
     const res = await client.query<DbIdCheckRow>(
       `update public.provider_id_checks
           set status = $2, reason = $3, reviewed_at = $4, reviewed_by = $5, updated_at = $4,
               reviewing_by = null, reviewing_at = null
         where user_id = $1
         returning *`,
-      [userId, approve ? 'approved' : 'reupload', approve ? existing.reason : input.reason, nowIso, caller.id],
+      [userId, status, reason, nowIso, caller.id],
     );
+    const note =
+      status === 'approved'
+        ? { kind: 'id_check_approved', message: 'Your ID is approved. Set up your listing to start taking errands.' }
+        : status === 'rejected'
+          ? { kind: 'id_check_rejected', message: `Your ID was not accepted: ${input.reason}` }
+          : { kind: 'id_check_reupload', message: `Please send your ID again: ${input.reason}` };
     await client.query(
       `insert into public.notifications (user_id, kind, message, created_at)
        values ($1, $2, $3, $4)`,
-      [
-        userId,
-        approve ? 'id_check_approved' : 'id_check_reupload',
-        approve
-          ? 'Your ID is approved. Set up your listing to start taking errands.'
-          : `Please send your ID again: ${input.reason}`,
-        nowIso,
-      ],
+      [userId, note.kind, note.message, nowIso],
     );
     return res.rows[0]!;
   });
 
   return { userId, ...mapMine(row) };
+}
+
+/* ---------- Reviewed IDs (read-only history for admins) ---------- */
+
+export type ReviewedIdFilter = 'all' | 'approved' | 'reupload' | 'rejected';
+
+export interface AdminReviewedIdRow {
+  userId: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  status: Exclude<IdCheckStatus, 'none' | 'pending'>;
+  /** Runner who existed before ID checks: approved automatically, no photos. */
+  legacy: boolean;
+  idType: IdType | null;
+  idLast4: string | null;
+  reason: string | null;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+  reviewedBy: string | null;
+}
+
+export interface AdminReviewedIdPage {
+  items: AdminReviewedIdRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+  counts: Record<ReviewedIdFilter, number>;
+}
+
+export interface AdminIdCheckRecord extends AdminReviewedIdRow {
+  idNumber: string | null;
+  photos: { front: string | null; back: string | null; selfie: string | null };
+  sameNumberOn: { userId: string; name: string }[];
+}
+
+const reviewedQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(100000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(ID_QUEUE_PAGE_MAX).default(20),
+  q: z.string().trim().max(80, 'Keep the search under 80 characters.').default(''),
+  filter: z.enum(['all', 'approved', 'reupload', 'rejected']).default('all'),
+  sort: z.enum(['old', 'new']).default('new'),
+});
+
+const REVIEWED_BASE = `
+  select c.user_id, c.status, c.legacy, c.id_type, c.id_number, c.reason, c.submitted_at,
+         c.reviewed_at, u.name, u.email, u.phone, rb.name as reviewed_by_name
+    from public.provider_id_checks c
+    join public.users u on u.id = c.user_id
+    left join public.users rb on rb.id = c.reviewed_by
+   where c.status <> 'pending'`;
+
+interface DbReviewedRow {
+  user_id: string;
+  status: Exclude<IdCheckStatus, 'none' | 'pending'>;
+  legacy: boolean;
+  id_type: IdType | null;
+  id_number: string | null;
+  reason: string | null;
+  submitted_at: Date | string | null;
+  reviewed_at: Date | string | null;
+  name: string;
+  email: string;
+  phone: string | null;
+  reviewed_by_name: string | null;
+}
+
+function mapReviewed(row: DbReviewedRow): AdminReviewedIdRow {
+  return {
+    userId: row.user_id,
+    name: row.name,
+    email: row.email,
+    phone: row.phone,
+    status: row.status,
+    legacy: row.legacy,
+    idType: row.id_type,
+    idLast4: row.id_number ? row.id_number.slice(-4) : null,
+    reason: row.status === 'approved' ? null : row.reason,
+    submittedAt: toIso(row.submitted_at),
+    reviewedAt: toIso(row.reviewed_at),
+    reviewedBy: row.legacy ? null : row.reviewed_by_name,
+  };
+}
+
+/** GET /api/admin/id-checks/reviewed?page&pageSize&q&filter&sort: decided IDs, newest first. */
+export async function listReviewedIdChecks(
+  pool: pg.Pool,
+  caller: AuthUser,
+  rawQuery: unknown,
+): Promise<AdminReviewedIdPage> {
+  if (caller.role !== 'admin') {
+    throw new AppError('FORBIDDEN', 'Only admins can review IDs.');
+  }
+  const query = parseInput(reviewedQuerySchema, rawQuery ?? {});
+  const q = query.q;
+  const text = q ? `%${likeEscape(q)}%` : '';
+  const idNum = q ? `%${likeEscape(q.replace(/[\s-]/g, '').toUpperCase())}%` : '';
+  const digits = /^[+\d\s()-]+$/.test(q) ? q.replace(/\D/g, '') : '';
+  const phone = digits.length >= 4 ? `%${digits.startsWith('0') ? `254${digits.slice(1)}` : digits}%` : '';
+  const where = `
+    where ($1 = 'all' or b.status = $1)
+      and ($2 = '' or b.name ilike $2 or b.email ilike $2
+           or coalesce(b.id_number, '') like $3
+           or ($4 <> '' and regexp_replace(coalesce(b.phone, ''), '\\D', '', 'g') like $4))`;
+  const params = [query.filter, text, idNum, phone];
+
+  const [countsRes, totalRes, itemsRes] = await Promise.all([
+    pool.query<Record<ReviewedIdFilter, number>>(
+      `with b as (${REVIEWED_BASE})
+       select count(*)::int as all,
+              count(*) filter (where b.status = 'approved')::int as approved,
+              count(*) filter (where b.status = 'reupload')::int as reupload,
+              count(*) filter (where b.status = 'rejected')::int as rejected
+         from b`,
+    ),
+    pool.query<{ n: number }>(`with b as (${REVIEWED_BASE}) select count(*)::int as n from b ${where}`, params),
+    pool.query<DbReviewedRow>(
+      `with b as (${REVIEWED_BASE})
+       select b.* from b ${where}
+        order by case when $5 = 'old' then extract(epoch from b.reviewed_at)
+                      else -extract(epoch from b.reviewed_at) end nulls last,
+                 b.user_id
+        limit $6 offset $7`,
+      [...params, query.sort, query.pageSize, (query.page - 1) * query.pageSize],
+    ),
+  ]);
+  const c = countsRes.rows[0]!;
+  return {
+    items: itemsRes.rows.map(mapReviewed),
+    total: totalRes.rows[0]?.n ?? 0,
+    page: query.page,
+    pageSize: query.pageSize,
+    counts: { all: c.all, approved: c.approved, reupload: c.reupload, rejected: c.rejected },
+  };
+}
+
+/**
+ * GET /api/admin/id-checks/:userId/record: a decided ID, read-only (no claim), with the full
+ * number and short-lived photo links. Photos are gone once a runner sends a new try.
+ */
+export async function getIdCheckRecord(
+  pool: pg.Pool,
+  caller: AuthUser,
+  userId: string,
+  storage: IdDocStorageAdapter,
+): Promise<AdminIdCheckRecord> {
+  if (caller.role !== 'admin') {
+    throw new AppError('FORBIDDEN', 'Only admins can review IDs.');
+  }
+  if (!uuidSchema.safeParse(userId).success) {
+    throw new AppError('NOT_FOUND', 'ID check not found.');
+  }
+  const res = await pool.query<
+    DbReviewedRow & {
+      front_path: string | null;
+      back_path: string | null;
+      selfie_path: string | null;
+      same_on: { userId: string; name: string }[] | null;
+    }
+  >(
+    `select b.*, c.front_path, c.back_path, c.selfie_path,
+            (select json_agg(json_build_object('userId', o.user_id, 'name', ou.name) order by ou.name)
+               from public.provider_id_checks o
+               join public.users ou on ou.id = o.user_id
+              where o.user_id <> c.user_id and o.legacy = false and c.id_number is not null
+                and o.id_type = c.id_type and o.id_number = c.id_number) as same_on
+       from (${REVIEWED_BASE}) b
+       join public.provider_id_checks c on c.user_id = b.user_id
+      where b.user_id = $1`,
+    [userId],
+  );
+  const row = res.rows[0];
+  if (!row) {
+    const waiting = await getIdCheckStatus(pool, userId);
+    throw waiting === 'pending'
+      ? new AppError('INVALID_TRANSITION', 'This ID is waiting for review.')
+      : new AppError('NOT_FOUND', 'ID check not found.');
+  }
+  const [front, back, selfie] = await Promise.all([
+    row.front_path ? storage.signedUrl(row.front_path) : Promise.resolve(null),
+    row.back_path ? storage.signedUrl(row.back_path) : Promise.resolve(null),
+    row.selfie_path ? storage.signedUrl(row.selfie_path) : Promise.resolve(null),
+  ]);
+  return {
+    ...mapReviewed(row),
+    idNumber: row.id_number,
+    photos: { front, back, selfie },
+    sameNumberOn: row.same_on ?? [],
+  };
 }

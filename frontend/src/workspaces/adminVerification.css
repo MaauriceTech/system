@@ -438,3 +438,79 @@ html[data-nec-workspace="true"] .vf-panel-error { display: grid; gap: 10px; just
   html[data-nec-workspace="true"] .vf-scrim,
   html[data-nec-workspace="true"] .vf-photo-skel { animation: none; }
 }
+
+/* ---------- Waiting / Reviewed switch ---------- */
+html[data-nec-workspace="true"] .vf-views {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+html[data-nec-workspace="true"] .vf-views button {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+html[data-nec-workspace="true"] .vf-views button:hover { color: var(--ink); }
+html[data-nec-workspace="true"] .vf-views button[aria-pressed="true"] { background: var(--surface-raised); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+html[data-nec-workspace="true"] .vf-views button span { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: var(--line-soft); }
+html[data-nec-workspace="true"] .vf-views button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* ---------- Reviewed list ---------- */
+html[data-nec-workspace="true"] .vf-rlist .vf-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1.1fr) minmax(0, 1.5fr) minmax(0, .9fr) auto; }
+html[data-nec-workspace="true"] .vf-dec-cell { align-items: center; }
+html[data-nec-workspace="true"] .vf-dec-cell small { font-size: 12px; color: var(--muted); }
+html[data-nec-workspace="true"] .vf-dec-approved { background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ink); }
+html[data-nec-workspace="true"] .vf-dec-reupload { background: color-mix(in srgb, var(--amber) 24%, transparent); color: var(--ink); }
+html[data-nec-workspace="true"] .vf-dec-rejected { background: color-mix(in srgb, var(--danger) 24%, transparent); color: var(--ink); }
+html[data-nec-workspace="true"] .vf-verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+html[data-nec-workspace="true"] .vf-verdict p { flex-basis: 100%; margin: 2px 0 0; font-size: 13px; color: var(--ink); }
+html[data-nec-workspace="true"] .vf-verdict-rejected { border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); }
+html[data-nec-workspace="true"] .vf-verdict-reupload { border-color: color-mix(in srgb, var(--amber) 45%, var(--line)); }
+html[data-nec-workspace="true"] .vf-none-box { margin: 0; padding: 18px; text-align: center; border: 1px dashed var(--line-strong); border-radius: 10px; color: var(--muted); font-size: 13px; }
+
+/* ---------- panel footer: 3 buttons + keyboard hint ---------- */
+html[data-nec-workspace="true"] .vf-pf { flex-wrap: wrap; }
+html[data-nec-workspace="true"] .vf-keys { flex: 1 1 240px; }
+html[data-nec-workspace="true"] .vf-keys-lab { font-weight: 600; margin-right: 2px; }
+html[data-nec-workspace="true"] .vf-keys > span:not(.vf-keys-lab) { margin-right: 6px; }
+html[data-nec-workspace="true"] .vf-pf-btns { margin-left: auto; }
+/* Touch screens have no keyboard: hide the shortcut hint. */
+@media (hover: none) and (pointer: coarse) {
+  html[data-nec-workspace="true"] .vf-keys:not(.vf-keys-say) { display: none; }
+  html[data-nec-workspace="true"] .vf-checks kbd { display: none; }
+}
+@media (max-width: 860px) {
+  html[data-nec-workspace="true"] .vf-keys.vf-keys-say { display: flex; flex-basis: 100%; }
+  html[data-nec-workspace="true"] .vf-rlist .vf-row { grid-template-columns: minmax(0, 1fr) auto; }
+  html[data-nec-workspace="true"] .vf-rlist .vf-row > .vf-wait { grid-column: 1 / -1; padding-left: 46px; }
+}
+@media (max-width: 560px) {
+  html[data-nec-workspace="true"] .vf-pf-btns { flex-wrap: wrap; margin-left: 0; }
+  html[data-nec-workspace="true"] .vf-pf-btns .btn { flex: 1 1 30%; padding: 0 8px; }
+  html[data-nec-workspace="true"] .vf-views { display: flex; }
+  html[data-nec-workspace="true"] .vf-views button { flex: 1; justify-content: center; }
+}

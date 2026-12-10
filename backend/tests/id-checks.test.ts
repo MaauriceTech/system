@@ -451,4 +451,102 @@ describe('Runner ID check', () => {
     // The loser's photos were cleaned up: only one set of 3 remains.
     expect([...store.files.keys()].filter((k) => k.startsWith(`${runner}/`)).length).toBe(3);
   });
+
+  it('reject: needs a reason, locks the runner out, shows in Reviewed, and can be reopened', async () => {
+    const runner = await seed('provider', 'idrej', 'none');
+    expect((await sendId(runner, { idNumber: '30111222' })).status).toBe(201);
+
+    const noReason = await request(app)
+      .post(`/api/admin/id-checks/${runner}/review`)
+      .set('Authorization', `Bearer ${adminId}`)
+      .send({ decision: 'reject', reason: '' });
+    expect(noReason.status).toBe(400);
+    expect(noReason.body.error.fields.reason).toMatch(/not accepted/);
+
+    // Reopen only works after a rejection.
+    const earlyReopen = await request(app)
+      .post(`/api/admin/id-checks/${runner}/review`)
+      .set('Authorization', `Bearer ${adminId}`)
+      .send({ decision: 'reopen', reason: 'Please try again.' });
+    expect(earlyReopen.status).toBe(409);
+
+    const reject = await request(app)
+      .post(`/api/admin/id-checks/${runner}/review`)
+      .set('Authorization', `Bearer ${adminId}`)
+      .send({ decision: 'reject', reason: 'The ID photo belongs to someone else.' });
+    expect(reject.status).toBe(200);
+    expect(reject.body).toMatchObject({ status: 'rejected', reason: 'The ID photo belongs to someone else.' });
+
+    const me = await request(app).get('/api/provider/id-check').set('Authorization', `Bearer ${runner}`);
+    expect(me.body).toMatchObject({ status: 'rejected', reason: expect.stringMatching(/someone else/) });
+    const note = await pool.query(
+      "select message from public.notifications where user_id = $1 and kind = 'id_check_rejected'",
+      [runner],
+    );
+    expect(note.rows[0].message).toMatch(/not accepted: The ID photo belongs to someone else/);
+    expect((await sendId(runner)).status).toBe(409);
+    const save = await request(app).put('/api/provider/listing').set('Authorization', `Bearer ${runner}`).send(listing);
+    expect(save.status).toBe(403);
+    expect(save.body.error.message).toMatch(/not accepted/);
+    const session = await getSession({ pool } as never, runner);
+    expect(session.user).toMatchObject({ idCheck: 'rejected' });
+
+    // Reviewed list: filter + search; the full record keeps the photos and who decided.
+    const reviewed = await request(app)
+      .get('/api/admin/id-checks/reviewed?filter=rejected&q=idrej')
+      .set('Authorization', `Bearer ${adminId}`);
+    expect(reviewed.status).toBe(200);
+    expect(reviewed.body.items).toHaveLength(1);
+    expect(reviewed.body.items[0]).toMatchObject({
+      userId: runner,
+      status: 'rejected',
+      legacy: false,
+      idLast4: '1222',
+      reason: 'The ID photo belongs to someone else.',
+      reviewedBy: 'Name idadm',
+    });
+    expect(reviewed.body.items[0].idNumber).toBeUndefined();
+    expect(reviewed.body.counts.rejected).toBeGreaterThanOrEqual(1);
+    const byNumber = await request(app)
+      .get('/api/admin/id-checks/reviewed?q=30111222')
+      .set('Authorization', `Bearer ${adminId}`);
+    expect(byNumber.body.items.map((r: { userId: string }) => r.userId)).toContain(runner);
+
+    const record = await request(app).get(`/api/admin/id-checks/${runner}/record`).set('Authorization', `Bearer ${adminId}`);
+    expect(record.status).toBe(200);
+    expect(record.body).toMatchObject({ status: 'rejected', idNumber: '30111222', reviewedBy: 'Name idadm' });
+    expect(record.body.photos.front).toMatch(/^https:\/\/signed\.test\//);
+    // Opening a record does not claim it.
+    const claim = await pool.query('select reviewing_by from public.provider_id_checks where user_id = $1', [runner]);
+    expect(claim.rows[0].reviewing_by).toBeNull();
+
+    // Admin changes their mind: the runner may send again.
+    const reopen = await request(app)
+      .post(`/api/admin/id-checks/${runner}/review`)
+      .set('Authorization', `Bearer ${adminId}`)
+      .send({ decision: 'reopen', reason: 'Send a clear photo of your own ID.' });
+    expect(reopen.status).toBe(200);
+    expect(reopen.body).toMatchObject({ status: 'reupload', reason: 'Send a clear photo of your own ID.' });
+    expect((await sendId(runner)).status).toBe(201);
+    // A waiting ID has no record view (it is in the queue instead).
+    const waiting = await request(app).get(`/api/admin/id-checks/${runner}/record`).set('Authorization', `Bearer ${adminId}`);
+    expect(waiting.status).toBe(409);
+  });
+
+  it('reviewed list: only admins, legacy runners marked, unknown records 404', async () => {
+    const asCustomer = await request(app).get('/api/admin/id-checks/reviewed').set('Authorization', `Bearer ${customerId}`);
+    expect(asCustomer.status).toBe(403);
+    const legacy = await request(app)
+      .get('/api/admin/id-checks/reviewed?filter=approved&q=idold')
+      .set('Authorization', `Bearer ${adminId}`);
+    expect(legacy.body.items[0]).toMatchObject({ userId: oldRunnerId, status: 'approved', legacy: true, reviewedBy: null });
+    const rec = await request(app).get(`/api/admin/id-checks/${oldRunnerId}/record`).set('Authorization', `Bearer ${adminId}`);
+    expect(rec.body).toMatchObject({ legacy: true, idNumber: null, photos: { front: null, back: null, selfie: null } });
+    const missing = await request(app)
+      .get('/api/admin/id-checks/00000000-0000-4000-8000-000000000000/record')
+      .set('Authorization', `Bearer ${adminId}`);
+    expect(missing.status).toBe(404);
+    const bad = await request(app).get('/api/admin/id-checks/reviewed?filter=nope').set('Authorization', `Bearer ${adminId}`);
+    expect(bad.status).toBe(400);
+  });
 });

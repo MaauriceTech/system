@@ -38,6 +38,8 @@ export interface TestIdCheckRecord {
   reason: string | null;
   submittedAt: string | null;
   reviewedAt: string | null;
+  /** Admin who made the last decision (name). */
+  reviewedBy?: string | null;
 }
 
 export interface AppState {

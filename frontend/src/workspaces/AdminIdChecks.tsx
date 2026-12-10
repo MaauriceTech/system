@@ -4,13 +4,16 @@
  *   no photos and only the last 4 ID digits.
  * - Opening a runner loads the full number and short-lived photo links, and tells other admins
  *   "<name> is reviewing this" for 2 minutes.
- * - Approve unlocks after the 3 checks. A decision is sent after 6 seconds so "Undo" can cancel it
- *   (no confirm pop-up). Leaving the page sends any decision that is still waiting.
+ * - Approve unlocks after the 3 checks. Reject and "Ask to re-upload" need a reason. A decision is
+ *   sent after 6 seconds so "Undo" can cancel it (no confirm pop-up). Leaving the page sends any
+ *   decision that is still waiting.
+ * - "Reviewed" shows decided IDs (read-only, with photos); a rejection can be reopened there.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AdminIdCheck, AdminIdCheckPage, AdminIdCheckRow, AppError, IdQueueFilter } from '../types';
 import { mockApi } from '../services/mockApi';
 import { AvatarContent, Icon, timeAgo } from './workspaceCore';
+import { ReviewedIds } from './AdminReviewedIds';
 import {
   EmptyState,
   Kpi,
@@ -31,13 +34,22 @@ export const ID_REUPLOAD_REASONS = [
   { id: 'other', label: 'Something else (explain in the note).' },
 ] as const;
 
+/** Reasons for a final "no". The runner sees the reason and cannot send again. */
+export const ID_REJECT_REASONS = [
+  { id: 'fake', label: 'The ID looks fake or edited.' },
+  { id: 'someone', label: 'The ID belongs to someone else.' },
+  { id: 'face', label: 'The person in the selfie is not the person on the ID.' },
+  { id: 'dupe', label: 'This ID is already used on another account.' },
+  { id: 'other', label: 'Something else (explain in the note).' },
+] as const;
+
 /** How long "Undo" stays on screen before the decision is sent. */
 export const ID_UNDO_MS = 6000;
 const SEARCH_DEBOUNCE_MS = 300;
 /** Re-claim the open runner before the server's 2-minute claim runs out. */
 const CLAIM_REFRESH_MS = 75_000;
 
-type Decision = 'approve' | 'reupload';
+type Decision = 'approve' | 'reupload' | 'reject';
 interface PendingDecision {
   row: AdminIdCheckRow;
   decision: Decision;
@@ -72,6 +84,8 @@ export const IdChecksTab: React.FC<{
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const [view, setView] = useState<'waiting' | 'reviewed'>('waiting');
+  const [reviewedKey, setReviewedKey] = useState(0);
   const [openId, setOpenId] = useState<string | null>(null);
   const [openFirstOnLoad, setOpenFirstOnLoad] = useState(false);
   const [pending, setPending] = useState<Record<string, PendingDecision>>({});
@@ -156,8 +170,8 @@ export const IdChecksTab: React.FC<{
     if (openId && !current && !loading && !openFirstOnLoad) setOpenId(null);
   }, [openId, current, loading, openFirstOnLoad]);
   useEffect(() => {
-    if (!active) setOpenId(null);
-  }, [active]);
+    if (!active || view !== 'waiting') setOpenId(null);
+  }, [active, view]);
 
   const openRow = (userId: string) => {
     if (!openId) lastFocus.current = document.activeElement as HTMLElement | null;
@@ -205,6 +219,7 @@ export const IdChecksTab: React.FC<{
         return next;
       });
       reload();
+      setReviewedKey((n) => n + 1);
       onQueueChangedRef.current();
     },
     [send, reload],
@@ -241,7 +256,12 @@ export const IdChecksTab: React.FC<{
     else if (hasNextPage) setOpenFirstOnLoad(true);
     else closePanel();
     showToast({
-      text: decision === 'approve' ? `${row.name} approved.` : `${row.name} was asked to send their ID again.`,
+      text:
+        decision === 'approve'
+          ? `${row.name} approved.`
+          : decision === 'reject'
+            ? `${row.name}'s ID was rejected.`
+            : `${row.name} was asked to send their ID again.`,
       undoId: row.userId,
     });
   };
@@ -282,13 +302,32 @@ export const IdChecksTab: React.FC<{
           note={data?.oldestSubmittedAt && counts.all ? `Oldest waiting ${waitLabel(data.oldestSubmittedAt)}` : 'Queue clear'}
         />
         <Kpi label="Waiting over 24 h" icon="alert" value={counts.old} note="Review these first" warn={counts.old > 0} />
-        <Kpi label="Reviewed today" icon="check" value={reviewedToday} note="Approved or sent back" />
+        <Kpi label="Reviewed today" icon="check" value={reviewedToday} note="Approved, sent back or rejected" />
         <Kpi label="Same ID number" icon="shield" value={counts.flag} note="Used on another account" warn={counts.flag > 0} />
       </div>
 
+      <div className="vf-views" role="group" aria-label="Show">
+        <button type="button" aria-pressed={view === 'waiting'} onClick={() => setView('waiting')}>
+          Waiting <span>{counts.all}</span>
+        </button>
+        <button type="button" aria-pressed={view === 'reviewed'} onClick={() => setView('reviewed')}>
+          Reviewed
+        </button>
+      </div>
+
+      {view === 'reviewed' ? (
+        <ReviewedIds
+          refreshKey={refreshKey + reviewedKey}
+          onChanged={() => {
+            reload();
+            onQueueChangedRef.current();
+          }}
+          onError={(m) => onErrorRef.current(m)}
+        />
+      ) : (
       <section className="card vf-card" aria-labelledby="h-idq">
         <h2 id="h-idq" className="sr-only">
-          ID checks
+          ID checks waiting
         </h2>
         <div className="vf-toolbar">
           <SearchBox value={qInput} onChange={setQInput} placeholder="Search name, phone or ID number" />
@@ -410,8 +449,9 @@ export const IdChecksTab: React.FC<{
         )}
         <Pager page={page} pageSize={VF_PAGE_SIZE} total={total} setPage={setPage} noun="runners" />
       </section>
+      )}
 
-      {current && active && (
+      {current && active && view === 'waiting' && (
         <IdReviewPanel
           key={current.userId}
           row={current}
@@ -429,7 +469,7 @@ export const IdChecksTab: React.FC<{
         />
       )}
       {toast && (
-        <div className={current && active ? 'vf-toast vf-toast-panel' : 'vf-toast'} role="status">
+        <div className={current && active && view === 'waiting' ? 'vf-toast vf-toast-panel' : 'vf-toast'} role="status">
           <span>{toast.text}</span>
           {toast.undoId && pending[toast.undoId] && (
             <button type="button" onClick={() => undo(toast.undoId!)}>
@@ -459,7 +499,7 @@ const IdReviewPanel: React.FC<{
   const [detail, setDetail] = useState<AdminIdCheck | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ticks, setTicks] = useState([false, false, false]);
-  const [mode, setMode] = useState<'view' | 'reupload'>('view');
+  const [mode, setMode] = useState<'view' | 'reupload' | 'reject'>('view');
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
   const [zoom, setZoom] = useState<{ url: string; label: string } | null>(null);
@@ -515,11 +555,18 @@ const IdReviewPanel: React.FC<{
     };
   }, []);
 
-  const sendReupload = () => {
-    if (!reason || noteNeeded) return;
-    const picked = ID_REUPLOAD_REASONS.find((r) => r.id === reason);
+  const switchMode = (next: 'view' | 'reupload' | 'reject') => {
+    setMode(next);
+    setReason('');
+    setNote('');
+  };
+
+  const sendWithReason = () => {
+    if (mode === 'view' || !reason || noteNeeded) return;
+    const list = mode === 'reject' ? ID_REJECT_REASONS : ID_REUPLOAD_REASONS;
+    const picked = list.find((r) => r.id === reason);
     const text = reason === 'other' ? note.trim() : [picked?.label, note.trim()].filter(Boolean).join(' ');
-    onDecide('reupload', text.slice(0, 300));
+    onDecide(mode, text.slice(0, 300));
   };
 
   useEffect(() => {
@@ -531,7 +578,7 @@ const IdReviewPanel: React.FC<{
       if (e.key === 'Escape') {
         e.preventDefault();
         if (zoom) setZoom(null);
-        else if (mode === 'reupload') setMode('view');
+        else if (mode !== 'view') switchMode('view');
         else onClose();
         return;
       }
@@ -541,7 +588,8 @@ const IdReviewPanel: React.FC<{
       else if (mode === 'view' && (e.key === '1' || e.key === '2' || e.key === '3')) {
         setTicks((t) => t.map((v, i) => (i === Number(e.key) - 1 ? !v : v)));
       } else if ((e.key === 'a' || e.key === 'A') && canApprove && mode === 'view') onDecide('approve');
-      else if ((e.key === 'r' || e.key === 'R') && mode === 'view') setMode('reupload');
+      else if ((e.key === 'r' || e.key === 'R') && mode === 'view') switchMode('reupload');
+      else if ((e.key === 'x' || e.key === 'X') && mode === 'view') switchMode('reject');
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -680,9 +728,9 @@ const IdReviewPanel: React.FC<{
               ))}
             </fieldset>
           ) : (
-            <fieldset className="vf-checks vf-reasons">
-              <legend>Why do they need to send it again?</legend>
-              {ID_REUPLOAD_REASONS.map((r) => (
+            <fieldset className={mode === 'reject' ? 'vf-checks vf-reasons vf-reasons-reject' : 'vf-checks vf-reasons'}>
+              <legend>{mode === 'reject' ? 'Why are you rejecting this ID?' : 'Why do they need to send it again?'}</legend>
+              {(mode === 'reject' ? ID_REJECT_REASONS : ID_REUPLOAD_REASONS).map((r) => (
                 <label key={r.id}>
                   <input type="radio" name="vf-reason" checked={reason === r.id} onChange={() => setReason(r.id)} />
                   <span>{r.label}</span>
@@ -692,9 +740,15 @@ const IdReviewPanel: React.FC<{
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 maxLength={200}
-                aria-label={reason === 'other' ? 'Explain what to fix' : 'Add a note (optional)'}
+                aria-label={reason === 'other' ? (mode === 'reject' ? 'Explain why' : 'Explain what to fix') : 'Add a note (optional)'}
                 placeholder={
-                  reason === 'other' ? 'Explain what to fix (needed)' : 'Add a note (optional), e.g. Retake the back photo in good light.'
+                  reason === 'other'
+                    ? mode === 'reject'
+                      ? 'Explain why (needed)'
+                      : 'Explain what to fix (needed)'
+                    : mode === 'reject'
+                      ? 'Add a note (optional)'
+                      : 'Add a note (optional), e.g. Retake the back photo in good light.'
                 }
                 rows={2}
               />
@@ -705,12 +759,26 @@ const IdReviewPanel: React.FC<{
         <footer className="vf-pf">
           {mode === 'view' ? (
             <>
-              <span className="vf-keys" aria-hidden="true">
-                <kbd>←</kbd>
-                <kbd>→</kbd> move · <kbd>A</kbd> approve · <kbd>R</kbd> re-upload
+              <span
+                className="vf-keys"
+                title="Keyboard shortcuts: Left/Right arrow = previous/next runner, 1-3 = tick a check, A = approve, R = ask to re-upload, X = reject, Esc = close"
+              >
+                <span className="vf-keys-lab">Keys:</span>
+                <kbd aria-hidden="true">←</kbd>
+                <kbd aria-hidden="true">→</kbd>
+                <span>next runner</span>
+                <kbd aria-hidden="true">A</kbd>
+                <span>approve</span>
+                <kbd aria-hidden="true">R</kbd>
+                <span>re-upload</span>
+                <kbd aria-hidden="true">X</kbd>
+                <span>reject</span>
               </span>
               <div className="vf-pf-btns">
-                <button type="button" className="btn btn-ghost-danger" onClick={() => setMode('reupload')}>
+                <button type="button" className="btn btn-ghost-danger" onClick={() => switchMode('reject')}>
+                  Reject
+                </button>
+                <button type="button" className="btn" onClick={() => switchMode('reupload')}>
                   Ask to re-upload
                 </button>
                 <button
@@ -720,19 +788,28 @@ const IdReviewPanel: React.FC<{
                   onClick={() => onDecide('approve')}
                   aria-describedby={canApprove ? undefined : 'vf-gate'}
                 >
-                  Approve runner
+                  Approve
                 </button>
               </div>
             </>
           ) : (
             <>
-              <span className="vf-keys">They see this reason and send all the photos again.</span>
+              <span className="vf-keys vf-keys-say">
+                {mode === 'reject'
+                  ? "They see this reason and can't send their ID again. You can reopen it later under Reviewed."
+                  : 'They see this reason and send all the photos again.'}
+              </span>
               <div className="vf-pf-btns">
-                <button type="button" className="btn" onClick={() => setMode('view')}>
+                <button type="button" className="btn" onClick={() => switchMode('view')}>
                   Back
                 </button>
-                <button type="button" className="btn btn-primary" disabled={!reason || noteNeeded} onClick={sendReupload}>
-                  Send request
+                <button
+                  type="button"
+                  className={mode === 'reject' ? 'btn btn-danger' : 'btn btn-primary'}
+                  disabled={!reason || noteNeeded}
+                  onClick={sendWithReason}
+                >
+                  {mode === 'reject' ? 'Reject ID' : 'Send request'}
                 </button>
               </div>
             </>

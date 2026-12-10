@@ -157,15 +157,20 @@ describe('Runner ID check', () => {
 
     // Front
     await screen.findByRole('heading', { name: 'Front of your ID' });
-    expect(screen.getByRole('button', { name: /Upload a file instead/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Upload a photo instead/ })).toBeInTheDocument();
     fireEvent.change(screen.getByTestId('vid-file-input'), { target: { files: [jpeg('front.jpg')] } });
-    await screen.findByText('Looks good');
+    await screen.findByText('Photo uploaded');
+    // An uploaded photo is replaced by uploading again.
+    expect(screen.getByRole('button', { name: 'Re-upload' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retake photo' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
     // Back
     await screen.findByRole('heading', { name: 'Back of your ID' });
     fireEvent.change(screen.getByTestId('vid-camera-input'), { target: { files: [jpeg('back.jpg')] } });
-    await screen.findByText('Looks good');
+    await screen.findByText('Photo taken');
+    // A camera photo is replaced by taking another.
+    expect(screen.getByRole('button', { name: 'Retake photo' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
     // Selfie: a PDF is refused
@@ -175,15 +180,15 @@ describe('Runner ID check', () => {
     });
     expect(await screen.findByText('Use a photo (JPG, PNG or WebP).')).toBeInTheDocument();
     fireEvent.change(screen.getByTestId('vid-file-input'), { target: { files: [jpeg('selfie.jpg')] } });
-    await screen.findByText('Looks good');
+    await screen.findByText('Photo uploaded');
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
     // Review
     await screen.findByRole('heading', { name: 'Ready to send?' });
     expect(screen.getByText('32145678')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retake Front' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retake Back' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retake Selfie' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Change Front' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Change Back' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Change Selfie' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
 
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/provider/dashboard'));
@@ -218,7 +223,7 @@ describe('Runner ID check', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await screen.findByRole('heading', { name: 'Photo page of your passport' });
     fireEvent.change(screen.getByTestId('vid-file-input'), { target: { files: [jpeg('p.jpg')] } });
-    await screen.findByText('Looks good');
+    await screen.findByText('Photo uploaded');
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await screen.findByRole('heading', { name: 'A selfie holding your ID' });
   });
@@ -309,6 +314,123 @@ describe('Runner ID check', () => {
     expect(screen.getByText('The selfie is too dark.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Send ID again' }));
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/provider/verify-id'));
+  });
+
+  it('a rejected runner sees the reason, only Support, and cannot open the upload page', async () => {
+    const runner = await registerRunner('rej@gmail.com');
+    await sendIdAs('rej@gmail.com');
+    await mockApi.login(admin.email, 'x');
+    await mockApi.reviewIdCheck(runner.id, 'reject', 'The ID belongs to someone else.');
+    expect(providerHomePath('rejected', false)).toBe('/provider/dashboard');
+    expect(pathOpenWhileIdLocked('rejected', '/provider/verify-id')).toBe(false);
+    expect(pathOpenWhileIdLocked('rejected', '/provider/support')).toBe(true);
+
+    await mockApi.login('rej@gmail.com', 'x');
+    expect(useAppStore.getState().currentSession?.user.idCheck).toBe('rejected');
+    await expect(
+      mockApi.submitIdCheck({ idType: 'national_id', idNumber: '32145678', front: jpeg('f'), back: jpeg('b'), selfie: jpeg('s') }),
+    ).rejects.toMatchObject({ code: 'INVALID_TRANSITION' });
+    render(appRoutes('/provider/verify-id'));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/provider/dashboard'));
+    expect(await screen.findByRole('heading', { name: "We couldn't accept your ID" })).toBeInTheDocument();
+    expect(screen.getByText('The ID belongs to someone else.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Send ID again/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Contact support' }));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/provider/support'));
+  });
+
+  describe('in-page camera', () => {
+    const realMedia = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
+    afterEach(() => {
+      if (realMedia) Object.defineProperty(navigator, 'mediaDevices', realMedia);
+      else delete (navigator as { mediaDevices?: unknown }).mediaDevices;
+      vi.restoreAllMocks();
+    });
+
+    function fakeCamera(getUserMedia: () => Promise<MediaStream>) {
+      const stop = vi.fn();
+      Object.defineProperty(navigator, 'mediaDevices', {
+        configurable: true,
+        value: {
+          getUserMedia: vi.fn(getUserMedia),
+          enumerateDevices: vi.fn(async () => [{ kind: 'videoinput' }, { kind: 'videoinput' }]),
+        },
+      });
+      vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(async () => undefined);
+      return { stop, stream: { getTracks: () => [{ stop }] } as unknown as MediaStream };
+    }
+
+    async function toFrontStep() {
+      await registerRunner();
+      render(appRoutes('/provider/verify-id'));
+      await screen.findByRole('heading', { name: 'Which ID do you have?' });
+      fireEvent.change(screen.getByLabelText('ID number'), { target: { value: '32145678' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+      await screen.findByRole('heading', { name: 'Front of your ID' });
+    }
+
+    it('"Take photo" opens the live camera (not a file picker); "Use photo" keeps it and offers "Retake photo"', async () => {
+      const cam = fakeCamera(async () => cam.stream);
+      await toFrontStep();
+      const pickerClick = vi.spyOn(HTMLInputElement.prototype, 'click');
+      fireEvent.click(screen.getByRole('button', { name: 'Take photo' }));
+      const sheet = await screen.findByRole('dialog', { name: 'Front of your ID' });
+      expect(pickerClick).not.toHaveBeenCalled();
+      expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledWith(
+        expect.objectContaining({ video: expect.objectContaining({ facingMode: { ideal: 'environment' } }) }),
+      );
+      expect(await within(sheet).findByRole('button', { name: 'Switch camera' })).toBeInTheDocument();
+
+      // Take the shot (jsdom has no real video or canvas: stand in for them just for the capture).
+      vi.spyOn(HTMLVideoElement.prototype, 'videoWidth', 'get').mockReturnValue(1280);
+      vi.spyOn(HTMLVideoElement.prototype, 'videoHeight', 'get').mockReturnValue(720);
+      const getContext = vi
+        .spyOn(HTMLCanvasElement.prototype, 'getContext')
+        .mockReturnValue({ drawImage: () => undefined } as unknown as CanvasRenderingContext2D);
+      const toBlob = vi
+        .spyOn(HTMLCanvasElement.prototype, 'toBlob')
+        .mockImplementation((cb) => cb(new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' })));
+      await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Take photo' })).toBeEnabled());
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Take photo' }));
+      expect(await within(sheet).findByRole('button', { name: 'Retake photo' })).toBeInTheDocument();
+      expect(cam.stop).toHaveBeenCalled(); // camera light goes off while reviewing the shot
+      getContext.mockRestore();
+      toBlob.mockRestore();
+
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Use photo' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(await screen.findByText('Photo taken')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Retake photo' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Re-upload' })).not.toBeInTheDocument();
+    });
+
+    it('a blocked camera says so and offers an upload instead', async () => {
+      fakeCamera(async () => {
+        throw Object.assign(new Error('denied'), { name: 'NotAllowedError' });
+      });
+      await toFrontStep();
+      fireEvent.click(screen.getByRole('button', { name: 'Take photo' }));
+      const sheet = await screen.findByRole('dialog', { name: 'Front of your ID' });
+      expect(await within(sheet).findByText('Camera is blocked')).toBeInTheDocument();
+      expect(within(sheet).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+      const pickerClick = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined);
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Upload a photo instead' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(pickerClick).toHaveBeenCalled();
+    });
+
+    it('no camera on the device: no "Try again", just upload', async () => {
+      fakeCamera(async () => {
+        throw Object.assign(new Error('none'), { name: 'NotFoundError' });
+      });
+      await toFrontStep();
+      fireEvent.click(screen.getByRole('button', { name: 'Take photo' }));
+      const sheet = await screen.findByRole('dialog', { name: 'Front of your ID' });
+      expect(await within(sheet).findByText('No camera found')).toBeInTheDocument();
+      expect(within(sheet).queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Close camera' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
   });
 
   it('existing runners (no ID check record) are not affected', async () => {
@@ -407,7 +529,7 @@ describe('Admin Verification page (ID checks + Express tabs)', () => {
     await waitFor(() => expect(within(panel).getAllByRole('img')).toHaveLength(3));
     expect(within(panel).getByText('1 of 3')).toBeInTheDocument();
 
-    const approve = within(panel).getByRole('button', { name: 'Approve runner' });
+    const approve = within(panel).getByRole('button', { name: 'Approve' });
     expect(approve).toBeDisabled();
     fireEvent.click(within(panel).getByLabelText(/The name matches the account/));
     fireEvent.keyDown(window, { key: '2' });
@@ -418,7 +540,7 @@ describe('Admin Verification page (ID checks + Express tabs)', () => {
     // Arrow keys move between runners (and the ticks reset).
     fireEvent.keyDown(window, { key: 'ArrowRight' });
     panel = await screen.findByRole('dialog', { name: 'Review ID for Runner 01' });
-    expect(within(panel).getByRole('button', { name: 'Approve runner' })).toBeDisabled();
+    expect(within(panel).getByRole('button', { name: 'Approve' })).toBeDisabled();
     fireEvent.keyDown(window, { key: 'ArrowLeft' });
     panel = await screen.findByRole('dialog', { name: 'Review ID for Runner 00' });
     await waitFor(() => expect(within(panel).getAllByRole('img')).toHaveLength(3));
@@ -476,5 +598,64 @@ describe('Admin Verification page (ID checks + Express tabs)', () => {
     fireEvent.click(screen.getByRole('tab', { name: /ID checks/ }));
     expect(await screen.findByRole('row', { name: 'ID check for Runner 00' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Review policy' })).not.toBeInTheDocument();
+  }, 30000);
+  it('Reject needs a reason; it shows under Reviewed with the photos, and can be reopened', async () => {
+    seedQueue(2);
+    await openPage();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.click(await screen.findByRole('button', { name: 'Review Runner 00' }));
+    let panel = await screen.findByRole('dialog', { name: 'Review ID for Runner 00' });
+    await waitFor(() => expect(within(panel).getAllByRole('img')).toHaveLength(3));
+
+    // X opens the reject form; a reason is needed.
+    fireEvent.keyDown(window, { key: 'x' });
+    expect(within(panel).getByText('Why are you rejecting this ID?')).toBeInTheDocument();
+    const rejectBtn = within(panel).getByRole('button', { name: 'Reject ID' });
+    expect(rejectBtn).toBeDisabled();
+    fireEvent.click(within(panel).getByLabelText('Something else (explain in the note).'));
+    expect(rejectBtn).toBeDisabled(); // "something else" needs the note
+    fireEvent.click(within(panel).getByLabelText('The ID belongs to someone else.'));
+    fireEvent.click(rejectBtn);
+    expect(undoToast()).toHaveTextContent("Runner 00's ID was rejected.");
+    await act(async () => {
+      vi.advanceTimersByTime(6100);
+    });
+    await waitFor(() => expect(useAppStore.getState().idChecks?.usr_q_00?.status).toBe('rejected'));
+    vi.useRealTimers();
+    expect(useAppStore.getState().idChecks?.usr_q_00?.reason).toBe('The ID belongs to someone else.');
+    const note = useAppStore.getState().notifications.find((n) => n.userId === 'usr_q_00' && n.kind === 'id_check_rejected');
+    expect(note?.message).toBe('Your ID was not accepted: The ID belongs to someone else.');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    // Reviewed: the decision, who made it, and the photos (read-only).
+    fireEvent.click(screen.getByRole('button', { name: 'Reviewed' }));
+    const row = await screen.findByRole('row', { name: 'Reviewed ID for Runner 00' });
+    expect(within(row).getByText('Rejected')).toBeInTheDocument();
+    expect(within(row).getByText('by Grace Admin')).toBeInTheDocument();
+    const chips = screen.getByRole('group', { name: 'Filter reviewed IDs' });
+    expect(within(chips).getByRole('button', { name: /Rejected/ })).toHaveTextContent('1');
+    fireEvent.click(within(chips).getByRole('button', { name: /Approved/ }));
+    expect(await screen.findByText('Nothing matches this search or filter.', { exact: false })).toBeInTheDocument();
+    fireEvent.click(within(chips).getByRole('button', { name: /^All/ }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'View Runner 00' }));
+    panel = await screen.findByRole('dialog', { name: 'ID record for Runner 00' });
+    await waitFor(() => expect(within(panel).getAllByRole('img')).toHaveLength(3));
+    expect(within(panel).getByText('30000000')).toBeInTheDocument();
+    expect(within(panel).getByText('The ID belongs to someone else.')).toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: /^Approve/ })).not.toBeInTheDocument();
+
+    // Rejected by mistake: let them send again.
+    fireEvent.click(within(panel).getByRole('button', { name: 'Let them send again' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Reopen ID check' }));
+    await waitFor(() => expect(useAppStore.getState().idChecks?.usr_q_00?.status).toBe('reupload'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const row2 = await screen.findByRole('row', { name: 'Reviewed ID for Runner 00' });
+    await waitFor(() => expect(within(row2).getByText('Asked to re-upload')).toBeInTheDocument());
+
+    // Back to Waiting: Runner 01 is still there.
+    fireEvent.click(screen.getByRole('button', { name: /^Waiting/ }));
+    await waitFor(() => expect(rowNames()).toEqual(['Runner 01']));
   }, 30000);
 });

@@ -13,6 +13,7 @@ function sentOn(iso: string | null): string | null {
  * The only thing on a runner's dashboard until an admin approves their ID.
  * - pending: "Awaiting verification" with when it was sent.
  * - reupload: the admin's reason and a button to send the ID again.
+ * - rejected: the admin's reason; only Support (an admin can reopen the check).
  */
 export const IdCheckWaitCard: React.FC<{
   status: IdCheckStatus;
@@ -36,6 +37,29 @@ export const IdCheckWaitCard: React.FC<{
               Send ID again
             </button>
             <button type="button" className="btn" onClick={onSupport}>
+              Contact support
+            </button>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  if (status === 'rejected') {
+    return (
+      <div className="idwait">
+        <section className="idwait-card" aria-labelledby="idwait-title">
+          <div className="idwait-icon idwait-icon--warn" aria-hidden="true">
+            <Icon name="x" />
+          </div>
+          <h1 id="idwait-title">We couldn't accept your ID</h1>
+          {reason && <p className="idwait-reason">{reason}</p>}
+          <p className="idwait-text">
+            You can't take errands with this account. If you think this is a mistake, contact support and we'll look at it
+            again.
+          </p>
+          <div className="idwait-actions">
+            <button type="button" className="btn btn-primary" onClick={onSupport}>
               Contact support
             </button>
           </div>
