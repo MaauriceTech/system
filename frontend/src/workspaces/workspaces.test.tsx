@@ -675,13 +675,18 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
       expect(screen.getByRole('button', { name: /Waiting for PIN/i })).toBeDisabled();
     });
 
-    // Wait for the 2.5s STK polling interval to observe 'success' and close #dlg-pay
+    // The 2.5s STK polling interval observes 'success' and shows the receipt.
     await waitFor(
       () => {
-        expect(document.querySelector('#dlg-pay')).toBeNull();
+        expect(screen.getByText(/Payment successful/i)).toBeInTheDocument();
       },
       { timeout: 6000 },
     );
+    expect(screen.getAllByText(/QJK1234567/).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: /^Done$/ }));
+    await waitFor(() => {
+      expect(document.querySelector('#dlg-pay')).toBeNull();
+    });
   }, 25000);
 
   it('flags expired Express requests, displays customer ratings on Errand Detail, and filters Customers in AdminWorkspace', async () => {

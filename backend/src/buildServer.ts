@@ -38,6 +38,7 @@ export function buildServer(): { app: Express; pool: pg.Pool; env: Env } {
 
   const darajaService = createDarajaService({
     mode: env.DARAJA_MODE,
+    simulation: env.darajaSimulation,
     pool,
     sandboxConfig:
       env.DARAJA_MODE === 'sandbox'

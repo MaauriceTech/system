@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type pg from 'pg';
 import {
@@ -12,8 +13,11 @@ import { AppError, parseInput } from '../lib/errors.js';
 import { logger } from '../lib/logger.js';
 import type { AuthUser } from '../middleware/auth.js';
 import {
+  buildSyntheticCallbackBody,
   type DarajaCallbackBody,
   type DarajaService,
+  type StkPushRequest,
+  type StkPushResponse,
 } from './darajaService.js';
 import { autoConfirmDue } from './errandService.js';
 import { normalizeKenyanPhone } from './validation.js';
@@ -188,6 +192,39 @@ export async function getCommission(
   };
 }
 
+/** How long an STK prompt stays open before the payment is marked failed. */
+const STK_PROMPT_TTL_MS = 120_000;
+
+/**
+ * Sends the STK Push to the Safaricom sandbox. When the on-screen simulation is on and the
+ * sandbox cannot be reached, the payment still starts (with a simulated CheckoutRequestID) so the
+ * provider can finish the prompt on screen. With the simulation off, errors propagate as before.
+ */
+async function startStkPush(
+  darajaService: DarajaService,
+  req: StkPushRequest,
+): Promise<StkPushResponse> {
+  try {
+    return await darajaService.initiateStkPush(req);
+  } catch (err) {
+    if (!darajaService.simulation) throw err;
+    logger.warn({ err }, 'Safaricom sandbox unreachable; continuing with the on-screen M-Pesa simulation');
+    const suffix = randomUUID().replace(/-/g, '').slice(0, 12);
+    const checkoutRequestId = `ws_CO_SIM_${Date.now()}_${suffix}`;
+    const merchantRequestId = `mr_SIM_${Date.now()}_${suffix.slice(0, 6)}`;
+    return {
+      checkoutRequestId,
+      merchantRequestId,
+      darajaResponse: {
+        CheckoutRequestID: checkoutRequestId,
+        MerchantRequestID: merchantRequestId,
+        ResponseCode: '0',
+        ResponseDescription: 'Simulated: Safaricom sandbox unreachable, finish the prompt on screen.',
+      },
+    };
+  }
+}
+
 /**
  * Reference & T-7.3: POST /providers/:id/pay-commission
  * Initiates an M-PESA STK Push payment for the provider's entire commission balance.
@@ -250,7 +287,7 @@ export async function payCommissionById(
   }
 
   // 1. Call Daraja STK Push FIRST. If Safaricom throws, error propagates and no DB row is created.
-  const stk = await darajaService.initiateStkPush({
+  const stk = await startStkPush(darajaService, {
     amount: profile.commission_owed,
     accountReference: `COMMISSION-${providerUserId}`,
     transactionDesc: 'Nyeri Errands Connect commission settlement',
@@ -349,7 +386,7 @@ export async function payCommission(
     ? normalizeKenyanPhone(parsedInput.phone)
     : null;
 
-  const stk = await darajaService.initiateStkPush({
+  const stk = await startStkPush(darajaService, {
     amount,
     accountReference: `COMMISSION-${caller.id}`,
     transactionDesc: 'Nyeri Errands Connect commission settlement',
@@ -501,6 +538,79 @@ export async function processDarajaCallback(
   });
 
   return { ResultCode: 0, ResultDesc: 'Accepted' };
+}
+
+const simulateSchema = z.object({
+  outcome: z.enum(['success', 'cancelled']),
+});
+
+/**
+ * POST /api/provider/commission/payments/:id/simulate
+ * Finishes a pending STK prompt from the on-screen M-Pesa simulation (project demo only).
+ * Builds the same stkCallback body Safaricom sends and runs it through processDarajaCallback,
+ * so the balance, unblock and notification follow exactly the real path. Idempotent: if the
+ * payment was already finalised (e.g. the real sandbox callback arrived first), it is returned
+ * unchanged.
+ */
+export async function simulateStkResult(
+  pool: pg.Pool,
+  caller: AuthUser,
+  paymentId: string,
+  rawBody: unknown,
+  darajaService: DarajaService,
+): Promise<{ payment: CommissionPaymentResponse }> {
+  if (caller.role !== 'provider') {
+    throw new AppError('FORBIDDEN', 'Only providers can pay commission.');
+  }
+  if (!darajaService.simulation) {
+    throw new AppError('NOT_FOUND', 'Not found.');
+  }
+  const { outcome } = parseInput(simulateSchema, rawBody ?? {});
+
+  const selectSql = `select id, provider_id, amount, phone, checkout_request_id, merchant_request_id,
+            status, mpesa_receipt, created_at, completed_at
+     from public.commission_payments
+     where id::text = $1 and provider_id = $2`;
+  const found = await pool.query<DbCommissionPaymentRow & { merchant_request_id: string | null }>(
+    selectSql,
+    [paymentId, caller.id],
+  );
+  const row = found.rows[0];
+  if (!row) {
+    throw new AppError('NOT_FOUND', 'Payment not found.');
+  }
+  if (row.status !== 'pending') {
+    return { payment: mapPaymentRow(row) };
+  }
+  if (!row.checkout_request_id) {
+    throw new AppError('INVALID_TRANSITION', 'This payment has no M-Pesa prompt to finish.');
+  }
+
+  const createdMs = new Date(row.created_at).getTime();
+  if (clock.now().getTime() - createdMs > STK_PROMPT_TTL_MS) {
+    await pool.query(
+      `update public.commission_payments
+       set status = 'failed', completed_at = $1
+       where id = $2 and status = 'pending'`,
+      [clock.now().toISOString(), row.id],
+    );
+    throw new AppError('INVALID_TRANSITION', 'This M-Pesa prompt has expired. Please try again.');
+  }
+
+  const body = buildSyntheticCallbackBody({
+    checkoutRequestId: row.checkout_request_id,
+    merchantRequestId: row.merchant_request_id ?? `mr_SIM_${Date.now()}`,
+    amount: Number(row.amount),
+    phone: row.phone || '254700000000',
+    outcome,
+  });
+  // Mark it in the audit trail; the rest is identical to Safaricom's payload.
+  const cb = body.Body?.stkCallback;
+  if (cb) cb.ResultDesc = `${cb.ResultDesc ?? ''} (sandbox simulation)`;
+  await processDarajaCallback(pool, body, darajaService);
+
+  const after = await pool.query<DbCommissionPaymentRow>(selectSql, [paymentId, caller.id]);
+  return { payment: mapPaymentRow(after.rows[0]!) };
 }
 
 /**

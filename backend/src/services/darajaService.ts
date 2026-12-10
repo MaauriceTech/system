@@ -208,6 +208,8 @@ export interface DarajaSandboxConfig {
 
 export interface DarajaService {
   readonly mode: 'sandbox' | 'mock';
+  /** On-screen STK prompt simulation for the project demo (no real money moves). */
+  readonly simulation: boolean;
   readonly testPhoneNumber?: string;
   initiateStkPush(req: StkPushRequest): Promise<StkPushResponse>;
   scheduleMockCallback(params: {
@@ -239,6 +241,7 @@ export function createDarajaService(options: {
   sandboxConfig?: DarajaSandboxConfig;
   onCallback: (body: DarajaCallbackBody) => Promise<void>;
   initialMockDelayMs?: number;
+  simulation?: boolean;
 }): DarajaService {
   let mockDelayMs = options.initialMockDelayMs ?? 3000;
   let mockOutcome: DarajaMockOutcome = 'success';
@@ -246,6 +249,7 @@ export function createDarajaService(options: {
 
   return {
     mode: options.mode,
+    simulation: options.simulation ?? false,
     testPhoneNumber: options.sandboxConfig?.testPhoneNumber || options.sandboxConfig?.testPhone,
 
     setMockDelayMs(ms: number) {

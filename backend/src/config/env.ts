@@ -27,6 +27,12 @@ const schema = z.object({
   DARAJA_CALLBACK_TOKEN: z.string().min(1).default('dev-daraja-callback-token'),
   DARAJA_TEST_PHONE: z.string().optional(),
   DARAJA_TEST_PHONE_NUMBER: z.string().optional(),
+  /**
+   * On-screen M-Pesa prompt simulation (final-year project demo). 'on' lets the provider finish
+   * the STK prompt in the browser and shows a successful payment even when the Safaricom sandbox
+   * never calls back. Default: on everywhere except tests.
+   */
+  DARAJA_SIMULATION: z.enum(['on', 'off']).optional(),
 });
 
 export type DarajaMode = 'sandbox' | 'mock';
@@ -35,6 +41,8 @@ export type Env = Omit<z.infer<typeof schema>, 'DARAJA_MODE'> & {
   DARAJA_MODE: DarajaMode;
   /** True only when DEV_TOOLS=true and NODE_ENV is not production. */
   devToolsEnabled: boolean;
+  /** True when the on-screen M-Pesa prompt simulation is enabled. */
+  darajaSimulation: boolean;
 };
 
 /**
@@ -95,5 +103,8 @@ export function loadEnv(source: Record<string, string | undefined>): Env {
       throw new Error(`Daraja sandbox mode needs these variables: ${missing.join(', ')}`);
     }
   }
-  return { ...env, DARAJA_MODE: mode, devToolsEnabled };
+  const darajaSimulation = env.DARAJA_SIMULATION
+    ? env.DARAJA_SIMULATION === 'on'
+    : env.NODE_ENV !== 'test';
+  return { ...env, DARAJA_MODE: mode, devToolsEnabled, darajaSimulation };
 }
