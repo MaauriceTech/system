@@ -723,7 +723,6 @@ const IdReviewPanel: React.FC<{
                     onChange={() => setTicks((t) => t.map((v, j) => (j === i ? !v : v)))}
                   />
                   <span>{label}</span>
-                  <kbd aria-hidden="true">{i + 1}</kbd>
                 </label>
               ))}
             </fieldset>
@@ -759,21 +758,6 @@ const IdReviewPanel: React.FC<{
         <footer className="vf-pf">
           {mode === 'view' ? (
             <>
-              <span
-                className="vf-keys"
-                title="Keyboard shortcuts: Left/Right arrow = previous/next runner, 1-3 = tick a check, A = approve, R = ask to re-upload, X = reject, Esc = close"
-              >
-                <span className="vf-keys-lab">Keys:</span>
-                <kbd aria-hidden="true">←</kbd>
-                <kbd aria-hidden="true">→</kbd>
-                <span>next runner</span>
-                <kbd aria-hidden="true">A</kbd>
-                <span>approve</span>
-                <kbd aria-hidden="true">R</kbd>
-                <span>re-upload</span>
-                <kbd aria-hidden="true">X</kbd>
-                <span>reject</span>
-              </span>
               <div className="vf-pf-btns">
                 <button type="button" className="btn btn-ghost-danger" onClick={() => switchMode('reject')}>
                   Reject

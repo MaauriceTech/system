@@ -288,15 +288,6 @@ html[data-nec-workspace="true"] .vf-checks textarea {
   padding: 8px 10px;
   resize: vertical;
 }
-html[data-nec-workspace="true"] .vf-panel kbd {
-  font: 600 11px/1 ui-monospace, monospace;
-  padding: 3px 6px;
-  border-radius: 5px;
-  border: 1px solid var(--line-strong);
-  border-bottom-width: 2px;
-  color: var(--muted);
-  background: var(--surface);
-}
 html[data-nec-workspace="true"] .vf-pf {
   display: flex;
   justify-content: space-between;
@@ -373,8 +364,6 @@ html[data-nec-workspace="true"] .vf-toast.vf-toast-panel { left: auto; right: ca
   html[data-nec-workspace="true"] .vf-row > .vf-id { flex-direction: row; gap: 8px; align-items: baseline; }
   html[data-nec-workspace="true"] .vf-row > .vf-notes:has(.vf-none) { display: none; }
   html[data-nec-workspace="true"] .vf-xlist .vf-row > .vf-acts { grid-column: 1 / -1; grid-row: auto; justify-self: stretch; justify-content: flex-end; padding-left: 46px; }
-  html[data-nec-workspace="true"] .vf-keys { display: none; }
-  html[data-nec-workspace="true"] .vf-checks kbd { display: none; }
 }
 @media (max-width: 560px) {
   html[data-nec-workspace="true"] .vf-panel { width: 100vw; border-left: 0; }
@@ -492,17 +481,10 @@ html[data-nec-workspace="true"] .vf-verdict-rejected { border-color: color-mix(i
 html[data-nec-workspace="true"] .vf-verdict-reupload { border-color: color-mix(in srgb, var(--amber) 45%, var(--line)); }
 html[data-nec-workspace="true"] .vf-none-box { margin: 0; padding: 18px; text-align: center; border: 1px dashed var(--line-strong); border-radius: 10px; color: var(--muted); font-size: 13px; }
 
-/* ---------- panel footer: 3 buttons + keyboard hint ---------- */
+/* ---------- panel footer: note + buttons ---------- */
 html[data-nec-workspace="true"] .vf-pf { flex-wrap: wrap; }
 html[data-nec-workspace="true"] .vf-keys { flex: 1 1 240px; }
-html[data-nec-workspace="true"] .vf-keys-lab { font-weight: 600; margin-right: 2px; }
-html[data-nec-workspace="true"] .vf-keys > span:not(.vf-keys-lab) { margin-right: 6px; }
 html[data-nec-workspace="true"] .vf-pf-btns { margin-left: auto; }
-/* Touch screens have no keyboard: hide the shortcut hint. */
-@media (hover: none) and (pointer: coarse) {
-  html[data-nec-workspace="true"] .vf-keys:not(.vf-keys-say) { display: none; }
-  html[data-nec-workspace="true"] .vf-checks kbd { display: none; }
-}
 @media (max-width: 860px) {
   html[data-nec-workspace="true"] .vf-keys.vf-keys-say { display: flex; flex-basis: 100%; }
   html[data-nec-workspace="true"] .vf-rlist .vf-row { grid-template-columns: minmax(0, 1fr) auto; }
