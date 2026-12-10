@@ -32,6 +32,10 @@ import {
   UserStatus,
   AdminIdCheck,
   AdminIdCheckPage,
+  AdminIdCheckRecord,
+  AdminReviewedIdPage,
+  IdReviewDecision,
+  ReviewedIdQuery,
   IdQueueQuery,
   IdCheckStatus,
   IdCheckSubmission,
@@ -1431,7 +1435,7 @@ const testApi = {
       ? {
           status: rec.status,
           idType: rec.idType,
-          reason: rec.status === 'reupload' ? rec.reason : null,
+          reason: rec.status === 'reupload' || rec.status === 'rejected' ? rec.reason : null,
           submittedAt: rec.submittedAt,
           reviewedAt: rec.reviewedAt,
         }
@@ -1453,6 +1457,9 @@ const testApi = {
     const status = testIdCheckStatus(session.user.id);
     if (status === 'pending') throw createError('INVALID_TRANSITION', 'Your ID is already being checked.');
     if (status === 'approved') throw createError('INVALID_TRANSITION', 'Your ID is already approved.');
+    if (status === 'rejected') {
+      throw createError('INVALID_TRANSITION', 'Your ID was not accepted. Contact support if you think this is a mistake.');
+    }
     const prev = store.idChecks?.[session.user.id];
     const now = clock.nowISO();
     const rec = {
@@ -1578,50 +1585,143 @@ const testApi = {
 
   async reviewIdCheck(
     userId: string,
-    decision: 'approve' | 'reupload',
+    decision: IdReviewDecision,
     reason?: string,
     _opts: { keepalive?: boolean } = {},
   ): Promise<MyIdCheck> {
     const store = useAppStore.getState();
-    if (store.currentSession?.user.role !== 'admin') throw createError('FORBIDDEN', 'Only admins can review IDs.');
+    const admin = store.currentSession?.user;
+    if (admin?.role !== 'admin') throw createError('FORBIDDEN', 'Only admins can review IDs.');
     const rec = store.idChecks?.[userId];
     if (!rec) throw createError('NOT_FOUND', 'ID check not found.');
-    if (rec.status !== 'pending') {
+    if (decision === 'reopen') {
+      if (rec.status !== 'rejected') throw createError('INVALID_TRANSITION', 'Only a rejected ID can be reopened.');
+    } else if (rec.status !== 'pending') {
       throw createError(
         'INVALID_TRANSITION',
-        rec.status === 'approved' ? 'This ID was already approved.' : 'This runner was already asked to re-upload.',
+        rec.status === 'approved'
+          ? 'This ID was already approved.'
+          : rec.status === 'rejected'
+            ? 'This ID was already rejected.'
+            : 'This runner was already asked to re-upload.',
       );
     }
     const why = (reason || '').trim();
-    if (decision === 'reupload' && why.length < 5) {
+    if (decision !== 'approve' && why.length < 5) {
       throw createError('VALIDATION_FAILED', 'Please check the highlighted fields.', {
-        reason: 'Tell the runner what to fix (at least 5 characters).',
+        reason:
+          decision === 'reject'
+            ? 'Tell the runner why their ID was not accepted (at least 5 characters).'
+            : 'Tell the runner what to fix (at least 5 characters).',
       });
     }
     const now = clock.nowISO();
-    const next = {
-      ...rec,
-      status: decision === 'approve' ? ('approved' as const) : ('reupload' as const),
-      reason: decision === 'approve' ? rec.reason : why,
-      reviewedAt: now,
-    };
+    const status = decision === 'approve' ? ('approved' as const) : decision === 'reject' ? ('rejected' as const) : ('reupload' as const);
+    const next = { ...rec, status, reason: decision === 'approve' ? rec.reason : why, reviewedAt: now, reviewedBy: admin.name };
     store.updateState((s) => ({
       idChecks: { ...(s.idChecks || {}), [userId]: next },
       users: s.users.map((u) => (u.id === userId ? { ...u, idCheck: next.status } : u)),
     }));
     testNotify(
       userId,
-      decision === 'approve' ? 'id_check_approved' : 'id_check_reupload',
-      decision === 'approve'
+      status === 'approved' ? 'id_check_approved' : status === 'rejected' ? 'id_check_rejected' : 'id_check_reupload',
+      status === 'approved'
         ? 'Your ID is approved. Set up your listing to start taking errands.'
-        : `Please send your ID again: ${why}`,
+        : status === 'rejected'
+          ? `Your ID was not accepted: ${why}`
+          : `Please send your ID again: ${why}`,
     );
     return {
       status: next.status,
       idType: next.idType,
-      reason: next.status === 'reupload' ? next.reason : null,
+      reason: next.status === 'approved' ? null : next.reason,
       submittedAt: next.submittedAt,
       reviewedAt: now,
+    };
+  },
+
+  async listReviewedIdChecks(query: ReviewedIdQuery = {}): Promise<AdminReviewedIdPage> {
+    const store = useAppStore.getState();
+    if (store.currentSession?.user.role !== 'admin') throw createError('FORBIDDEN', 'Only admins can review IDs.');
+    const pageSize = Math.min(Math.max(query.pageSize ?? 20, 1), 50);
+    const page = Math.max(query.page ?? 1, 1);
+    const rows = Object.entries(store.idChecks || {})
+      .filter(([, r]) => r.status === 'approved' || r.status === 'reupload' || r.status === 'rejected')
+      .map(([userId, r]) => {
+        const u = store.users.find((x) => x.id === userId);
+        return {
+          userId,
+          name: u?.name || 'Runner',
+          email: u?.email || '',
+          phone: u?.phone || null,
+          status: r.status as 'approved' | 'reupload' | 'rejected',
+          legacy: !r.submittedAt,
+          idType: r.idType,
+          idNumber: r.idNumber || '',
+          idLast4: r.idNumber ? r.idNumber.slice(-4) : null,
+          reason: r.status === 'approved' ? null : r.reason,
+          submittedAt: r.submittedAt,
+          reviewedAt: r.reviewedAt,
+          reviewedBy: r.reviewedBy ?? null,
+        };
+      });
+    const counts = {
+      all: rows.length,
+      approved: rows.filter((r) => r.status === 'approved').length,
+      reupload: rows.filter((r) => r.status === 'reupload').length,
+      rejected: rows.filter((r) => r.status === 'rejected').length,
+    };
+    const q = (query.q || '').trim().toLowerCase();
+    const qDigits = /^[+\d\s()-]+$/.test(q) ? q.replace(/\D/g, '').replace(/^0/, '254') : '';
+    const qId = normalizeIdNumber(q);
+    const f = query.filter || 'all';
+    const matched = rows
+      .filter((r) => f === 'all' || r.status === f)
+      .filter(
+        (r) =>
+          !q ||
+          r.name.toLowerCase().includes(q) ||
+          r.email.toLowerCase().includes(q) ||
+          (qId && r.idNumber.includes(qId)) ||
+          (qDigits.length >= 4 && (r.phone || '').replace(/\D/g, '').replace(/^0/, '254').includes(qDigits)),
+      )
+      .sort((a, b) => (query.sort === 'old' ? 1 : -1) * (Date.parse(a.reviewedAt || '') - Date.parse(b.reviewedAt || '') || 0));
+    return {
+      items: matched.slice((page - 1) * pageSize, page * pageSize).map(({ idNumber: _n, ...row }) => row),
+      total: matched.length,
+      page,
+      pageSize,
+      counts,
+    };
+  },
+
+  async getIdCheckRecord(userId: string): Promise<AdminIdCheckRecord> {
+    const store = useAppStore.getState();
+    if (store.currentSession?.user.role !== 'admin') throw createError('FORBIDDEN', 'Only admins can review IDs.');
+    const r = store.idChecks?.[userId];
+    if (!r) throw createError('NOT_FOUND', 'ID check not found.');
+    if (r.status === 'pending') throw createError('INVALID_TRANSITION', 'This ID is waiting for review.');
+    if (r.status === 'none') throw createError('NOT_FOUND', 'ID check not found.');
+    const all = Object.entries(store.idChecks || {});
+    const u = store.users.find((x) => x.id === userId);
+    return {
+      userId,
+      name: u?.name || 'Runner',
+      email: u?.email || '',
+      phone: u?.phone || null,
+      status: r.status,
+      legacy: !r.submittedAt,
+      idType: r.idType,
+      idLast4: r.idNumber ? r.idNumber.slice(-4) : null,
+      idNumber: r.idNumber,
+      reason: r.status === 'approved' ? null : r.reason,
+      submittedAt: r.submittedAt,
+      reviewedAt: r.reviewedAt,
+      reviewedBy: r.reviewedBy ?? null,
+      photos: r.photos,
+      sameNumberOn: all
+        .filter(([id, o]) => id !== userId && r.idNumber && o.idNumber === r.idNumber && o.idType === r.idType)
+        .map(([id]) => ({ userId: id, name: store.users.find((x) => x.id === id)?.name || 'Runner' })),
     };
   },
 
@@ -2934,7 +3034,7 @@ const liveApi = {
 
   async reviewIdCheck(
     userId: string,
-    decision: 'approve' | 'reupload',
+    decision: IdReviewDecision,
     reason?: string,
     opts: { keepalive?: boolean } = {},
   ): Promise<MyIdCheck> {
@@ -2943,6 +3043,21 @@ const liveApi = {
       body: JSON.stringify({ decision, reason: reason?.trim() || null }),
       keepalive: opts.keepalive,
     });
+  },
+
+  async listReviewedIdChecks(query: ReviewedIdQuery = {}): Promise<AdminReviewedIdPage> {
+    const qs = new URLSearchParams();
+    if (query.page && query.page > 1) qs.set('page', String(query.page));
+    if (query.pageSize) qs.set('pageSize', String(query.pageSize));
+    if (query.q?.trim()) qs.set('q', query.q.trim());
+    if (query.filter && query.filter !== 'all') qs.set('filter', query.filter);
+    if (query.sort && query.sort !== 'new') qs.set('sort', query.sort);
+    const tail = qs.toString();
+    return request<AdminReviewedIdPage>(`/admin/id-checks/reviewed${tail ? `?${tail}` : ''}`);
+  },
+
+  async getIdCheckRecord(userId: string): Promise<AdminIdCheckRecord> {
+    return request<AdminIdCheckRecord>(`/admin/id-checks/${encodeURIComponent(userId)}/record`);
   },
 
   async listCommissionPayments(): Promise<CommissionPayment[]> {

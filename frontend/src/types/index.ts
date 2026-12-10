@@ -16,14 +16,14 @@ export interface User {
   providerProfile?: ProviderProfile | null;
 }
 
-export type IdCheckStatus = 'none' | 'pending' | 'approved' | 'reupload';
+export type IdCheckStatus = 'none' | 'pending' | 'approved' | 'reupload' | 'rejected';
 export type IdDocType = 'national_id' | 'passport';
 
 /** The runner's own view of their ID check. */
 export interface MyIdCheck {
   status: IdCheckStatus;
   idType: IdDocType | null;
-  /** Only set when an admin asked for a re-upload. */
+  /** Only set when an admin asked for a re-upload or rejected the ID. */
   reason: string | null;
   submittedAt: string | null;
   reviewedAt: string | null;
@@ -85,6 +85,52 @@ export interface AdminIdCheck {
   sameNumberOn: { userId: string; name: string }[];
   /** Another admin opened this runner in the last 2 minutes. */
   reviewingBy?: string | null;
+}
+
+/** approve / reupload / reject a waiting ID; reopen a rejected one (the runner may send again). */
+export type IdReviewDecision = 'approve' | 'reupload' | 'reject' | 'reopen';
+
+export type ReviewedIdFilter = 'all' | 'approved' | 'reupload' | 'rejected';
+
+export interface ReviewedIdQuery {
+  page?: number;
+  pageSize?: number;
+  q?: string;
+  filter?: ReviewedIdFilter;
+  /** Default 'new' (latest decision first). */
+  sort?: 'old' | 'new';
+}
+
+/** One decided ID in the admin's "Reviewed" list (last 4 digits only, no photos). */
+export interface AdminReviewedIdRow {
+  userId: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  status: Exclude<IdCheckStatus, 'none' | 'pending'>;
+  /** Runner who existed before ID checks: approved automatically, no photos. */
+  legacy: boolean;
+  idType: IdDocType | null;
+  idLast4: string | null;
+  reason: string | null;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+  reviewedBy: string | null;
+}
+
+export interface AdminReviewedIdPage {
+  items: AdminReviewedIdRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+  counts: Record<ReviewedIdFilter, number>;
+}
+
+/** A decided ID opened read-only, with the full number and short-lived photo links. */
+export interface AdminIdCheckRecord extends AdminReviewedIdRow {
+  idNumber: string | null;
+  photos: { front: string | null; back: string | null; selfie: string | null };
+  sameNumberOn: { userId: string; name: string }[];
 }
 
 export interface IdCheckSubmission {
@@ -351,7 +397,8 @@ export type NotificationKind =
   | 'report_decided'
   | 'id_check_submitted'
   | 'id_check_approved'
-  | 'id_check_reupload';
+  | 'id_check_reupload'
+  | 'id_check_rejected';
 
 export interface Notification {
   id: string;

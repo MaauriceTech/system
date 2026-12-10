@@ -16,7 +16,8 @@ export type NotificationKind =
   | 'support_ticket_reply'
   | 'id_check_submitted'
   | 'id_check_approved'
-  | 'id_check_reupload';
+  | 'id_check_reupload'
+  | 'id_check_rejected';
 
 export interface NotificationResponse {
   id: string;

@@ -7,6 +7,8 @@ import {
   ID_PHOTO_MAX_BYTES,
   getMyIdCheck,
   getIdCheckForReview,
+  getIdCheckRecord,
+  listReviewedIdChecks,
   releaseIdCheckClaim,
   listIdCheckQueue,
   reviewIdCheck,
@@ -68,6 +70,17 @@ export function createIdCheckRouter(pool: pg.Pool, authDeps: AuthDeps, storage: 
   router.get('/admin/id-checks', auth, requireRole('admin'), async (req, res) => {
     if (!req.user) throw new AppError('UNAUTHENTICATED', 'Please sign in.');
     res.status(200).json(await listIdCheckQueue(pool, req.user, req.query));
+  });
+
+  // Registered before '/admin/id-checks/:userId' so "reviewed" is not read as a user id.
+  router.get('/admin/id-checks/reviewed', auth, requireRole('admin'), async (req, res) => {
+    if (!req.user) throw new AppError('UNAUTHENTICATED', 'Please sign in.');
+    res.status(200).json(await listReviewedIdChecks(pool, req.user, req.query));
+  });
+
+  router.get('/admin/id-checks/:userId/record', auth, requireRole('admin'), async (req, res) => {
+    if (!req.user) throw new AppError('UNAUTHENTICATED', 'Please sign in.');
+    res.status(200).json(await getIdCheckRecord(pool, req.user, String(req.params.userId), storage));
   });
 
   router.get('/admin/id-checks/:userId', auth, requireRole('admin'), async (req, res) => {

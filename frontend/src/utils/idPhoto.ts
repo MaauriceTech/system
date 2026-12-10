@@ -15,8 +15,11 @@ const MAX_SIDE = 1600;
 
 export class IdPhotoError extends Error {}
 
+/** iPhone camera photos; the browser redraws them as JPEG below when it can decode them. */
+const CAMERA_EXTRA_TYPES = ['image/heic', 'image/heif'];
+
 function looksLikeAllowedType(file: File): boolean {
-  if (ID_PHOTO_TYPES.includes(file.type)) return true;
+  if (ID_PHOTO_TYPES.includes(file.type) || CAMERA_EXTRA_TYPES.includes(file.type)) return true;
   // Some Android pickers send no type: fall back to the file name.
   return !file.type && /\.(jpe?g|png|webp)$/i.test(file.name);
 }

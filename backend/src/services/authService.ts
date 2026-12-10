@@ -27,7 +27,7 @@ export interface UserResponse {
   createdAt: string;
   hasListing?: boolean;
   /** Runners only: where their ID check stands ('none' = not sent yet). */
-  idCheck?: 'none' | 'pending' | 'approved' | 'reupload';
+  idCheck?: 'none' | 'pending' | 'approved' | 'reupload' | 'rejected';
 }
 
 export interface SessionResponse {
@@ -60,7 +60,7 @@ interface DbUserRow {
   avatar_url?: string | null;
   created_at: Date | string;
   has_listing: boolean;
-  id_check_status?: 'pending' | 'approved' | 'reupload' | null;
+  id_check_status?: 'pending' | 'approved' | 'reupload' | 'rejected' | null;
 }
 
 function toIsoString(val: Date | string): string {

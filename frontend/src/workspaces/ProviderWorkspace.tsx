@@ -3126,7 +3126,9 @@ export const ProviderWorkspace: React.FC = () => {
                 {idLocked
                   ? idCheck === 'reupload'
                     ? 'Send your ID again'
-                    : 'Awaiting verification'
+                    : idCheck === 'rejected'
+                      ? 'ID not accepted'
+                      : 'Awaiting verification'
                   : `${profile?.serviceType || liService} · ${profile?.area || liArea}`}
               </span>
             </div>
@@ -3265,6 +3267,8 @@ export const ProviderWorkspace: React.FC = () => {
                         navigate('/provider/support?show=reports');
                       } else if (n.kind === 'id_check_reupload') {
                         navigate(VERIFY_ID_PATH);
+                      } else if (n.kind === 'id_check_rejected') {
+                        navigate('/provider/dashboard');
                       } else if (n.kind === 'id_check_approved') {
                         navigate(hasSavedListing ? '/provider/dashboard' : '/provider/listing');
                       } else if (n.kind === 'payment_settled') {

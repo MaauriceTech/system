@@ -5,6 +5,7 @@ import type { IdCheckStatus, User } from '../types';
  * - 'none'      -> only the ID upload page.
  * - 'pending'   -> the dashboard (waiting message only) and Support.
  * - 'reupload'  -> the upload page (with the admin's reason) first; dashboard and Support stay open.
+ * - 'rejected'  -> the dashboard (the admin's reason) and Support; no upload page.
  * - 'approved'  -> the normal app (first the listing, if they have none yet).
  * Sessions saved before ID checks existed have no idCheck: treated as approved; the server still
  * refuses a listing until the ID is approved.
@@ -23,7 +24,7 @@ export function isIdLocked(status: IdCheckStatus): boolean {
 /** The runner's landing page after sign in (or when a page is not open to them yet). */
 export function providerHomePath(status: IdCheckStatus, hasListing: boolean): string {
   if (status === 'none' || status === 'reupload') return VERIFY_ID_PATH;
-  if (status === 'pending') return '/provider/dashboard';
+  if (status === 'pending' || status === 'rejected') return '/provider/dashboard';
   return hasListing ? '/provider/dashboard' : '/provider/listing';
 }
 

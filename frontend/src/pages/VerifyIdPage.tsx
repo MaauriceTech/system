@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Camera, Check, ChevronLeft, Lock, UserRound } from 'lucide-react';
+import { Camera, Check, ChevronLeft, Lock, Upload, UserRound } from 'lucide-react';
 import { BrandLogo } from '../components/common/BrandLogo';
 import { usePublicTheme } from '../components/public/publicTheme';
 import { STRINGS } from '../data/strings';
@@ -8,11 +8,14 @@ import { idNumberError, normalizeIdNumber } from '../services/api';
 import { mockApi } from '../services/mockApi';
 import type { IdDocType } from '../types';
 import { ID_PHOTO_ACCEPT, IdPhotoError, prepareIdPhoto } from '../utils/idPhoto';
+import { IdCamera, canUseLiveCamera } from './IdCamera';
 import './verifyId.css';
 
 type PhotoKey = 'front' | 'back' | 'selfie';
 type Step = 'details' | PhotoKey | 'review';
-type Photo = { blob: Blob; url: string };
+/** How the photo was added: decides "Retake photo" vs "Re-upload". */
+type PhotoSource = 'camera' | 'upload';
+type Photo = { blob: Blob; url: string; source: PhotoSource };
 
 const photoKeysFor = (t: IdDocType): PhotoKey[] => (t === 'passport' ? ['front', 'selfie'] : ['front', 'back', 'selfie']);
 const stepsFor = (t: IdDocType): Step[] => ['details', ...photoKeysFor(t), 'review'];
@@ -44,6 +47,7 @@ const PHOTO_COPY: Record<PhotoKey, { title: (t: IdDocType) => string; sub: strin
 };
 
 const thumbLabel = (k: PhotoKey, t: IdDocType) => labelsFor(k, t)[1];
+const redoLabel = (p: Photo | undefined) => (p?.source === 'upload' ? 'Re-upload' : 'Retake photo');
 
 /**
  * Standalone page where a new runner sends their ID (between sign-up and the dashboard).
@@ -65,6 +69,8 @@ export const VerifyIdPage: React.FC = () => {
   const [preparing, setPreparing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState<{ text: string; info?: boolean } | null>(null);
+  /** The in-page camera is open for this photo. */
+  const [cameraFor, setCameraFor] = useState<PhotoKey | null>(null);
 
   const cameraRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -135,19 +141,29 @@ export const VerifyIdPage: React.FC = () => {
     setServerNumErr(null);
   };
 
-  const openPicker = (key: PhotoKey, camera: boolean) => {
-    const input = camera ? cameraRef.current : fileRef.current;
+  /** The phone's own camera app (only when the in-page camera can't be used at all). */
+  const openNativeCamera = (key: PhotoKey) => {
+    const input = cameraRef.current;
     if (!input) return;
-    if (camera) input.setAttribute('capture', PHOTO_COPY[key].capture);
+    input.setAttribute('capture', PHOTO_COPY[key].capture);
     input.value = '';
     input.click();
   };
 
-  const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    // The picker only opens on a photo step, so the photo belongs to the current step.
-    const key = step === 'front' || step === 'back' || step === 'selfie' ? step : null;
-    if (!file || !key) return;
+  const openUpload = () => {
+    const input = fileRef.current;
+    if (!input) return;
+    input.value = '';
+    input.click();
+  };
+
+  /** "Take photo": the live camera in the page; old browsers get the phone's camera app. */
+  const openCamera = (key: PhotoKey) => {
+    if (canUseLiveCamera()) setCameraFor(key);
+    else openNativeCamera(key);
+  };
+
+  const keep = async (key: PhotoKey, file: File, source: PhotoSource) => {
     setPreparing(true);
     try {
       const blob = await prepareIdPhoto(file);
@@ -155,13 +171,27 @@ export const VerifyIdPage: React.FC = () => {
       setPhotos((prev) => {
         const old = prev[key];
         if (old) URL.revokeObjectURL(old.url);
-        return { ...prev, [key]: { blob, url } };
+        return { ...prev, [key]: { blob, url, source } };
       });
     } catch (err) {
       setToast({ text: err instanceof IdPhotoError ? err.message : "We couldn't use that photo. Try another one." });
     } finally {
       setPreparing(false);
     }
+  };
+
+  const onFile = (source: PhotoSource) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    // The picker only opens on a photo step, so the photo belongs to the current step.
+    const key = step === 'front' || step === 'back' || step === 'selfie' ? step : null;
+    if (!file || !key) return;
+    void keep(key, file, source);
+  };
+
+  const onCameraPhoto = (blob: Blob) => {
+    const key = cameraFor;
+    setCameraFor(null);
+    if (key) void keep(key, new File([blob], `${key}.jpg`, { type: 'image/jpeg' }), 'camera');
   };
 
   const submit = async () => {
@@ -331,7 +361,7 @@ export const VerifyIdPage: React.FC = () => {
                 type="button"
                 className="vid-rv-thumb"
                 onClick={() => go(k)}
-                aria-label={`Retake ${thumbLabel(k, idType)}`}
+                aria-label={`Change ${thumbLabel(k, idType)}`}
               >
                 {photos[k] && <img src={photos[k]!.url} alt="" />}
                 <small>{thumbLabel(k, idType)}</small>
@@ -363,14 +393,14 @@ export const VerifyIdPage: React.FC = () => {
             </div>
             <div className="vid-ok">
               <Check size={18} strokeWidth={2.6} aria-hidden />
-              Looks good
+              {photo.source === 'camera' ? 'Photo taken' : 'Photo uploaded'}
             </div>
           </>
         ) : (
           <button
             type="button"
             className={`vid-shot${tall ? ' tall' : ''}`}
-            onClick={() => openPicker(step, true)}
+            onClick={() => openCamera(step)}
             disabled={preparing}
           >
             <span className="vid-shot-icon">
@@ -385,18 +415,24 @@ export const VerifyIdPage: React.FC = () => {
             <button type="button" className="vid-btn" disabled={preparing} onClick={() => go(steps[stepIndex + 1])}>
               Continue
             </button>
-            <button type="button" className="vid-link" disabled={preparing} onClick={() => openPicker(step, true)}>
-              {preparing ? 'Preparing photo…' : 'Retake'}
+            <button
+              type="button"
+              className="vid-link"
+              disabled={preparing}
+              onClick={() => (photo.source === 'upload' ? openUpload() : openCamera(step))}
+            >
+              {preparing ? 'Preparing photo…' : redoLabel(photo)}
             </button>
           </>
         ) : (
           <>
-            <button type="button" className="vid-btn" disabled={preparing} onClick={() => openPicker(step, true)}>
+            <button type="button" className="vid-btn" disabled={preparing} onClick={() => openCamera(step)}>
               <Camera size={20} strokeWidth={2} aria-hidden />
               Take photo
             </button>
-            <button type="button" className="vid-link" disabled={preparing} onClick={() => openPicker(step, false)}>
-              Upload a file instead
+            <button type="button" className="vid-link" disabled={preparing} onClick={openUpload}>
+              <Upload size={16} strokeWidth={2} aria-hidden />
+              Upload a photo instead
             </button>
           </>
         )}
@@ -420,15 +456,37 @@ export const VerifyIdPage: React.FC = () => {
           {screen}
         </div>
       </main>
+      {/* Phone camera app fallback: Android only opens the camera directly for accept="image/*". */}
       <input
         ref={cameraRef}
         type="file"
-        accept={ID_PHOTO_ACCEPT}
+        accept="image/*"
         hidden
         data-testid="vid-camera-input"
-        onChange={onFile}
+        onChange={onFile('camera')}
       />
-      <input ref={fileRef} type="file" accept={ID_PHOTO_ACCEPT} hidden data-testid="vid-file-input" onChange={onFile} />
+      <input
+        ref={fileRef}
+        type="file"
+        accept={ID_PHOTO_ACCEPT}
+        hidden
+        data-testid="vid-file-input"
+        onChange={onFile('upload')}
+      />
+      {cameraFor && (
+        <IdCamera
+          title={PHOTO_COPY[cameraFor].title(idType)}
+          hint={PHOTO_COPY[cameraFor].sub}
+          facing={PHOTO_COPY[cameraFor].capture}
+          guide={cameraFor === 'selfie' ? 'selfie' : 'card'}
+          onUse={onCameraPhoto}
+          onCancel={() => setCameraFor(null)}
+          onUpload={() => {
+            setCameraFor(null);
+            openUpload();
+          }}
+        />
+      )}
       {toast && (
         <div className={`vid-toast${toast.info ? ' info' : ''}`} role="status">
           {toast.text}
