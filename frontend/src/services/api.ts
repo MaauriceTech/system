@@ -1233,6 +1233,8 @@ const testApi = {
     commissionBlocked: boolean;
     threshold: number;
     payments: CommissionPayment[];
+    /** True when the on-screen M-Pesa prompt simulation is on (project demo). */
+    simulation?: boolean;
   }> {
     const store = useAppStore.getState();
     const session = store.currentSession;
@@ -1242,7 +1244,37 @@ const testApi = {
       commissionBlocked: profile?.commissionBlocked ?? false,
       threshold: 500,
       payments: store.commissionPayments,
+      simulation: false,
     };
+  },
+
+  /** Finishes a pending STK prompt from the on-screen M-Pesa simulation (test store). */
+  async simulateStkPayment(
+    paymentId: string,
+    outcome: 'success' | 'cancelled',
+  ): Promise<CommissionPayment> {
+    const store = useAppStore.getState();
+    const found = store.commissionPayments.find((p) => p.id === paymentId);
+    if (!found) throw new Error('Payment not found.');
+    if (found.status !== 'pending') return found;
+    const done: CommissionPayment = {
+      ...found,
+      status: outcome,
+      mpesaReceipt: outcome === 'success' ? 'QJSIM12345' : null,
+      completedAt: clock.nowISO(),
+    };
+    store.updateState((s) => ({
+      commissionPayments: s.commissionPayments.map((p) => (p.id === paymentId ? done : p)),
+      profiles:
+        outcome === 'success'
+          ? s.profiles.map((p) =>
+              p.userId === found.providerId
+                ? { ...p, commissionOwed: Math.max(0, p.commissionOwed - found.amount) }
+                : p,
+            )
+          : s.profiles,
+    }));
+    return done;
   },
 
   async payCommission(amount?: number, phone?: string): Promise<CommissionPayment> {
@@ -2763,6 +2795,8 @@ const liveApi = {
     commissionBlocked: boolean;
     threshold: number;
     payments: CommissionPayment[];
+    /** True when the on-screen M-Pesa prompt simulation is on (project demo). */
+    simulation?: boolean;
   }> {
     const raw = await request<{
       commissionOwed: number;
@@ -2770,13 +2804,27 @@ const liveApi = {
       threshold?: number;
       blockThreshold?: number;
       payments: CommissionPayment[];
+      simulation?: boolean;
     }>('/provider/commission');
     return {
       commissionOwed: raw.commissionOwed,
       commissionBlocked: raw.commissionBlocked,
       threshold: raw.threshold ?? raw.blockThreshold ?? 500,
       payments: raw.payments || [],
+      simulation: Boolean(raw.simulation),
     };
+  },
+
+  /** Finishes a pending STK prompt from the on-screen M-Pesa simulation (project demo). */
+  async simulateStkPayment(
+    paymentId: string,
+    outcome: 'success' | 'cancelled',
+  ): Promise<CommissionPayment> {
+    const res = await request<{ payment: CommissionPayment }>(
+      `/provider/commission/payments/${encodeURIComponent(paymentId)}/simulate`,
+      { method: 'POST', body: JSON.stringify({ outcome }) },
+    );
+    return res.payment;
   },
 
   async payCommission(amount?: number, phone?: string): Promise<CommissionPayment> {

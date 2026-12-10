@@ -192,6 +192,7 @@ describe.skipIf(!hasDb)(
         blockThreshold: 500,
         payments: [],
         lastPayment: null,
+        simulation: false,
       });
 
       // Paying more than balance -> 400 PAYMENT_EXCEEDS_BALANCE

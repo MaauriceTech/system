@@ -22,6 +22,12 @@ export function createCommissionRouter(
     ctrl.payCommissionById,
   );
   router.post('/provider/commission/pay', auth, requireRole('provider'), ctrl.payCommission);
+  router.post(
+    '/provider/commission/payments/:id/simulate',
+    auth,
+    requireRole('provider'),
+    ctrl.simulateStk,
+  );
   router.post('/daraja/callback', ctrl.darajaCallback);
   router.post('/daraja/callback/:token', ctrl.darajaCallback);
   router.get('/admin/commission-payments', auth, requireRole('admin'), ctrl.listCommissionPayments);

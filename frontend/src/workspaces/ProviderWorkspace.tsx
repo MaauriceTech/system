@@ -87,6 +87,8 @@ import { ProviderOverview } from './ProviderOverview';
 import { StrikeNotice, StrikeRecord } from './StrikePanels';
 import { ProviderJobsBoard } from './ProviderJobsBoard';
 import { strikeDay } from './strikeDates';
+import { MpesaReceipt, MpesaSimPrompt } from './MpesaSimPrompt';
+import { displayPhone } from '../utils/mpesaDisplay';
 
 type ProviderRoute =
   | 'overview'
@@ -242,7 +244,9 @@ export const ProviderWorkspace: React.FC = () => {
     commissionBlocked: boolean;
     threshold: number;
     payments: CommissionPayment[];
-  }>({ commissionOwed: 0, commissionBlocked: false, threshold: 500, payments: [] });
+    /** On-screen M-Pesa prompt simulation (project demo) is on. */
+    simulation?: boolean;
+  }>({ commissionOwed: 0, commissionBlocked: false, threshold: 500, payments: [], simulation: false });
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([]);
   /** Incident reports this runner filed about customers (Support page). */
@@ -282,6 +286,12 @@ export const ProviderWorkspace: React.FC = () => {
   const [payStatusMsg, setPayStatusMsg] = useState('');
   const [payingCommission, setPayingCommission] = useState(false);
   const [activePendingPayment, setActivePendingPayment] = useState<CommissionPayment | null>(null);
+  /** Successful payment shown as a receipt inside the pay dialog until the provider taps Done. */
+  const [paidReceipt, setPaidReceipt] = useState<{
+    payment: CommissionPayment;
+    balanceAfter: number;
+    simulated: boolean;
+  } | null>(null);
   const payDlgRef = useRef<HTMLDialogElement>(null);
 
   // Listing form state
@@ -344,6 +354,7 @@ export const ProviderWorkspace: React.FC = () => {
     setPayPhone(user?.phone || '');
     setPayStatusMsg('');
     setActivePendingPayment(null);
+    setPaidReceipt(null);
     setPayOpen(true);
   }, [user?.phone]);
 
@@ -477,7 +488,7 @@ export const ProviderWorkspace: React.FC = () => {
   useEffect(() => {
     if (!payOpen || !activePendingPayment) return;
     let polls = 0;
-    const maxPolls = 24; // 60 seconds
+    const maxPolls = 48; // 120 seconds, the same window the server keeps a prompt open
     const interval = setInterval(async () => {
       polls += 1;
       try {
@@ -492,12 +503,16 @@ export const ProviderWorkspace: React.FC = () => {
         if (commData.commissionOwed === 0 || matched?.status === 'success') {
           clearInterval(interval);
           setActivePendingPayment(null);
-          const amt = matched?.amount ?? activePendingPayment.amount;
-          setPayStatusMsg(
-            `Payment of ${fmt.kes(amt)} confirmed (${matched?.mpesaReceipt || 'M-Pesa'}).`,
-          );
-          toast(`Commission settled (${fmt.kes(amt)}).`);
-          setPayOpen(false);
+          const settled: CommissionPayment = matched
+            ? matched
+            : { ...activePendingPayment, status: 'success', completedAt: new Date().toISOString() };
+          setPayStatusMsg('');
+          setPaidReceipt({
+            payment: settled,
+            balanceAfter: commData.commissionOwed,
+            simulated: Boolean(commData.simulation),
+          });
+          toast(`Commission settled (${fmt.kes(settled.amount)}).`);
           await loadWorkspace(true);
           return;
         }
@@ -1073,18 +1088,25 @@ export const ProviderWorkspace: React.FC = () => {
       const payment = await mockApi.payCommission(owedKes, validPhone);
       if (payment.status === 'success') {
         setActivePendingPayment(null);
-        setPayStatusMsg(
-          `Payment of ${fmt.kes(payment.amount)} confirmed (${payment.mpesaReceipt || 'M-Pesa'}).`,
-        );
+        setPayStatusMsg('');
+        setPaidReceipt({
+          payment,
+          balanceAfter: Math.max(0, owedKes - payment.amount),
+          simulated: Boolean(commission.simulation),
+        });
         toast(`Commission settled (${fmt.kes(payment.amount)}).`);
-        setPayOpen(false);
         await loadWorkspace(true);
       } else if (payment.status === 'pending') {
         setActivePendingPayment(payment);
-        setPayStatusMsg(
-          'STK Push sent to your phone. Enter your M-Pesa PIN to complete settlement…',
-        );
-        toast('STK Push initiated - check your phone.');
+        if (commission.simulation) {
+          setPayStatusMsg('');
+          toast('M-Pesa prompt sent. Finish it below.');
+        } else {
+          setPayStatusMsg(
+            'STK Push sent to your phone. Enter your M-Pesa PIN to complete settlement…',
+          );
+          toast('STK Push initiated - check your phone.');
+        }
       } else {
         setActivePendingPayment(null);
         setPayStatusMsg('Payment attempt did not complete. Please try again.');
@@ -1097,6 +1119,36 @@ export const ProviderWorkspace: React.FC = () => {
       toast(msg, true);
     } finally {
       setPayingCommission(false);
+    }
+  };
+
+  /** Finishes the on-screen M-Pesa prompt (simulation): Send = success, Cancel = cancelled. */
+  const finishSimulatedPrompt = async (outcome: 'success' | 'cancelled') => {
+    const pending = activePendingPayment;
+    if (!pending) return;
+    try {
+      const done = await mockApi.simulateStkPayment(pending.id, outcome);
+      setActivePendingPayment(null);
+      if (done.status === 'success') {
+        setPayStatusMsg('');
+        setPaidReceipt({
+          payment: done,
+          balanceAfter: Math.max(0, owedKes - done.amount),
+          simulated: true,
+        });
+        toast(`Commission settled (${fmt.kes(done.amount)}).`);
+      } else if (done.status === 'cancelled') {
+        setPayStatusMsg('You cancelled the M-Pesa prompt. Nothing was paid. You can try again.');
+      } else {
+        setPayStatusMsg('The M-Pesa prompt timed out. Nothing was paid. Please try again.');
+      }
+      await loadWorkspace(true);
+    } catch (err) {
+      setActivePendingPayment(null);
+      const msg = (err as AppError)?.message || 'Could not finish the M-Pesa prompt.';
+      setPayStatusMsg(msg);
+      toast(msg, true);
+      await loadWorkspace(true);
     }
   };
 
@@ -1501,6 +1553,7 @@ export const ProviderWorkspace: React.FC = () => {
           }}
           onPay={() => {
             setPayStatusMsg('');
+            setPaidReceipt(null);
             setPayOpen(true);
           }}
           isAvailable={!!profile?.isAvailable}
@@ -3393,13 +3446,39 @@ export const ProviderWorkspace: React.FC = () => {
           onCancel={(ev) => {
             ev.preventDefault();
             setActivePendingPayment(null);
+            setPaidReceipt(null);
             setPayOpen(false);
             loadWorkspace(true);
           }}
         >
           <div className="dlg" id="pay-form">
             <span className="kicker">Settle balance</span>
-            <h2 id="dp-title">Pay commission</h2>
+            <h2 id="dp-title">{paidReceipt ? 'Commission paid' : 'Pay commission'}</h2>
+            {paidReceipt ? (
+              <MpesaReceipt
+                payment={paidReceipt.payment}
+                balanceAfter={paidReceipt.balanceAfter}
+                simulated={paidReceipt.simulated}
+                onDone={() => {
+                  setPaidReceipt(null);
+                  setPayOpen(false);
+                  loadWorkspace(true);
+                }}
+              />
+            ) : activePendingPayment && commission.simulation ? (
+              <MpesaSimPrompt
+                amount={activePendingPayment.amount}
+                phone={activePendingPayment.phone}
+                safaricomNote={
+                  activePendingPayment.checkoutRequestId?.startsWith('ws_CO_SIM_')
+                    ? 'The Safaricom sandbox did not answer, so this prompt is shown on screen only.'
+                    : `The request also went to the Safaricom sandbox for ${displayPhone(activePendingPayment.phone)}. If a prompt shows on that phone, you can answer either one.`
+                }
+                onSend={() => finishSimulatedPrompt('success')}
+                onCancel={() => finishSimulatedPrompt('cancelled')}
+              />
+            ) : (
+            <>
             <div className="dlg-amount">
               <span>Amount due</span>
               <b className="num">{fmt.kes(owedKes)}</b>
@@ -3445,6 +3524,8 @@ export const ProviderWorkspace: React.FC = () => {
                 </button>
               )}
             </div>
+            </>
+            )}
           </div>
         </dialog>
       )}

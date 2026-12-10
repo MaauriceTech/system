@@ -8,6 +8,7 @@ import {
   payCommission,
   payCommissionById,
   processDarajaCallback,
+  simulateStkResult,
 } from '../services/commissionService.js';
 import type { DarajaService } from '../services/darajaService.js';
 
@@ -16,6 +17,7 @@ export interface CommissionHandlers {
   payCommission: RequestHandler;
   payCommissionById: RequestHandler;
   darajaCallback: RequestHandler;
+  simulateStk: RequestHandler;
   listCommissionPayments: RequestHandler;
 }
 
@@ -28,18 +30,24 @@ export function createCommissionController(
     getCommission: async (req, res) => {
       if (!req.user) throw new AppError('UNAUTHENTICATED', 'Please sign in.');
       const summary = await getCommission(pool, req.user);
-      res.status(200).json(summary);
+      res.status(200).json({ ...summary, simulation: darajaService.simulation });
     },
     payCommissionById: async (req, res) => {
       if (!req.user) throw new AppError('UNAUTHENTICATED', 'Please sign in.');
       const providerUserId = String(req.params.id ?? '');
       const result = await payCommissionById(pool, req.user, providerUserId, darajaService);
-      res.status(201).json(result);
+      res.status(201).json({ ...result, simulation: darajaService.simulation });
     },
     payCommission: async (req, res) => {
       if (!req.user) throw new AppError('UNAUTHENTICATED', 'Please sign in.');
       const result = await payCommission(pool, req.user, req.body, darajaService);
-      res.status(202).json(result);
+      res.status(202).json({ ...result, simulation: darajaService.simulation });
+    },
+    simulateStk: async (req, res) => {
+      if (!req.user) throw new AppError('UNAUTHENTICATED', 'Please sign in.');
+      const paymentId = String(req.params.id ?? '');
+      const result = await simulateStkResult(pool, req.user, paymentId, req.body, darajaService);
+      res.status(200).json(result);
     },
     darajaCallback: async (req, res) => {
       const token = req.params.token ? String(req.params.token) : undefined;
