@@ -342,6 +342,11 @@ export async function runConductSweeps(pool: Queryable): Promise<void> {
   const { recomputeEligibility } = await import('./trustService.js');
   await expireStrikePenalties(pool, recomputeEligibility);
 
+  // Scheduled errands: 24-hour and 1-hour reminders. pg_cron also runs this every 15 minutes
+  // on Supabase (migration 0018); calling it here covers databases without pg_cron.
+  // Idempotent: notifications_unique stops duplicates.
+  await pool.query('select public.run_reminders($1::timestamptz)', [nowIso]);
+
   // A1: remind the provider halfway to the start deadline.
   await pool.query(
     `insert into public.notifications (user_id, errand_id, kind, message, created_at)

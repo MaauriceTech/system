@@ -1,4 +1,9 @@
 /**
+ * NOT USED ANY MORE (kept for reference). Since migration 0018_schedule_reminders_cron.sql,
+ * pg_cron calls `public.run_reminders(now())` directly inside the database every 15 minutes,
+ * under the same job name, so this function does not need to be deployed. Do not run the
+ * setup SQL below as well: it would replace the direct job with a call to this function.
+ *
  * Supabase Scheduled Edge Function: scheduled-reminders (SPEC Section 8, T-5.3).
  *
  * Calls the PostgreSQL function `public.run_reminders(p_now timestamptz)` every 15 minutes
