@@ -3,7 +3,7 @@
  * It copies the local fresh_real database to a temporary "datatest" database, runs every case
  * with supertest, prints a summary, saves the results as JSON and drops the copy.
  *
- * Run from backend/:  DARAJA_MODE=mock npx tsx scripts/data-test.ts /tmp/results.json
+ * Run from backend/:  DARAJA_MODE=mock DARAJA_SIMULATION=off npx tsx scripts/data-test.ts /tmp/results.json
  * Results are written up in docs/testing/.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any, no-console -- test script: loose response typing and console summary are intended */
@@ -74,6 +74,16 @@ async function main() {
   const P2 = await user('provider', 'Njeri Wambui', '+254733444555');
   const P3 = await user('provider', 'Mwangi Gitau', '+254711999888');
   const A1 = await user('admin', 'County Operations', null);
+  // Runners need an approved ID check before they can save a listing (migration 0015). The ID
+  // check itself is covered by tests/id-checks.test.ts, so here an administrator has approved it.
+  for (const [pid, num] of [[P1, '12345678'], [P2, '23456789'], [P3, '34567890']]) {
+    await q(
+      `insert into public.provider_id_checks
+         (user_id, status, id_type, id_number, front_path, back_path, selfie_path, submitted_at, reviewed_at, reviewed_by)
+       values ($1::uuid, 'approved', 'national_id', $2, $1::text || '/front.jpg', $1::text || '/back.jpg', $1::text || '/selfie.jpg', now(), now(), $3::uuid)`,
+      [pid, num, A1],
+    );
+  }
 
   const authDeps = {
     verifyToken: async (t: string) => (/^[0-9a-f-]{36}$/.test(t) ? t : null),
