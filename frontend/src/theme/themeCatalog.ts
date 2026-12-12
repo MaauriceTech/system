@@ -8,6 +8,14 @@ export const THEME_CATALOG = [
   { id: 'mono-rose', name: 'Mono Rose', tone: 'White, black sidebar & rose', group: 'mono', primary: '#BE3149', primaryInk: '#FFFFFF', pop: '#18181B' },
   { id: 'cornflower-field', name: 'Cornflower Field', tone: 'Periwinkle paper, cornflower & sky', group: 'light', primary: '#3557C2', primaryInk: '#FFFFFF', pop: '#253D88' },
   { id: 'paper-slate', name: 'Paper Slate', tone: 'Clean white, ink & slate', group: 'light', primary: '#2D3D49', primaryInk: '#FFFFFF', pop: '#4F6475' },
+  { id: 'nyeri-coffee', name: 'Nyeri Coffee', tone: 'Cream paper, roasted coffee & caramel', group: 'light', primary: '#6F4321', primaryInk: '#FFFFFF', pop: '#4E2F17' },
+  { id: 'aberdare-forest', name: 'Aberdare Forest', tone: 'Night forest, moss & fresh leaf', group: 'dusk', primary: '#4ADE80', primaryInk: '#0A1F12', pop: '#92EBB3' },
+  { id: 'mt-kenya-dawn', name: 'Mt Kenya Dawn', tone: 'Morning sky & sunrise orange', group: 'light', primary: '#C2410C', primaryInk: '#FFFFFF', pop: '#882E08' },
+  { id: 'maasai-red', name: 'Maasai Red', tone: 'Black, shuka red & ember', group: 'oled', primary: '#FF645B', primaryInk: '#240E0D', pop: '#FFA29D' },
+  { id: 'emerald', name: 'Emerald', tone: 'Mint paper & emerald green', group: 'light', primary: '#047857', primaryInk: '#FFFFFF', pop: '#03543D' },
+  { id: 'sunset-orange', name: 'Sunset Orange', tone: 'Dusk brown, burnt clay & sunset orange', group: 'dusk', primary: '#FF8A3D', primaryInk: '#241309', pop: '#FFB98B' },
+  { id: 'ocean-teal', name: 'Ocean Teal', tone: 'Sea-salt paper & ocean teal', group: 'light', primary: '#0E7470', primaryInk: '#FFFFFF', pop: '#0A514E' },
+  { id: 'royal-purple', name: 'Royal Purple', tone: 'Midnight violet & royal lilac', group: 'dusk', primary: '#B794F6', primaryInk: '#1A1522', pop: '#D4BFFA' },
 ] as const satisfies ReadonlyArray<{
   id: string;
   name: string;
@@ -25,12 +33,10 @@ export const PUBLIC_DEFAULT_THEME: ThemeId = 'flamingo-wine';
 
 /** Retired theme ids mapped to their closest replacement, so saved choices still resolve. */
 export const LEGACY_THEME_IDS: Readonly<Record<string, ThemeId>> = {
-  'nyeri-coffee': 'flamingo-wine',
   'aberdare-mist': 'cisco',
   'graphite-signal': 'flamingo-wine',
   'maasai-shuka': 'flamingo-wine',
   'obsidian-amber': 'flamingo-wine',
-  'mt-kenya-dawn': 'cornflower-field',
   'tea-estate': 'paper-slate',
   'kitenge-indigo': 'cornflower-field',
   'paper-ink': 'cornflower-field',

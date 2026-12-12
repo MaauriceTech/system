@@ -8,13 +8,21 @@ import {
 } from './themeCatalog';
 
 describe('theme catalogue', () => {
-  it('offers exactly the 5 kept themes with Flamingo Wine first and as the default', () => {
+  it('offers the 5 original themes plus the 8 added in Dec 2026, Flamingo Wine first and default', () => {
     expect(THEME_CATALOG.map((t) => t.id)).toEqual([
       'flamingo-wine',
       'cisco',
       'mono-rose',
       'cornflower-field',
       'paper-slate',
+      'nyeri-coffee',
+      'aberdare-forest',
+      'mt-kenya-dawn',
+      'maasai-red',
+      'emerald',
+      'sunset-orange',
+      'ocean-teal',
+      'royal-purple',
     ]);
     expect(THEME_CATALOG.find((t) => t.id === 'cisco')?.primary).toBe('#00BCEB');
     expect(THEME_CATALOG[0].id).toBe('flamingo-wine');
@@ -24,7 +32,7 @@ describe('theme catalogue', () => {
       (acc, t) => ({ ...acc, [t.group]: (acc[t.group] ?? 0) + 1 }),
       {},
     );
-    expect(groups).toEqual({ oled: 1, dusk: 1, mono: 1, light: 2 });
+    expect(groups).toEqual({ oled: 2, dusk: 4, mono: 1, light: 6 });
   });
 
   it('gives every theme a primary and a distinct matching secondary accent', () => {
@@ -37,11 +45,13 @@ describe('theme catalogue', () => {
 
   it('maps every retired theme id to a current theme so saved choices keep working', () => {
     const ids = new Set(THEME_CATALOG.map((t) => t.id));
-    expect(Object.keys(LEGACY_THEME_IDS)).toHaveLength(93);
+    expect(Object.keys(LEGACY_THEME_IDS)).toHaveLength(91);
     for (const target of Object.values(LEGACY_THEME_IDS)) expect(ids.has(target)).toBe(true);
     expect(resolveThemeId('flamingo-wine', PUBLIC_DEFAULT_THEME)).toBe('flamingo-wine');
     expect(resolveThemeId('flamingo-noir', PUBLIC_DEFAULT_THEME)).toBe('flamingo-wine');
-    expect(resolveThemeId('nyeri-coffee', WORKSPACE_DEFAULT_THEME)).toBe('flamingo-wine');
+    // Old saved 'nyeri-coffee' / 'mt-kenya-dawn' now open the new themes of the same name.
+    expect(resolveThemeId('nyeri-coffee', WORKSPACE_DEFAULT_THEME)).toBe('nyeri-coffee');
+    expect(resolveThemeId('mt-kenya-dawn', PUBLIC_DEFAULT_THEME)).toBe('mt-kenya-dawn');
     // Themes removed in the cull resolve to the closest kept theme.
     expect(resolveThemeId('volt-noir', WORKSPACE_DEFAULT_THEME)).toBe('cisco');
     expect(resolveThemeId('navy-tangerine', PUBLIC_DEFAULT_THEME)).toBe('cornflower-field');

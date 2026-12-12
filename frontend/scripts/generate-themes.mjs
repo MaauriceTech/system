@@ -81,6 +81,16 @@ const THEMES = [
       'rail-accent': '#1A1A1A',
     },
   },
+  // Nyeri / Kenya-inspired set
+  { id: 'nyeri-coffee', name: 'Nyeri Coffee', tone: 'Cream paper, roasted coffee & caramel', group: 'light', base: '#A68A6D', primary: '#6F4321' },
+  { id: 'aberdare-forest', name: 'Aberdare Forest', tone: 'Night forest, moss & fresh leaf', group: 'dusk', main: '#08140F', second: '#123D2A', loud: '#4ADE80' },
+  { id: 'mt-kenya-dawn', name: 'Mt Kenya Dawn', tone: 'Morning sky & sunrise orange', group: 'light', base: '#8AA6C8', primary: '#C2410C' },
+  { id: 'maasai-red', name: 'Maasai Red', tone: 'Black, shuka red & ember', group: 'oled', main: '#000000', second: '#5E1013', loud: '#FF4F45' },
+  // Classic colour set
+  { id: 'emerald', name: 'Emerald', tone: 'Mint paper & emerald green', group: 'light', base: '#86A896', primary: '#047857' },
+  { id: 'sunset-orange', name: 'Sunset Orange', tone: 'Dusk brown, burnt clay & sunset orange', group: 'dusk', main: '#170D07', second: '#55260F', loud: '#FF8A3D' },
+  { id: 'ocean-teal', name: 'Ocean Teal', tone: 'Sea-salt paper & ocean teal', group: 'light', base: '#7EAAB0', primary: '#0E7470' },
+  { id: 'royal-purple', name: 'Royal Purple', tone: 'Midnight violet & royal lilac', group: 'dusk', main: '#0F0A1E', second: '#361B6B', loud: '#B794F6' },
 ];
 
 const WORKSPACE_DEFAULT = 'flamingo-wine';
@@ -106,13 +116,12 @@ const RETIRED = {
 
 // Retired theme ids → closest current theme, so saved preferences keep working.
 const LEGACY_SOURCE = {
+  // 'nyeri-coffee' and 'mt-kenya-dawn' are current themes again (Dec 2026 set), so they are not mapped.
   // Previous set (replaced)
-  'nyeri-coffee': 'copper-noir',
   'aberdare-mist': 'avocado-noir',
   'graphite-signal': 'jacaranda-dusk',
   'maasai-shuka': 'flamingo-noir',
   'obsidian-amber': 'copper-noir',
-  'mt-kenya-dawn': 'cornflower-field',
   'tea-estate': 'sage-linen',
   'kitenge-indigo': 'cornflower-field',
   'paper-ink': 'cornflower-field',
