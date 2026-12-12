@@ -33,6 +33,17 @@ const schema = z.object({
    * never calls back. Default: on everywhere except tests.
    */
   DARAJA_SIMULATION: z.enum(['on', 'off']).optional(),
+  /** Email reminders (Resend). Without a key the queue is kept but nothing is sent. */
+  RESEND_API_KEY: z.string().optional(),
+  /** Sender shown in the inbox. Resend's shared test sender works until you verify a domain. */
+  EMAIL_FROM: z.string().min(3).default('Nyeri Errands Connect <onboarding@resend.dev>'),
+  /**
+   * Demo mode: send every email to this one address (subject says who it was for). Needed with
+   * Resend's test sender, which only delivers to the Resend account's own email address.
+   */
+  EMAIL_REDIRECT_TO: z.string().email().optional(),
+  /** Shared secret that Supabase Cron sends in x-cron-secret to POST /api/internal/send-emails. */
+  EMAIL_CRON_SECRET: z.string().min(24).optional(),
 });
 
 export type DarajaMode = 'sandbox' | 'mock';

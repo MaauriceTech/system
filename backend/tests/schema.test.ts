@@ -37,6 +37,7 @@ describe.skipIf(!hasDb)('database schema', () => {
     'saved_providers',
     'support_tickets',
     'support_messages',
+    'email_outbox',
   ];
 
   it('has every table with row-level security on', async () => {
