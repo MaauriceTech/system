@@ -138,6 +138,198 @@ html[data-nec-public="true"] .pub-theme-swatch[data-sample="paper-slate"] {
   --pub-pop-ink: #FFFFFF;
   --pub-pop-soft: #ECEEF0;
 }
+
+/* Nyeri Coffee */
+html[data-nec-public="true"][data-theme="nyeri-coffee"],
+html[data-nec-public="true"] .pub-theme-swatch[data-sample="nyeri-coffee"] {
+  color-scheme: light;
+  --pub-canvas: #EAE6E4;
+  --pub-surface: #FAF8F6;
+  --pub-surface-raised: #FFFFFF;
+  --pub-forest: #FCFBFA;
+  --pub-rail-accent: #6F4321;
+  --pub-ink: #1A1718;
+  --pub-ink-soft: #3D342D;
+  --pub-muted: #675647;
+  --pub-line: #CECBC8;
+  --pub-line-soft: #E1DFDD;
+  --pub-line-strong: #B2ADA8;
+  --pub-forest-mid: #623B1D;
+  --pub-lime-soft: #F1ECE9;
+  --pub-primary: #6F4321;
+  --pub-primary-ink: #FFFFFF;
+  --pub-pop: #4E2F17;
+  --pub-pop-ink: #FFFFFF;
+  --pub-pop-soft: #ECE8E5;
+}
+
+/* Aberdare Forest */
+html[data-nec-public="true"][data-theme="aberdare-forest"],
+html[data-nec-public="true"] .pub-theme-swatch[data-sample="aberdare-forest"] {
+  color-scheme: dark;
+  --pub-canvas: #08140F;
+  --pub-surface: #0D1C16;
+  --pub-surface-raised: #11231B;
+  --pub-forest: #123D2A;
+  --pub-rail-accent: #4ADE80;
+  --pub-ink: #FAFBFA;
+  --pub-ink-soft: #EAEEEC;
+  --pub-muted: #94A89F;
+  --pub-line: #32433C;
+  --pub-line-soft: #273830;
+  --pub-line-strong: #46574F;
+  --pub-forest-mid: #7DE7A4;
+  --pub-lime-soft: #1F3F2E;
+  --pub-primary: #4ADE80;
+  --pub-primary-ink: #0A1F12;
+  --pub-pop: #92EBB3;
+  --pub-pop-ink: #142119;
+  --pub-pop-soft: #2F453B;
+}
+
+/* Mt Kenya Dawn */
+html[data-nec-public="true"][data-theme="mt-kenya-dawn"],
+html[data-nec-public="true"] .pub-theme-swatch[data-sample="mt-kenya-dawn"] {
+  color-scheme: light;
+  --pub-canvas: #E6EAF0;
+  --pub-surface: #F8FAFC;
+  --pub-surface-raised: #FFFFFF;
+  --pub-forest: #FBFCFD;
+  --pub-rail-accent: #C2410C;
+  --pub-ink: #171A22;
+  --pub-ink-soft: #343D4C;
+  --pub-muted: #4E5E73;
+  --pub-line: #C9CCD1;
+  --pub-line-soft: #DDE0E3;
+  --pub-line-strong: #A9AEB7;
+  --pub-forest-mid: #AB390B;
+  --pub-lime-soft: #F9ECE7;
+  --pub-primary: #C2410C;
+  --pub-primary-ink: #FFFFFF;
+  --pub-pop: #882E08;
+  --pub-pop-ink: #FFFFFF;
+  --pub-pop-soft: #F2E8E4;
+}
+
+/* Maasai Red */
+html[data-nec-public="true"][data-theme="maasai-red"],
+html[data-nec-public="true"] .pub-theme-swatch[data-sample="maasai-red"] {
+  color-scheme: dark;
+  --pub-canvas: #000000;
+  --pub-surface: #130808;
+  --pub-surface-raised: #220E0E;
+  --pub-forest: #5E1013;
+  --pub-rail-accent: #FF645B;
+  --pub-ink: #FBFAFA;
+  --pub-ink-soft: #F0EAEA;
+  --pub-muted: #B69495;
+  --pub-line: #483333;
+  --pub-line-soft: #3A2626;
+  --pub-line-strong: #5B4646;
+  --pub-forest-mid: #FF8F89;
+  --pub-lime-soft: #3B1B19;
+  --pub-primary: #FF645B;
+  --pub-primary-ink: #240E0D;
+  --pub-pop: #FFA29D;
+  --pub-pop-ink: #241716;
+  --pub-pop-soft: #412A2A;
+}
+
+/* Emerald */
+html[data-nec-public="true"][data-theme="emerald"],
+html[data-nec-public="true"] .pub-theme-swatch[data-sample="emerald"] {
+  color-scheme: light;
+  --pub-canvas: #E6EAEA;
+  --pub-surface: #F8FAF9;
+  --pub-surface-raised: #FFFFFF;
+  --pub-forest: #FBFCFB;
+  --pub-rail-accent: #047857;
+  --pub-ink: #161A1D;
+  --pub-ink-soft: #323E3B;
+  --pub-muted: #4C5F58;
+  --pub-line: #C8CDCB;
+  --pub-line-soft: #DDE0DF;
+  --pub-line-strong: #A8AFAD;
+  --pub-forest-mid: #046A4D;
+  --pub-lime-soft: #E6F2EE;
+  --pub-primary: #047857;
+  --pub-primary-ink: #FFFFFF;
+  --pub-pop: #03543D;
+  --pub-pop-ink: #FFFFFF;
+  --pub-pop-soft: #E3ECEA;
+}
+
+/* Sunset Orange */
+html[data-nec-public="true"][data-theme="sunset-orange"],
+html[data-nec-public="true"] .pub-theme-swatch[data-sample="sunset-orange"] {
+  color-scheme: dark;
+  --pub-canvas: #170D07;
+  --pub-surface: #23140C;
+  --pub-surface-raised: #2C1A10;
+  --pub-forest: #55260F;
+  --pub-rail-accent: #FF8A3D;
+  --pub-ink: #FBFAFA;
+  --pub-ink-soft: #F0EBE9;
+  --pub-muted: #B39D93;
+  --pub-line: #4C3B31;
+  --pub-line-soft: #412F26;
+  --pub-line-strong: #5F4E45;
+  --pub-forest-mid: #FFAB73;
+  --pub-lime-soft: #472D1F;
+  --pub-primary: #FF8A3D;
+  --pub-primary-ink: #241309;
+  --pub-pop: #FFB98B;
+  --pub-pop-ink: #241A13;
+  --pub-pop-soft: #4B3931;
+}
+
+/* Ocean Teal */
+html[data-nec-public="true"][data-theme="ocean-teal"],
+html[data-nec-public="true"] .pub-theme-swatch[data-sample="ocean-teal"] {
+  color-scheme: light;
+  --pub-canvas: #E5EAED;
+  --pub-surface: #F7FAFA;
+  --pub-surface-raised: #FFFFFF;
+  --pub-forest: #FAFCFC;
+  --pub-rail-accent: #0E7470;
+  --pub-ink: #161A1F;
+  --pub-ink-soft: #303E43;
+  --pub-muted: #486066;
+  --pub-line: #C7CDCE;
+  --pub-line-soft: #DCE0E1;
+  --pub-line-strong: #A6AFB2;
+  --pub-forest-mid: #0C6663;
+  --pub-lime-soft: #E7F1F1;
+  --pub-primary: #0E7470;
+  --pub-primary-ink: #FFFFFF;
+  --pub-pop: #0A514E;
+  --pub-pop-ink: #FFFFFF;
+  --pub-pop-soft: #E4ECEC;
+}
+
+/* Royal Purple */
+html[data-nec-public="true"][data-theme="royal-purple"],
+html[data-nec-public="true"] .pub-theme-swatch[data-sample="royal-purple"] {
+  color-scheme: dark;
+  --pub-canvas: #0F0A1E;
+  --pub-surface: #19112D;
+  --pub-surface-raised: #211639;
+  --pub-forest: #361B6B;
+  --pub-rail-accent: #B794F6;
+  --pub-ink: #FAFAFC;
+  --pub-ink-soft: #EDEAF2;
+  --pub-muted: #A498BC;
+  --pub-line: #433959;
+  --pub-line-soft: #382D4F;
+  --pub-line-strong: #564C6C;
+  --pub-forest-mid: #CBB2F9;
+  --pub-lime-soft: #372E4B;
+  --pub-primary: #B794F6;
+  --pub-primary-ink: #1A1522;
+  --pub-pop: #D4BFFA;
+  --pub-pop-ink: #1E1B23;
+  --pub-pop-soft: #403951;
+}
 /* @generated-public-themes:end */
 
 /* ---------------- Base Public Shell & Surfaces ---------------- */
@@ -1178,37 +1370,65 @@ html[data-nec-public="true"] .pub-accordion-body {
 /* Generated: soft shadows for light themes. */
 html[data-nec-public="true"][data-theme="mono-rose"] .pub-theme-panel,
 html[data-nec-public="true"][data-theme="cornflower-field"] .pub-theme-panel,
-html[data-nec-public="true"][data-theme="paper-slate"] .pub-theme-panel {
+html[data-nec-public="true"][data-theme="paper-slate"] .pub-theme-panel,
+html[data-nec-public="true"][data-theme="nyeri-coffee"] .pub-theme-panel,
+html[data-nec-public="true"][data-theme="mt-kenya-dawn"] .pub-theme-panel,
+html[data-nec-public="true"][data-theme="emerald"] .pub-theme-panel,
+html[data-nec-public="true"][data-theme="ocean-teal"] .pub-theme-panel {
   box-shadow: 0 20px 44px rgba(20, 16, 24, 0.14);
 }
 
 html[data-nec-public="true"][data-theme="mono-rose"] .pub-header.is-scrolled,
 html[data-nec-public="true"][data-theme="cornflower-field"] .pub-header.is-scrolled,
-html[data-nec-public="true"][data-theme="paper-slate"] .pub-header.is-scrolled {
+html[data-nec-public="true"][data-theme="paper-slate"] .pub-header.is-scrolled,
+html[data-nec-public="true"][data-theme="nyeri-coffee"] .pub-header.is-scrolled,
+html[data-nec-public="true"][data-theme="mt-kenya-dawn"] .pub-header.is-scrolled,
+html[data-nec-public="true"][data-theme="emerald"] .pub-header.is-scrolled,
+html[data-nec-public="true"][data-theme="ocean-teal"] .pub-header.is-scrolled {
   box-shadow: 0 10px 28px rgba(20, 16, 24, 0.08);
 }
 
 html[data-nec-public="true"][data-theme="mono-rose"] .pub-photo-frame,
 html[data-nec-public="true"][data-theme="cornflower-field"] .pub-photo-frame,
-html[data-nec-public="true"][data-theme="paper-slate"] .pub-photo-frame {
+html[data-nec-public="true"][data-theme="paper-slate"] .pub-photo-frame,
+html[data-nec-public="true"][data-theme="nyeri-coffee"] .pub-photo-frame,
+html[data-nec-public="true"][data-theme="mt-kenya-dawn"] .pub-photo-frame,
+html[data-nec-public="true"][data-theme="emerald"] .pub-photo-frame,
+html[data-nec-public="true"][data-theme="ocean-teal"] .pub-photo-frame {
   box-shadow: 0 24px 52px color-mix(in srgb, var(--pub-primary) 16%, rgba(15, 17, 21, 0.08));
 }
 
 html[data-nec-public="true"][data-theme="mono-rose"] .pub-service-card:hover,
 html[data-nec-public="true"][data-theme="cornflower-field"] .pub-service-card:hover,
 html[data-nec-public="true"][data-theme="paper-slate"] .pub-service-card:hover,
+html[data-nec-public="true"][data-theme="nyeri-coffee"] .pub-service-card:hover,
+html[data-nec-public="true"][data-theme="mt-kenya-dawn"] .pub-service-card:hover,
+html[data-nec-public="true"][data-theme="emerald"] .pub-service-card:hover,
+html[data-nec-public="true"][data-theme="ocean-teal"] .pub-service-card:hover,
 html[data-nec-public="true"][data-theme="mono-rose"] .pub-cta-band,
 html[data-nec-public="true"][data-theme="cornflower-field"] .pub-cta-band,
 html[data-nec-public="true"][data-theme="paper-slate"] .pub-cta-band,
+html[data-nec-public="true"][data-theme="nyeri-coffee"] .pub-cta-band,
+html[data-nec-public="true"][data-theme="mt-kenya-dawn"] .pub-cta-band,
+html[data-nec-public="true"][data-theme="emerald"] .pub-cta-band,
+html[data-nec-public="true"][data-theme="ocean-teal"] .pub-cta-band,
 html[data-nec-public="true"][data-theme="mono-rose"] .pub-card-featured,
 html[data-nec-public="true"][data-theme="cornflower-field"] .pub-card-featured,
-html[data-nec-public="true"][data-theme="paper-slate"] .pub-card-featured {
+html[data-nec-public="true"][data-theme="paper-slate"] .pub-card-featured,
+html[data-nec-public="true"][data-theme="nyeri-coffee"] .pub-card-featured,
+html[data-nec-public="true"][data-theme="mt-kenya-dawn"] .pub-card-featured,
+html[data-nec-public="true"][data-theme="emerald"] .pub-card-featured,
+html[data-nec-public="true"][data-theme="ocean-teal"] .pub-card-featured {
   box-shadow: 0 18px 40px color-mix(in srgb, var(--pub-primary) 12%, rgba(15, 17, 21, 0.08));
 }
 
 html[data-nec-public="true"][data-theme="mono-rose"] .pub-stats-bar,
 html[data-nec-public="true"][data-theme="cornflower-field"] .pub-stats-bar,
-html[data-nec-public="true"][data-theme="paper-slate"] .pub-stats-bar {
+html[data-nec-public="true"][data-theme="paper-slate"] .pub-stats-bar,
+html[data-nec-public="true"][data-theme="nyeri-coffee"] .pub-stats-bar,
+html[data-nec-public="true"][data-theme="mt-kenya-dawn"] .pub-stats-bar,
+html[data-nec-public="true"][data-theme="emerald"] .pub-stats-bar,
+html[data-nec-public="true"][data-theme="ocean-teal"] .pub-stats-bar {
   box-shadow: 0 14px 34px color-mix(in srgb, var(--pub-primary) 10%, rgba(15, 17, 21, 0.06));
 }
 /* @generated-public-light:end */

@@ -1,0 +1,193 @@
+/* ======================================================================================
+   "Clean & sharp" look (chosen Dec 2026) - applies on top of every colour theme.
+
+   Shape and surface only; colours still come from the active theme:
+   - one calm background: the sidebar blends into the page, separated by a thin line
+   - thin lines instead of shadows, tight corners (5-10 px)
+   - big, confident headings
+   - section labels carry a hairline rule; the active menu item has a primary-colour marker
+
+   Selectors repeat the root attribute ([data-nec-workspace][data-nec-workspace="true"]) so
+   they outrank the base rules regardless of stylesheet load order.
+   ====================================================================================== */
+
+/* ---------------------------------------------------------------- workspace: tokens */
+html:root[data-nec-workspace='true'][data-nec-workspace] {
+  --r-xl: 10px;
+  --r-lg: 8px;
+  --r-md: 6px;
+  --r-sm: 5px;
+  --shadow-card: none;
+}
+
+/* ---------------------------------------------------------------- workspace: sidebar */
+/* Rail colours are re-pointed at the page colours, scoped to the sidebar only (toasts,
+   avatars and dialogs elsewhere keep using the theme's rail/forest tones). */
+html[data-nec-workspace='true'][data-nec-workspace] .side {
+  --rail-ink: var(--ink);
+  --rail-muted: var(--ink-soft);
+  --rail-subtle: var(--muted);
+  --rail-hover: color-mix(in srgb, var(--ink) 6%, var(--canvas));
+  --rail-current: color-mix(in srgb, var(--primary) 12%, var(--canvas));
+  --rail-line: var(--line);
+  --rail-tint: color-mix(in srgb, var(--primary) 18%, var(--canvas));
+  --rail-accent: var(--primary);
+  --forest: var(--canvas);
+  --forest-deep: var(--canvas);
+  background: var(--canvas) !important;
+  border-right: 1px solid var(--line);
+  color: var(--ink);
+}
+html[data-nec-workspace='true'][data-nec-workspace] .side .brand-mark,
+html[data-nec-workspace='true'][data-nec-workspace] .mobile-brand .brand-mark {
+  background: var(--primary);
+  color: var(--primary-ink);
+  border-radius: 6px;
+}
+html[data-nec-workspace='true'][data-nec-workspace] .rail-card {
+  background: transparent;
+  border-color: var(--line);
+  border-radius: 8px;
+}
+html[data-nec-workspace='true'][data-nec-workspace] .nav-btn {
+  position: relative;
+  border-radius: 6px;
+}
+html[data-nec-workspace='true'][data-nec-workspace] .nav-btn[aria-current='page'] {
+  box-shadow: none;
+  color: var(--ink);
+}
+html[data-nec-workspace='true'][data-nec-workspace] .nav-btn[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  left: -14px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--primary);
+}
+/* The theme picker's mini preview mirrors the page-coloured sidebar. */
+html[data-nec-workspace='true'][data-nec-workspace] .theme-mini-rail {
+  background: var(--canvas);
+  box-shadow: inset -1px 0 0 var(--line);
+}
+
+/* ---------------------------------------------------------------- workspace: top bar */
+html[data-nec-workspace='true'][data-nec-workspace] .topbar {
+  background: var(--canvas);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* ---------------------------------------------------------------- workspace: controls */
+html[data-nec-workspace='true'][data-nec-workspace] .btn,
+html[data-nec-workspace='true'][data-nec-workspace] .icon-btn {
+  border-radius: 6px;
+}
+html[data-nec-workspace='true'][data-nec-workspace] .input,
+html[data-nec-workspace='true'][data-nec-workspace] input:not([type='checkbox']):not([type='radio']):not([type='range']),
+html[data-nec-workspace='true'][data-nec-workspace] select,
+html[data-nec-workspace='true'][data-nec-workspace] textarea {
+  border-radius: 6px;
+}
+
+/* ---------------------------------------------------------------- workspace: surfaces */
+html[data-nec-workspace='true'][data-nec-workspace] .card,
+html[data-nec-workspace='true'][data-nec-workspace] .ow-panel {
+  background: var(--canvas);
+}
+html[data-nec-workspace='true'][data-nec-workspace] .ow-hero {
+  background: var(--canvas) !important;
+  border-radius: 10px;
+}
+html[data-nec-workspace='true'][data-nec-workspace] .pc-card {
+  border-radius: 10px;
+}
+html[data-nec-workspace='true'][data-nec-workspace] .pc-stats,
+html[data-nec-workspace='true'][data-nec-workspace] .pv-saved-chip,
+html[data-nec-workspace='true'][data-nec-workspace] .notifications-panel,
+html[data-nec-workspace='true'][data-nec-workspace] .an-trends-stat,
+html[data-nec-workspace='true'][data-nec-workspace] .ow-go-main,
+html[data-nec-workspace='true'][data-nec-workspace] .ow-coming,
+html[data-nec-workspace='true'][data-nec-workspace] .ow-runner-main {
+  border-radius: 8px;
+}
+html[data-nec-workspace='true'][data-nec-workspace] .avatar,
+html[data-nec-workspace='true'][data-nec-workspace] .ow-ava {
+  border-radius: 6px;
+}
+
+/* ---------------------------------------------------------------- workspace: type */
+html[data-nec-workspace='true'][data-nec-workspace] .ow-hero h1,
+html[data-nec-workspace='true'][data-nec-workspace] .page-title {
+  font-family: var(--font-body);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+html[data-nec-workspace='true'][data-nec-workspace] .ow-hero h1 {
+  font-size: clamp(30px, 3.8vw, 44px);
+}
+html[data-nec-workspace='true'][data-nec-workspace] .ow-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+html[data-nec-workspace='true'][data-nec-workspace] .ow-label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+html[data-nec-workspace='true'][data-nec-workspace] .ow-label-row .ow-label {
+  flex: 1;
+}
+html[data-nec-workspace='true'][data-nec-workspace] .ow-need {
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+/* ======================================================================================
+   Public pages (landing, services, sign in ...): same shape language.
+   ====================================================================================== */
+html[data-nec-public='true'][data-nec-public] .pub-btn-primary,
+html[data-nec-public='true'][data-nec-public] .pub-btn-outline,
+html[data-nec-public='true'][data-nec-public] .pub-btn-soft,
+html[data-nec-public='true'][data-nec-public] .pub-photo-hero-ghost,
+html[data-nec-public='true'][data-nec-public] .pub-theme-trigger,
+html[data-nec-public='true'][data-nec-public] .pub-photo-hero-chip,
+html[data-nec-public='true'][data-nec-public] .pub-btn-badge,
+html[data-nec-public='true'][data-nec-public] a.rounded-full,
+html[data-nec-public='true'][data-nec-public] button.rounded-full,
+html[data-nec-public='true'][data-nec-public] .pub-tabs,
+html[data-nec-public='true'][data-nec-public] .pub-tab {
+  border-radius: 6px !important;
+}
+html[data-nec-public='true'][data-nec-public] .pub-card,
+html[data-nec-public='true'][data-nec-public] .pub-card--static,
+html[data-nec-public='true'][data-nec-public] .pub-service-card,
+html[data-nec-public='true'][data-nec-public] .pub-cta-band,
+html[data-nec-public='true'][data-nec-public] .pub-stats-bar,
+html[data-nec-public='true'][data-nec-public] .pub-photo-frame,
+html[data-nec-public='true'][data-nec-public] .pub-photo-hero-chips,
+html[data-nec-public='true'][data-nec-public] .pub-theme-panel {
+  border-radius: 10px !important;
+}
+html[data-nec-public='true'][data-nec-public] .pub-input,
+html[data-nec-public='true'][data-nec-public] .pub-photo-hero-place,
+html[data-nec-public='true'][data-nec-public] .pw-field-eye {
+  border-radius: 6px !important;
+}
+html[data-nec-public='true'][data-nec-public] .pub-card,
+html[data-nec-public='true'][data-nec-public] .pub-service-card,
+html[data-nec-public='true'][data-nec-public] .pub-cta-band,
+html[data-nec-public='true'][data-nec-public] .pub-stats-bar {
+  box-shadow: none !important;
+}
+
+/* Filter chips on the Verification queue follow the same tight corners as other filters. */
+html[data-nec-workspace='true'][data-nec-workspace] .vf-chips > button {
+  border-radius: 6px;
+}
