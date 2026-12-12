@@ -10,6 +10,7 @@ export const logger = pino({
     paths: [
       'req.headers.authorization',
       'req.headers.cookie',
+      "req.headers['x-cron-secret']",
       'req.body.password',
       'req.body.refreshToken',
       'req.body.phone',

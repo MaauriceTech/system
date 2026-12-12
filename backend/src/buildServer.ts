@@ -7,6 +7,7 @@ import { createAdminUserRouter } from './routes/adminUsers.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createCommissionRouter, createDarajaCallbackRootRouter } from './routes/commissions.js';
 import { createErrandRouter } from './routes/errands.js';
+import { createEmailRouter } from './routes/emails.js';
 import { createIdCheckRouter } from './routes/idChecks.js';
 import { createNotificationRouter } from './routes/notifications.js';
 import { createProviderRouter } from './routes/providers.js';
@@ -16,6 +17,7 @@ import { createTrustRouter } from './routes/trust.js';
 import { buildAuthDeps } from './services/authService.js';
 import { processDarajaCallback } from './services/commissionService.js';
 import { createDarajaService } from './services/darajaService.js';
+import { createResendSender } from './services/emailService.js';
 import { createSupabaseProofStorage } from './services/errandService.js';
 import { createSupabaseAvatarStorage } from './lib/avatar.js';
 import { createSupabaseIdDocStorage } from './services/idCheckService.js';
@@ -78,6 +80,17 @@ export function buildServer(): { app: Express; pool: pg.Pool; env: Env } {
       // Root mount serves only the Daraja callback (see createDarajaCallbackRootRouter).
       a.use('/', createDarajaCallbackRootRouter(pool, darajaService, env.DARAJA_CALLBACK_TOKEN));
       a.use('/api', createStatsRouter(pool, authDeps, proofStorage));
+      a.use(
+        '/api',
+        createEmailRouter(pool, env.EMAIL_CRON_SECRET, {
+          sender:
+            env.RESEND_API_KEY && env.NODE_ENV !== 'test'
+              ? createResendSender(env.RESEND_API_KEY, env.EMAIL_FROM)
+              : null,
+          appUrl: env.CLIENT_ORIGIN,
+          redirectTo: env.EMAIL_REDIRECT_TO,
+        }),
+      );
     },
   });
   return { app, pool, env };

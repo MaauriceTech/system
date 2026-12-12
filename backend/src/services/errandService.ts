@@ -41,6 +41,7 @@ import {
   validateUpdateErrandStatusInput,
   type ErrandAction,
 } from './validation.js';
+import { newRequestMessage } from './emailService.js';
 
 export type ErrandStatus =
   'pending' | 'accepted' | 'rejected' | 'in_progress' | 'completed' | 'confirmed' | 'cancelled';
@@ -765,7 +766,25 @@ export async function createErrand(
           nowIso,
         ],
       );
-      return insertRes.rows[0]!.id;
+      const createdId = insertRes.rows[0]!.id;
+      // Email the runner so they can reply before the request expires (sent by the email outbox).
+      await client.query(
+        `insert into public.email_outbox (user_id, errand_id, kind, message, created_at, updated_at)
+         values ($1, $2, 'new_request', $3, $4, $4)`,
+        [
+          input.providerId,
+          createdId,
+          newRequestMessage({
+            urgency: input.urgency,
+            serviceType: input.serviceType,
+            area: input.area,
+            replyMinutes:
+              input.urgency === 'express' ? EXPRESS_RESPONSE_MINUTES : STANDARD_RESPONSE_MINUTES,
+          }),
+          nowIso,
+        ],
+      );
+      return createdId;
     } catch (err) {
       if ((err as { code?: string }).code === '23505') {
         throw new AppError(
