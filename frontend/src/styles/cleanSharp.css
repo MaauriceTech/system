@@ -191,3 +191,75 @@ html[data-nec-public='true'][data-nec-public] .pub-stats-bar {
 html[data-nec-workspace='true'][data-nec-workspace] .vf-chips > button {
   border-radius: 6px;
 }
+
+/* ---------------------------------------------------------------- white + dark sidebar themes
+   These three new themes keep a dark sidebar (the rest keep the page-coloured Clean & sharp sidebar). */
+html[data-nec-workspace='true'][data-nec-workspace][data-theme='white-black-green'] .side {
+  --rail-ink: #FFFFFF;
+  --rail-muted: #D4D4D8;
+  --rail-subtle: #95959F;
+  --rail-hover: #1C1C1E;
+  --rail-current: #28282A;
+  --rail-line: color-mix(in srgb, #0B0B0D 80%, white);
+  --rail-tint: #0C372A;
+  --rail-accent: #10B981;
+  --forest: #0B0B0D;
+  --forest-deep: #000000;
+  --ink: #FFFFFF;
+  --ink-soft: #D4D4D8;
+  --muted: #95959F;
+  --line: color-mix(in srgb, #0B0B0D 80%, white);
+  background: #0B0B0D !important;
+  border-right-color: transparent;
+  color: #FFFFFF;
+}
+html[data-nec-workspace='true'][data-nec-workspace][data-theme='white-black-green'] .side .nav-btn[aria-current='page'] { color: #FFFFFF; background: #28282A; }
+html[data-nec-workspace='true'][data-nec-workspace][data-theme='white-black-green'] .side .nav-btn[aria-current='page']::before { background: #10B981; }
+html[data-nec-workspace='true'][data-nec-workspace][data-theme='white-black-green'] .side .brand-mark { background: #10B981; color: #0B0B0D; }
+html[data-nec-workspace='true'][data-nec-workspace][data-theme='white-black-green'] .theme-mini-rail, html[data-nec-workspace='true'][data-nec-workspace] .theme-swatch[data-sample='white-black-green'] .theme-mini-rail { background: #0B0B0D; box-shadow: none; }
+html[data-nec-workspace='true'][data-nec-workspace][data-theme='white-navy-sky'] .side {
+  --rail-ink: #FFFFFF;
+  --rail-muted: #D4D4D8;
+  --rail-subtle: #A7A7AF;
+  --rail-hover: #202E4B;
+  --rail-current: #2C3954;
+  --rail-line: color-mix(in srgb, #0F1E3D 80%, white);
+  --rail-tint: #19466C;
+  --rail-accent: #38BDF8;
+  --forest: #0F1E3D;
+  --forest-deep: #000000;
+  --ink: #FFFFFF;
+  --ink-soft: #D4D4D8;
+  --muted: #A7A7AF;
+  --line: color-mix(in srgb, #0F1E3D 80%, white);
+  background: #0F1E3D !important;
+  border-right-color: transparent;
+  color: #FFFFFF;
+}
+html[data-nec-workspace='true'][data-nec-workspace][data-theme='white-navy-sky'] .side .nav-btn[aria-current='page'] { color: #FFFFFF; background: #2C3954; }
+html[data-nec-workspace='true'][data-nec-workspace][data-theme='white-navy-sky'] .side .nav-btn[aria-current='page']::before { background: #38BDF8; }
+html[data-nec-workspace='true'][data-nec-workspace][data-theme='white-navy-sky'] .side .brand-mark { background: #38BDF8; color: #0F1E3D; }
+html[data-nec-workspace='true'][data-nec-workspace][data-theme='white-navy-sky'] .theme-mini-rail, html[data-nec-workspace='true'][data-nec-workspace] .theme-swatch[data-sample='white-navy-sky'] .theme-mini-rail { background: #0F1E3D; box-shadow: none; }
+html[data-nec-workspace='true'][data-nec-workspace][data-theme='white-forest-lime'] .side {
+  --rail-ink: #FFFFFF;
+  --rail-muted: #D4D4D8;
+  --rail-subtle: #B1B1B9;
+  --rail-hover: #203D30;
+  --rail-current: #2C473B;
+  --rail-line: color-mix(in srgb, #0F2E20 80%, white);
+  --rail-tint: #345C25;
+  --rail-accent: #A3E635;
+  --forest: #0F2E20;
+  --forest-deep: #000000;
+  --ink: #FFFFFF;
+  --ink-soft: #D4D4D8;
+  --muted: #B1B1B9;
+  --line: color-mix(in srgb, #0F2E20 80%, white);
+  background: #0F2E20 !important;
+  border-right-color: transparent;
+  color: #FFFFFF;
+}
+html[data-nec-workspace='true'][data-nec-workspace][data-theme='white-forest-lime'] .side .nav-btn[aria-current='page'] { color: #FFFFFF; background: #2C473B; }
+html[data-nec-workspace='true'][data-nec-workspace][data-theme='white-forest-lime'] .side .nav-btn[aria-current='page']::before { background: #A3E635; }
+html[data-nec-workspace='true'][data-nec-workspace][data-theme='white-forest-lime'] .side .brand-mark { background: #A3E635; color: #0F2E20; }
+html[data-nec-workspace='true'][data-nec-workspace][data-theme='white-forest-lime'] .theme-mini-rail, html[data-nec-workspace='true'][data-nec-workspace] .theme-swatch[data-sample='white-forest-lime'] .theme-mini-rail { background: #0F2E20; box-shadow: none; }

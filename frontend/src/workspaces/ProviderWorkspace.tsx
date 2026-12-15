@@ -62,6 +62,7 @@ import {
   MS_MIN,
   NotificationsDropdown,
   parseErrandDescription,
+  fullErrandTitle,
   PROFILE_PHOTO_MAX_BYTES,
   PROFILE_PHOTO_TYPES,
   ProfilePhotoEditor,
@@ -1690,8 +1691,10 @@ export const ProviderWorkspace: React.FC = () => {
             <section className="card" aria-labelledby="job-summary">
               <div className="card-head">
                 <div>
-                  <h2 id="job-summary">{parsedBrief.title || 'Errand brief'}</h2>
-                  <p className="sub">{parsedBrief.summary}</p>
+                  <h2 id="job-summary">{fullErrandTitle(e, parsedBrief) || 'Errand brief'}</h2>
+                  {parsedBrief.summary !== fullErrandTitle(e, parsedBrief) && (
+                    <p className="sub">{parsedBrief.summary}</p>
+                  )}
                 </div>
                 <div className="detail-badges">
                   <StatusChipEl status={st} />

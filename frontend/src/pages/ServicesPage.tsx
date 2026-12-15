@@ -147,7 +147,7 @@ export const ServicesPage: React.FC = () => {
       {/* Alternating Service Deep-Dives */}
       {SERVICE_DEEP_DIVES.map((svc, idx) => {
         const isAlt = idx % 2 === 1;
-        const imgSrc = `/images/service-${svc.id}.jpg`;
+        const imgSrc = `/images/real/service-${svc.id}.jpg`;
 
         return (
           <section

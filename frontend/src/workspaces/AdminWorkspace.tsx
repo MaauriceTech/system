@@ -46,6 +46,7 @@ import {
   MS_DAY,
   NotificationsDropdown,
   parseErrandDescription,
+  fullErrandTitle,
   SUPPORT_CATEGORY_LABEL,
   SUPPORT_CATEGORY_SHORT,
   SUPPORT_STATUS_META,
@@ -75,6 +76,7 @@ import {
 import './workspace.css';
 import './idCheckLock.css';
 import { AdminVerification } from './AdminVerification';
+import { AdminErrandsWarm } from './AdminErrandsWarm';
 import { AdminStrikeCard } from './StrikePanels';
 import { strikeDay } from './strikeDates';
 import { CountUp } from '../components/common/CountUp';
@@ -1806,7 +1808,31 @@ export const AdminWorkspace: React.FC = () => {
     }
 
     /* ==================== 2. ERRANDS ==================== */
+    // Warm admin Errands list (from the 5341/5344 previews). The old list is kept below, unused.
     if (routeInfo.route === 'errands') {
+      return (
+        <AdminErrandsWarm
+          errands={errands}
+          customerName={getCustomerName}
+          providerName={getProviderName}
+          onOpen={(id) => navigate(`/admin/errands/${id}`)}
+          flagOf={errandFlagOf}
+          onCancel={async (id, note) => {
+            try {
+              await mockApi.adminCancelErrand(id, note);
+              toast('Errand cancelled. No commission charged.');
+              await loadAdminWorkspace(true);
+              return true;
+            } catch (err) {
+              toast((err as AppError)?.message || 'Could not cancel the errand.', true);
+              return false;
+            }
+          }}
+        />
+      );
+    }
+    /* ==================== 2. ERRANDS ==================== */
+    if ((routeInfo.route as string) === 'errands-old') {
       const counts = {
         open: errands.filter(isErrandOpen).length,
         all: errands.length,
@@ -1987,8 +2013,10 @@ export const AdminWorkspace: React.FC = () => {
             <section className="card" aria-labelledby="job-summary">
               <div className="card-head">
                 <div>
-                  <h2 id="job-summary">{parsedBrief.title || 'Errand brief'}</h2>
-                  <p className="sub">{parsedBrief.summary}</p>
+                  <h2 id="job-summary">{fullErrandTitle(e, parsedBrief) || 'Errand brief'}</h2>
+                  {parsedBrief.summary !== fullErrandTitle(e, parsedBrief) && (
+                    <p className="sub">{parsedBrief.summary}</p>
+                  )}
                 </div>
                 <div className="detail-badges">
                   <StatusChipEl status={e.status} />

@@ -39,6 +39,7 @@ import {
   MS_MIN,
   NotificationsDropdown,
   parseErrandDescription,
+  fullErrandTitle,
   PROFILE_PHOTO_MAX_BYTES,
   PROFILE_PHOTO_TYPES,
   ProfilePhotoEditor,
@@ -59,12 +60,11 @@ import {
   WorkspaceNoticeItem,
   WorkspaceSupportDesk,
   WorkspaceToastRegion,
-  EmptyNote,
   PageSkeleton,
 } from './workspaceCore';
 import { CustomerOverview } from './CustomerOverview';
 import './workspace.css';
-import { ProvidersDirectory } from './ProvidersDirectory';
+import { RunnersPage, RunnerProfileWarm } from './RunnersWarm';
 
 type CustomerRoute =
   | 'overview'
@@ -1334,7 +1334,7 @@ export const CustomerWorkspace: React.FC = () => {
         count: activeErrands.length,
       },
       { id: 'chat', path: '/messages', label: 'Chat', short: 'Chat', icon: 'chat' },
-      { id: 'providers', path: '/providers', label: 'Providers', short: 'Providers', icon: 'shield' },
+      { id: 'providers', path: '/providers', label: 'Runners', short: 'Runners', icon: 'shield' },
       {
         id: 'support',
         path: '/support',
@@ -1352,8 +1352,8 @@ export const CustomerWorkspace: React.FC = () => {
     new: 'New errand',
     matches: 'Choose provider',
     chat: 'Chat',
-    providers: 'Providers',
-    provider: 'Provider profile',
+    providers: 'Runners',
+    provider: 'Runner profile',
     support: 'Support',
     support_thread: 'Support ticket',
   };
@@ -1697,7 +1697,7 @@ export const CustomerWorkspace: React.FC = () => {
             <div>
               <div className="eyebrow">Errand details</div>
               <h1 className="page-title" tabIndex={-1} id="page-h">
-                {parsed.title}
+                {fullErrandTitle(e, parsed)}
               </h1>
               <p className="masthead-sub">
                 {e.serviceType} · {e.area} · {e.id.slice(0, 8).toUpperCase()}
@@ -3078,7 +3078,7 @@ export const CustomerWorkspace: React.FC = () => {
     /* ==================== 6. PROVIDERS DIRECTORY ==================== */
     if (routeInfo.route === 'providers') {
       return (
-        <ProvidersDirectory
+        <RunnersPage
           providers={providers}
           savedIds={savedIds}
           onToggleSave={handleToggleSaveProvider}
@@ -3132,186 +3132,47 @@ export const CustomerWorkspace: React.FC = () => {
     const isSaved = savedIds.includes(pId);
     const reviews = providerDetail?.reviews || [];
 
+    const expressOn = Boolean((pProfile?.expressEligible ?? fallbackCard?.expressEligible) && (pProfile?.acceptsExpress ?? fallbackCard?.acceptsExpress));
     return (
-      <>
-        <div className="page-head">
-          <div>
-            <div className="eyebrow">Provider profile</div>
-            <h1 className="page-title" tabIndex={-1} id="page-h">
-              {pName}
-            </h1>
-            <p className="masthead-sub">
-              {pService} · {pArea}
-            </p>
-          </div>
-          <button type="button" className="btn" onClick={() => navigate('/providers')}>
-            Back to providers
-          </button>
-        </div>
-
-        <div className="stack">
-          <section className="card" aria-labelledby="h-provider">
-            <div className="provider-head">
-              <span className="avatar" aria-hidden="true" style={{ overflow: 'hidden' }}>
-                <AvatarContent
-                  name={pName}
-                  avatarUrl={pProfile?.avatarUrl || pUser?.avatarUrl || fallbackCard?.avatarUrl}
-                />
-              </span>
-              <div className="provider-head-copy">
-                <h2>{pName}</h2>
-                <p>
-                  {pService} · {pArea}
-                </p>
-                <div className="job-tags">
-                  {(pProfile?.expressEligible ?? fallbackCard?.expressEligible) && (
-                    <span className="chip c-express">
-                      <Icon name="bolt" />
-                      Express eligible
-                    </span>
-                  )}
-                  {pVerified && (
-                    <span className="chip c-ok">
-                      <Icon name="shield" />
-                      Admin approved
-                    </span>
-                  )}
-                  {pOnline ? (
-                    <span className="chip c-ok">
-                      <Icon name="check" />
-                      Online
-                    </span>
-                  ) : (
-                    <span className="chip c-muted">
-                      <Icon name="clock" />
-                      Offline
-                    </span>
-                  )}
-                  <span className="chip c-muted">{fmt.kes(pPrice)} standard</span>
-                  {pExpressFee != null &&
-                    (pProfile?.expressEligible ?? fallbackCard?.expressEligible) &&
-                    (pProfile?.acceptsExpress ?? fallbackCard?.acceptsExpress) && (
-                    <span className="chip c-express">
-                      <Icon name="bolt" />
-                      {fmt.kes(pExpressFee)} Express
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="detail-actions" style={{ margin: 0, border: 0, padding: 0 }}>
-                <button
-                  type="button"
-                  className="btn"
-                  aria-pressed={isSaved}
-                  onClick={() => handleToggleSaveProvider(pId, pName)}
-                >
-                  <Icon name="bookmark" />
-                  {isSaved ? 'Saved' : 'Save provider'}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() =>
-                    handleRequestProvider(
-                      fallbackCard || {
-                        userId: pId,
-                        name: pName,
-                        phone: pUser?.phone || '',
-                        serviceType: pService,
-                        area: pArea,
-                        price: pPrice,
-                        expressFee: pExpressFee,
-                        applicableFee: pPrice,
-                        isAvailable: pOnline,
-                        expressEligible: pProfile?.expressEligible ?? false,
-                        acceptsExpress: pProfile?.acceptsExpress ?? false,
-                        rating: pRating,
-                        ratingCount: pRatingCount,
-                        completedCount: pCompleted,
-                        adminVerified: pVerified,
-                      },
-                    )
-                  }
-                >
-                  Request errand <Icon name="arrow" />
-                </button>
-              </div>
-            </div>
-
-            <dl className="stat-grid">
-              <div>
-                <dt>Rating</dt>
-                <dd>{pRating ? `${pRating.toFixed(1)} / 5` : 'New'}</dd>
-              </div>
-              <div>
-                <dt>Ratings</dt>
-                <dd>{pRatingCount}</dd>
-              </div>
-              <div>
-                <dt>Errands done</dt>
-                <dd>{pCompleted}</dd>
-              </div>
-              <div>
-                <dt>Express tier</dt>
-                <dd>{pProfile?.expressEligible ? 'Eligible' : 'Standard'}</dd>
-              </div>
-            </dl>
-
-            <p className="note" style={{ marginTop: 14 }}>
-              {pName} handles {pService.toLowerCase()} requests across {pArea}, confirming item details in private Chat and settling directly on handover.
-            </p>
-
-            <dl className="detail-contact" style={{ marginTop: 14 }}>
-              <div>
-                <dt>Standard fee</dt>
-                <dd className="num">{fmt.kes(pPrice)}</dd>
-              </div>
-              <div>
-                <dt>Status</dt>
-                <dd>{pOnline ? 'Online now' : 'Offline'}</dd>
-              </div>
-            </dl>
-          </section>
-
-          <section className="card" aria-labelledby="h-reviews">
-            <div className="card-head">
-              <div>
-                <h2 id="h-reviews">Recent reviews</h2>
-                <p className="sub">From confirmed customer handovers</p>
-              </div>
-              <span className="count">{reviews.length}</span>
-            </div>
-            {reviews.length > 0 ? (
-              <ul className="review-list">
-                {reviews.map((r, idx) => (
-                  <li key={idx} className="review">
-                    <div className="review-head">
-                      <b>{r.customerName}</b>
-                      <span className="review-head">
-                        <StarsView rating={r.rating} />
-                        <time dateTime={r.createdAt}>{fmt.dm.format(new Date(r.createdAt))}</time>
-                      </span>
-                    </div>
-                    {r.comment && <p>{r.comment}</p>}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <EmptyNote>No written reviews yet.</EmptyNote>
-            )}
-          </section>
-
-          <div className="info-card">
-            <h3>
-              <Icon name="shield" />
-              Express &amp; ratings
-            </h3>
-            <p>
-              Ratings come strictly from confirmed handovers. Express eligibility requires a 4.0★+ average across 5+ rated errands or county admin Express approval.
-            </p>
-          </div>
-        </div>
-      </>
+      <RunnerProfileWarm
+        name={pName}
+        avatarUrl={pProfile?.avatarUrl || pUser?.avatarUrl || fallbackCard?.avatarUrl}
+        service={pService}
+        area={pArea}
+        price={pPrice}
+        expressFee={pExpressFee}
+        expressOn={expressOn}
+        verified={pVerified}
+        online={pOnline}
+        rating={pRating}
+        ratingCount={pRatingCount}
+        completed={pCompleted}
+        saved={isSaved}
+        reviews={reviews}
+        onBack={() => navigate('/providers')}
+        onSave={() => handleToggleSaveProvider(pId, pName)}
+        onRequest={() =>
+          handleRequestProvider(
+            fallbackCard || {
+              userId: pId,
+              name: pName,
+              phone: pUser?.phone || '',
+              serviceType: pService,
+              area: pArea,
+              price: pPrice,
+              expressFee: pExpressFee,
+              applicableFee: pPrice,
+              isAvailable: pOnline,
+              expressEligible: pProfile?.expressEligible ?? false,
+              acceptsExpress: pProfile?.acceptsExpress ?? false,
+              rating: pRating,
+              ratingCount: pRatingCount,
+              completedCount: pCompleted,
+              adminVerified: pVerified,
+            },
+          )
+        }
+      />
     );
   };
 

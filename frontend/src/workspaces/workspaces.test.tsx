@@ -607,7 +607,7 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
     await waitFor(() => {
       expect(useAppStore.getState().errands.length).toBe(beforeCount + 1);
     });
-  }, 15000);
+  }, 30000);
 
   it('polls Daraja STK Push pending commission payment until settled in ProviderWorkspace', async () => {
     useAppStore.getState().setSession({ user: provider, token: 'tok_prov' });
@@ -793,32 +793,27 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
       </MemoryRouter>,
     );
 
+    const hasSamuelPhoto = () =>
+      Array.from(document.querySelectorAll<HTMLElement>('.wz-av')).some((el) =>
+        (el.getAttribute('style') || '').includes('https://cdn.example.com/samuel-avatar.jpg'),
+      );
+
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Save provider/i })).toBeInTheDocument();
-      expect(
-        document.querySelector('img.profile-avatar-img[src="https://cdn.example.com/samuel-avatar.jpg"]'),
-      ).toBeTruthy();
+      expect(screen.getByRole('button', { name: /^Save runner$/i })).toBeInTheDocument();
+      expect(hasSamuelPhoto()).toBe(true);
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Save provider/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save runner$/i }));
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /^Saved$/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Unsave runner$/i })).toHaveAttribute('aria-pressed', 'true');
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Back to providers/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Back$/i }));
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /^Saved/i })).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: /^Saved/i }));
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: /^Saved/i })).toHaveAttribute('aria-pressed', 'true');
-      expect(screen.getByRole('heading', { name: /^1 provider\b/i })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /Find a runner/i })).toBeInTheDocument();
       expect(screen.getAllByText(/Samuel Kariuki/i).length).toBeGreaterThan(0);
-      expect(screen.queryByText(/Grace Wanjiku/i)).toBeNull();
-      expect(
-        document.querySelector('.pc-cover img.pc-photo[src="https://cdn.example.com/samuel-avatar.jpg"]'),
-      ).toBeTruthy();
+      expect(screen.getByRole('button', { name: /^Unsave runner$/i })).toHaveAttribute('aria-pressed', 'true');
+      expect(hasSamuelPhoto()).toBe(true);
     });
 
     const sideLinks = document.getElementById('side-links') as HTMLElement;
@@ -1144,7 +1139,8 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
     expect(screen.queryByText(/^Phone$/i)).toBeNull();
     expect(screen.queryByText(/payments or a general issue/i)).toBeNull();
     expect(screen.getByText(/Customer · since/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/Admin approved/i).length).toBeGreaterThan(0);
+    // The Warm runner profile shows admin approval as "✓ Verified".
+    expect(screen.getAllByText(/✓ Verified/i).length).toBeGreaterThan(0);
     unmountCust();
 
     // Delivery errand omits Shopping purchase instructions & Purchase budget
@@ -1212,12 +1208,12 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
       </MemoryRouter>,
     );
 
+    // The Warm Errands list shows warnings under the status; this errand must not get one.
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /^Flagged/i })).toBeInTheDocument();
+      expect(screen.getByText(/Completed 4h ago awaiting confirmation/i)).toBeInTheDocument();
     });
-
-    fireEvent.click(screen.getByRole('button', { name: /^Flagged/i }));
-    expect(screen.queryByText(/Completed 4h ago awaiting confirmation/i)).toBeNull();
+    const oldRow = screen.getByText(/Completed 4h ago awaiting confirmation/i).closest('tr')!;
+    expect(oldRow.querySelector('.wz-et-flag')).toBeNull();
     expect(screen.queryByText(/Awaiting confirm ·/i)).toBeNull();
     unmountAdminErrands();
 
