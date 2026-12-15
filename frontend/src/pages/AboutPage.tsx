@@ -81,7 +81,7 @@ export const AboutPage: React.FC = () => {
             className="pub-photo-frame max-w-lg mx-auto md:max-w-none w-full rounded-2xl overflow-hidden aspect-[4/3]"
           >
             <img
-              src="/images/about-us.jpg"
+              src="/images/real/about-us.jpg"
               alt="Trusted community errand handover in Nyeri town"
               loading="lazy"
               className="w-full h-full object-cover object-[center_20%]"

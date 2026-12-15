@@ -8,8 +8,9 @@ import {
 } from './themeCatalog';
 
 describe('theme catalogue', () => {
-  it('offers the 5 original themes plus the 8 added in Dec 2026, Flamingo Wine first and default', () => {
+  it('offers Warm (default) first, the 13 earlier themes, then the 12 white themes', () => {
     expect(THEME_CATALOG.map((t) => t.id)).toEqual([
+      'warm',
       'flamingo-wine',
       'cisco',
       'mono-rose',
@@ -23,16 +24,28 @@ describe('theme catalogue', () => {
       'sunset-orange',
       'ocean-teal',
       'royal-purple',
+      'white-emerald',
+      'white-cobalt',
+      'white-crimson',
+      'white-violet',
+      'white-tangerine',
+      'white-magenta',
+      'white-navy-gold',
+      'white-teal-coral',
+      'white-purple-pink',
+      'white-black-green',
+      'white-navy-sky',
+      'white-forest-lime',
     ]);
     expect(THEME_CATALOG.find((t) => t.id === 'cisco')?.primary).toBe('#00BCEB');
-    expect(THEME_CATALOG[0].id).toBe('flamingo-wine');
-    expect(WORKSPACE_DEFAULT_THEME).toBe('flamingo-wine');
-    expect(PUBLIC_DEFAULT_THEME).toBe('flamingo-wine');
+    expect(THEME_CATALOG[0].id).toBe('warm');
+    expect(WORKSPACE_DEFAULT_THEME).toBe('warm');
+    expect(PUBLIC_DEFAULT_THEME).toBe('warm');
     const groups = THEME_CATALOG.reduce<Record<string, number>>(
       (acc, t) => ({ ...acc, [t.group]: (acc[t.group] ?? 0) + 1 }),
       {},
     );
-    expect(groups).toEqual({ oled: 2, dusk: 4, mono: 1, light: 6 });
+    expect(groups).toEqual({ oled: 2, dusk: 4, mono: 1, light: 7, white: 9, whitebar: 3 });
   });
 
   it('gives every theme a primary and a distinct matching secondary accent', () => {

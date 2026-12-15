@@ -152,6 +152,20 @@ export function parseErrandDescription(
   return { title, summary, items, hasStructuredItems, budgetKes };
 }
 
+/**
+ * the full errand name for the errand's own page. Lists keep the short
+ * (cut) title from parseErrandDescription; the details page shows the whole name, like the
+ * Warm (5341) task page.
+ */
+export function fullErrandTitle(
+  errand: Pick<Errand, 'description' | 'serviceType' | 'area'>,
+  parsed: ParsedErrandBrief = parseErrandDescription(errand),
+): string {
+  if (!parsed.title.endsWith('\u2026')) return parsed.title;
+  const first = (errand.description || '').split(/\r?\n/)[0]?.trim();
+  return first || parsed.title;
+}
+
 const nf = new Intl.NumberFormat('en-KE', { maximumFractionDigits: 0 });
 const dtFmt = new Intl.DateTimeFormat('en-GB', {
   timeZone: TIME_ZONE,

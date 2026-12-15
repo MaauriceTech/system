@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router';
-import { Bike, FileText, MapPin, ShoppingBag, Users } from 'lucide-react';
 import { PublicHeader } from '../components/layout/PublicHeader';
 import { PublicFooter } from '../components/public/PublicFooter';
 import { PublicStatsBar } from '../components/public/PublicStatsBar';
+import { WarmLandingHero } from '../components/public/WarmLandingHero';
+import './landingBlend.css';
 import { Accordion } from '../components/common/Accordion';
 import { useScrollReveals } from '../components/public/publicTheme';
 import {
@@ -14,23 +15,14 @@ import {
   SERVICE_OVERVIEW_CARDS,
 } from '../data/publicContent';
 
-/* Hero chips: each opens that service on the Services page. */
-const HERO_CHIPS = [
-  { id: 'shopping', label: 'Shopping', Icon: ShoppingBag },
-  { id: 'delivery', label: 'Delivery', Icon: Bike },
-  { id: 'documents', label: 'Document collection', Icon: FileText },
-  { id: 'queueing', label: 'Queueing', Icon: Users },
-] as const;
-
 const SERVICE_IMAGES: Record<string, string> = {
-  shopping: '/images/service-shopping.jpg',
-  delivery: '/images/service-delivery.jpg',
-  documents: '/images/service-documents.jpg',
-  queueing: '/images/service-queueing.jpg',
+  shopping: '/images/real/service-shopping.jpg',
+  delivery: '/images/real/service-delivery.jpg',
+  documents: '/images/real/service-documents.jpg',
+  queueing: '/images/real/service-queueing.jpg',
 };
 
 export const LandingPage: React.FC = () => {
-  const [activeChip, setActiveChip] = useState(0);
   const [journeyRole, setJourneyRole] = useState<'customer' | 'provider'>('customer');
   const [selectedZone, setSelectedZone] = useState<(typeof NYERI_ZONE_DETAILS)[number]['name']>(
     NYERI_ZONE_DETAILS[0].name,
@@ -43,89 +35,12 @@ export const LandingPage: React.FC = () => {
     NYERI_ZONE_DETAILS.find((z) => z.name === selectedZone) || NYERI_ZONE_DETAILS[0];
 
   return (
-    <div className="pub-page font-sans">
+    <div className="pub-page font-sans wl-page">
       <PublicHeader />
 
       <main>
-        {/* 1. Photo hero: a full-width photo card with the headline over the dark left side */}
-        <section className="pub-hero pub-hero--photo pt-16 sm:pt-[70px]">
-          <div className="relative z-10">
-            <div className="pub-photo-hero">
-              <img
-                src="/images/hero-handover-wide.jpg"
-                srcSet="/images/hero-handover-wide-900.jpg 900w, /images/hero-handover-wide.jpg 1522w"
-                sizes="(max-width: 900px) 900px, 1522px"
-                alt="A Nyeri Errands runner handing a parcel to a customer on a Nyeri street"
-                className="pub-photo-hero-img"
-              />
-              <div aria-hidden="true" className="pub-photo-hero-shade" />
-
-              <div className="pub-photo-hero-body max-w-7xl 2xl:max-w-[1400px] mx-auto">
-                <div className="max-w-[600px]">
-                  <span
-                    className="pub-photo-hero-eyebrow pub-hero-enter"
-                    style={{ '--d': '0ms' } as React.CSSProperties}
-                  >
-                    <span className="pub-photo-hero-dot" aria-hidden="true" />
-                    Nyeri County on-demand runners
-                  </span>
-
-                  <h1
-                    className="pub-hero-enter max-w-[10.4em] text-[2.15rem] sm:text-5xl lg:text-[3.45rem] font-extrabold tracking-[-0.045em] leading-[1.04] text-white mt-4 mb-4"
-                    style={{ '--d': '80ms' } as React.CSSProperties}
-                  >
-                    Where everyday errands across Nyeri get handled right.
-                  </h1>
-
-                  <p
-                    className="pub-hero-enter text-[15px] sm:text-base text-white/85 font-medium leading-relaxed max-w-[44ch] mb-7"
-                    style={{ '--d': '150ms' } as React.CSSProperties}
-                  >
-                    Hire verified local runners for shopping, boda courier, stamped documents, and
-                    queue standby.
-                  </p>
-
-                  <div
-                    className="pub-hero-enter flex flex-wrap items-center gap-3"
-                    style={{ '--d': '220ms' } as React.CSSProperties}
-                  >
-                    <Link to="/register?role=customer" className="pub-btn-primary pub-photo-hero-cta">
-                      <span>Post an Errand</span>
-                      <span aria-hidden="true">→</span>
-                    </Link>
-                    <Link to="/register?role=provider" className="pub-photo-hero-ghost">
-                      Become a Provider
-                    </Link>
-                  </div>
-                </div>
-
-                <div
-                  className="pub-photo-hero-foot pub-hero-enter"
-                  style={{ '--d': '300ms' } as React.CSSProperties}
-                >
-                  <nav className="pub-photo-hero-chips" aria-label="Services">
-                    {HERO_CHIPS.map((chip, i) => (
-                      <Link
-                        key={chip.id}
-                        to={`/services#${chip.id}`}
-                        className={`pub-photo-hero-chip${i === activeChip ? ' is-active' : ''}`}
-                        onMouseEnter={() => setActiveChip(i)}
-                        onFocus={() => setActiveChip(i)}
-                      >
-                        <chip.Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span>{chip.label}</span>
-                      </Link>
-                    ))}
-                  </nav>
-                  <p className="pub-photo-hero-place">
-                    <MapPin className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>Nyeri Town, Kenya · 12 min avg response</span>
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
+        {/* 1. Hero from the Warm preview (port 5341)*/}
+        <WarmLandingHero />
 
         <PublicStatsBar />
 
@@ -206,7 +121,7 @@ export const LandingPage: React.FC = () => {
               className="pub-photo-frame relative max-w-md mx-auto md:max-w-none w-full aspect-square rounded-[22px] overflow-hidden"
             >
               <img
-                src="/images/about-us.jpg"
+                src="/images/real/about-us.jpg"
                 alt="Trusted runner completing direct customer handover along Kimathi Way in Nyeri"
                 loading="lazy"
                 className="w-full h-full object-cover object-[center_22%]"
@@ -403,7 +318,7 @@ export const LandingPage: React.FC = () => {
                 className="absolute inset-0 lg:left-auto lg:w-[54%] pointer-events-none"
               >
                 <img
-                  src="/images/auth-side-panel.jpg"
+                  src="/images/real/auth-side-panel.jpg"
                   alt=""
                   loading="lazy"
                   className="w-full h-full object-cover object-[center_26%] grayscale opacity-25 lg:opacity-45"

@@ -1,0 +1,176 @@
+/* makes every landing-page section speak the same language as the Warm hero,
+   so the page flows from section to section instead of switching style under the hero.
+   - one continuous background; the old hard-edged tinted bands fade in and out softly
+   - Warm type: Nunito headings, Figtree text (only while the Fonts picker is on its default)
+   - Warm shapes: 24px cards with soft warm shadows, pill buttons and chips, plain sentence-case labels
+   - the sign-up band shows its photo in full colour instead of a grey wash
+   Colours come from the theme, so all themes keep working; the Warm theme gets Warm's exact values. */
+
+html[data-nec-public="true"] .wl-page {
+  --l-bg: var(--pub-canvas);
+  --l-panel: var(--pub-surface-raised);
+  --l-band: color-mix(in srgb, var(--pub-surface) 70%, var(--pub-canvas));
+  --l-ink: var(--pub-ink);
+  --l-ink-2: var(--pub-ink-soft);
+  --l-muted: var(--pub-muted);
+  --l-hair: var(--pub-line-soft);
+  --l-hair-2: var(--pub-line);
+  --l-em: var(--pub-primary);
+  --l-em-ink: var(--pub-primary-ink);
+  --l-em-soft: color-mix(in srgb, var(--pub-primary) 12%, var(--pub-surface-raised));
+  --l-sh: 0 1px 2px rgba(0, 0, 0, 0.06), 0 12px 30px -18px rgba(0, 0, 0, 0.4);
+  --l-sh-lg: 0 30px 70px -30px rgba(0, 0, 0, 0.5);
+  --l-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  background: var(--l-bg);
+}
+html[data-nec-public="true"][data-theme="warm"] .wl-page {
+  --l-bg: #fbf6ee;
+  --l-panel: #ffffff;
+  --l-band: #f7efe4;
+  --l-ink: #2b1f17;
+  --l-ink-2: #5b4737;
+  --l-muted: #8a7462;
+  --l-hair: rgba(70, 45, 20, 0.1);
+  --l-hair-2: rgba(70, 45, 20, 0.18);
+  --l-em: #1f6b46;
+  --l-em-ink: #ffffff;
+  --l-em-soft: #e3efe5;
+  --l-sh: 0 1px 2px rgba(70, 45, 20, 0.05), 0 10px 30px -18px rgba(70, 45, 20, 0.28);
+  --l-sh-lg: 0 30px 70px -30px rgba(70, 45, 20, 0.45);
+}
+
+/* ---------- type: same families as the hero (respecting the Fonts picker) ---------- */
+html[data-nec-public="true"]:not([data-font]) .wl-page,
+html[data-nec-public="true"]:not([data-font]) .wl-page .pub-header {
+  font-family: 'Figtree Variable', 'Figtree', system-ui, -apple-system, sans-serif;
+}
+html[data-nec-public="true"]:not([data-font]) .wl-page :is(h2, h3, .pub-stats-value, .text-xl.font-bold) {
+  font-family: 'Nunito Variable', 'Nunito', 'Figtree Variable', system-ui, sans-serif;
+}
+html[data-nec-public="true"] .wl-page main h2 { font-weight: 850; letter-spacing: -0.025em; color: var(--l-ink); }
+html[data-nec-public="true"] .wl-page main h3 { font-weight: 800; letter-spacing: -0.01em; color: var(--l-ink); }
+html[data-nec-public="true"] .wl-page .pub-ink { color: var(--l-ink); }
+html[data-nec-public="true"] .wl-page .pub-ink-soft { color: var(--l-ink-2); }
+html[data-nec-public="true"] .wl-page .pub-muted { color: var(--l-muted); }
+
+/* section labels: Warm's plain small caption, not a boxed capital-letter tag */
+html[data-nec-public="true"] .wl-page .pub-eyebrow {
+  padding: 0; border: 0; background: none; border-radius: 0;
+  font-size: 14px; font-weight: 700; letter-spacing: 0; text-transform: none;
+  color: var(--l-em);
+}
+
+/* ---------- one continuous page: no hard section edges ---------- */
+html[data-nec-public="true"] .wl-page .pub-section--tinted {
+  border: 0;
+  background: linear-gradient(180deg, transparent 0, var(--l-band) 140px, var(--l-band) calc(100% - 140px), transparent 100%);
+}
+html[data-nec-public="true"] .wl-page main > section { background-color: transparent; }
+html[data-nec-public="true"] .wl-page main > section:not(.wl):not(.pub-section--tinted) { background: none; }
+
+/* ---------- hero lines up with the sections below ---------- */
+html[data-nec-public="true"] .wl-page .wl { background: transparent; }
+html[data-nec-public="true"] .wl-page .wl-hero { max-width: 1280px; padding-left: 40px; padding-right: 40px; padding-bottom: 8px; }
+@media (max-width: 1024px) { html[data-nec-public="true"] .wl-page .wl-hero { padding-left: 24px; padding-right: 24px; } }
+@media (max-width: 640px) { html[data-nec-public="true"] .wl-page .wl-hero { padding-left: 16px; padding-right: 16px; } }
+
+/* ---------- stats strip: a Warm tile ---------- */
+html[data-nec-public="true"] .wl-page .pub-stats-bar {
+  border-radius: 24px; border: 1px solid var(--l-hair); background: var(--l-panel); box-shadow: var(--l-sh);
+}
+html[data-nec-public="true"] .wl-page .pub-stats-value { font-weight: 850; letter-spacing: -0.03em; color: var(--l-ink); }
+html[data-nec-public="true"] .wl-page .pub-stats-cell > span { text-transform: none; letter-spacing: 0; font-size: 13.5px; font-weight: 600; color: var(--l-muted); }
+html[data-nec-public="true"] .wl-page .pub-stats-cell + .pub-stats-cell::before { background-color: var(--l-hair); }
+
+/* ---------- cards ---------- */
+html[data-nec-public="true"] .wl-page :is(.pub-card, .pub-card--static, .pub-service-card) {
+  border-radius: 24px; border: 1px solid var(--l-hair); background-color: var(--l-panel); box-shadow: var(--l-sh);
+}
+html[data-nec-public="true"] .wl-page :is(.pub-card, .pub-service-card) {
+  transition: transform 0.3s var(--l-ease), box-shadow 0.3s var(--l-ease), border-color 0.2s;
+}
+html[data-nec-public="true"] .wl-page :is(.pub-card, .pub-service-card):hover {
+  transform: translateY(-3px); border-color: var(--l-hair-2); box-shadow: var(--l-sh-lg);
+}
+html[data-nec-public="true"] .wl-page .pub-service-card > div:first-child { border-bottom: 0; }
+html[data-nec-public="true"] .wl-page .pub-card--static.rounded-2xl.p-3\.5,
+html[data-nec-public="true"] .wl-page .pub-card--static.rounded-2xl.p-4 { border-radius: 18px; box-shadow: none; }
+
+/* small tags, number badges */
+html[data-nec-public="true"] .wl-page .pub-pill {
+  border: 0; background: var(--l-em-soft); color: var(--l-em); text-transform: none; letter-spacing: 0;
+}
+html[data-nec-public="true"] .wl-page .pub-num-badge {
+  border: 0; border-radius: 12px; background: var(--l-em-soft); color: var(--l-em);
+}
+
+/* ---------- buttons, tabs, chips: pills like the hero ---------- */
+html[data-nec-public="true"] .wl-page main .pub-btn-primary {
+  background-color: var(--l-em); color: var(--l-em-ink); border-radius: 999px; font-weight: 700;
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--l-em) 80%, transparent);
+}
+html[data-nec-public="true"] .wl-page main .pub-btn-primary:hover { transform: translateY(-1px); filter: brightness(0.94); }
+html[data-nec-public="true"] .wl-page main :is(.pub-btn-outline, .pub-btn-soft) {
+  border-radius: 999px; border: 1px solid var(--l-hair-2); background: var(--l-panel); color: var(--l-ink); font-weight: 700;
+}
+html[data-nec-public="true"] .wl-page main :is(.pub-btn-outline, .pub-btn-soft):hover { background: color-mix(in srgb, var(--l-ink) 5%, var(--l-panel)); }
+html[data-nec-public="true"] .wl-page .pub-tabs { background: color-mix(in srgb, var(--l-ink) 8%, var(--l-panel)); border: 0; }
+html[data-nec-public="true"] .wl-page .pub-tab { color: var(--l-muted); font-weight: 700; }
+html[data-nec-public="true"] .wl-page .pub-tab[aria-selected="true"] {
+  background: var(--l-panel); color: var(--l-ink); box-shadow: 0 2px 8px -2px rgba(70, 45, 20, 0.25);
+}
+html[data-nec-public="true"] .wl-page .pub-filter-pill {
+  border: 1px solid var(--l-hair-2); background: var(--l-panel); color: var(--l-ink-2); font-weight: 650;
+}
+html[data-nec-public="true"] .wl-page .pub-filter-pill[aria-pressed="true"] { background: var(--l-ink); color: var(--l-bg); border-color: var(--l-ink); }
+
+/* ---------- photos ---------- */
+html[data-nec-public="true"] .wl-page .pub-photo-frame { border-radius: 28px; border: 0; box-shadow: var(--l-sh-lg); }
+
+/* ---------- sign-up band: full-colour photo fading into the card, like the hero collage ---------- */
+html[data-nec-public="true"] .wl-page .pub-cta-band {
+  border-radius: 28px; border: 1px solid var(--l-hair); background: var(--l-panel); box-shadow: var(--l-sh-lg);
+}
+html[data-nec-public="true"] .wl-page .pub-cta-band img { filter: none; opacity: 1; }
+html[data-nec-public="true"] .wl-page .pub-cta-band img + div {
+  background: linear-gradient(90deg, var(--l-panel) 0%, color-mix(in srgb, var(--l-panel) 55%, transparent) 30%, transparent 60%) !important;
+}
+@media (max-width: 1023px) {
+  html[data-nec-public="true"] .wl-page .pub-cta-band img { opacity: 0.22; }
+  html[data-nec-public="true"] .wl-page .pub-cta-band img + div { background: color-mix(in srgb, var(--l-panel) 40%, transparent) !important; }
+}
+
+/* ---------- questions ---------- */
+html[data-nec-public="true"] .wl-page .pub-accordion-minimal { border-top: 0; }
+html[data-nec-public="true"] .wl-page .pub-accordion-minimal-row { border-radius: 18px; }
+html[data-nec-public="true"] .wl-page .pub-accordion-minimal-btn { color: var(--l-ink); font-weight: 650; }
+html[data-nec-public="true"] .wl-page .pub-accordion-minimal-btn:hover { background: color-mix(in srgb, var(--l-ink) 4%, var(--l-panel)); }
+html[data-nec-public="true"] .wl-page .pub-accordion-body { color: var(--l-ink-2); }
+
+/* ---------- footer: its own deep band so it clearly ends the page (in every theme) ---------- */
+html[data-nec-public="true"] .wl-page .pub-footer {
+  --pub-ink: #fbf6ee;
+  --pub-ink-soft: rgba(251, 246, 238, 0.74);
+  --pub-muted: rgba(251, 246, 238, 0.56);
+  --pub-line-soft: rgba(255, 255, 255, 0.12);
+  --l-ink: var(--pub-ink);
+  --l-ink-2: var(--pub-ink-soft);
+  --l-muted: var(--pub-muted);
+  background-color: color-mix(in srgb, var(--pub-primary) 24%, #120d0a);
+  background-image: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--pub-primary) 26%, transparent), transparent 55%);
+  color: var(--pub-muted);
+  border-top: 0;
+  border-radius: 36px 36px 0 0;
+  margin-top: 24px;
+}
+html[data-nec-public="true"] .wl-page .pub-footer a:hover { color: color-mix(in srgb, var(--pub-primary) 45%, #ffffff) !important; }
+@media (max-width: 640px) { html[data-nec-public="true"] .wl-page .pub-footer { border-radius: 26px 26px 0 0; } }
+
+/* ---------- even rhythm between sections ---------- */
+html[data-nec-public="true"] .wl-page main > section:not(.wl) { padding-top: 64px; padding-bottom: 64px; }
+html[data-nec-public="true"] .wl-page main > section.pb-16:not(.pub-section--tinted) { padding-top: 8px; }
+html[data-nec-public="true"] .wl-page main > section.pub-section--tinted { padding-top: 88px; padding-bottom: 88px; }
+@media (max-width: 640px) {
+  html[data-nec-public="true"] .wl-page main > section:not(.wl) { padding-top: 44px; padding-bottom: 44px; }
+  html[data-nec-public="true"] .wl-page main > section.pub-section--tinted { padding-top: 60px; padding-bottom: 60px; }
+}

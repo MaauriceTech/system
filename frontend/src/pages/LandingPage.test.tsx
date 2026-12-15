@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { BrowserRouter } from 'react-router';
 import { LandingPage } from './LandingPage';
 import { ServicesPage } from './ServicesPage';
@@ -16,17 +16,19 @@ describe('Public Pages Suite & LandingPage (T-2.2)', () => {
     );
   };
 
-  it('renders obsidian framed split hero and customer/provider action links', () => {
+  it('renders the Warm hero with Find a runner / Become a runner actions and the stats bar', () => {
     renderLanding();
     expect(
-      screen.getByText('Where everyday errands across Nyeri get handled right.'),
+      screen.getByRole('heading', { level: 1, name: 'Busy day? Let a neighbour run your errands.' }),
     ).toBeInTheDocument();
 
-    const postLink = screen.getByRole('link', { name: /Post an errand/i });
-    expect(postLink).toHaveAttribute('href', '/register?role=customer');
+    fireEvent.click(screen.getByRole('button', { name: /Find a runner/i }));
+    expect(window.location.pathname + window.location.search).toBe('/register?role=customer');
+    fireEvent.click(screen.getByRole('button', { name: /Become a runner/i }));
+    expect(window.location.pathname + window.location.search).toBe('/register?role=provider');
 
     const providerLinks = screen.getAllByRole('link', { name: /Become a provider/i });
-    expect(providerLinks.length).toBeGreaterThanOrEqual(2);
+    expect(providerLinks.length).toBeGreaterThanOrEqual(1);
     expect(providerLinks[0]).toHaveAttribute('href', '/register?role=provider');
 
     expect(screen.queryByText(/Already registered\?/i)).not.toBeInTheDocument();
@@ -50,22 +52,13 @@ describe('Public Pages Suite & LandingPage (T-2.2)', () => {
     expect(screen.getByRole('heading', { name: 'Queueing' })).toBeInTheDocument();
   });
 
-  it('hero service buttons match the four services and open each on the Services page', () => {
+  it('hero example chips start a customer sign-up, and Explore all services opens the Services page', () => {
     renderLanding();
-    const nav = screen.getByRole('navigation', { name: /services/i });
-    const links = within(nav).getAllByRole('link');
-    expect(links.map((l) => l.textContent)).toEqual([
-      'Shopping',
-      'Delivery',
-      'Document collection',
-      'Queueing',
-    ]);
-    expect(links.map((l) => l.getAttribute('href'))).toEqual([
-      '/services#shopping',
-      '/services#delivery',
-      '/services#documents',
-      '/services#queueing',
-    ]);
+    for (const chip of ['Pay my KPLC bill', 'Collect parcel from Posta', 'Groceries from Naivas']) {
+      window.history.pushState({}, '', '/');
+      fireEvent.click(screen.getByRole('button', { name: chip }));
+      expect(window.location.pathname + window.location.search).toBe('/register?role=customer');
+    }
     expect(screen.getByRole('link', { name: /Explore all services & tips/i })).toHaveAttribute(
       'href',
       '/services',
