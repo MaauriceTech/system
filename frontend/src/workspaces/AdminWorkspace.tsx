@@ -2380,7 +2380,7 @@ export const AdminWorkspace: React.FC = () => {
           </div>
 
           {pFilter === 'customers' ? (
-            <section className="card" aria-labelledby="h-customers">
+            <section className="card users-card" aria-labelledby="h-customers">
               <div className="card-head">
                 <div>
                   <h2 id="h-customers">Customer accounts</h2>
@@ -2400,7 +2400,7 @@ export const AdminWorkspace: React.FC = () => {
               )}
             </section>
           ) : (
-            <section className="card" aria-labelledby="h-providers">
+            <section className="card users-card" aria-labelledby="h-providers">
               <div className="card-head">
                 <div>
                   <h2 id="h-providers">
