@@ -173,6 +173,8 @@ export interface ProviderProfile {
   rating: number;
   ratingCount: number;
   completedCount: number;
+  /** Admin user list only: hidden from customers by strikes (3 strikes = 7 days, or waiting for review). */
+  strikePaused?: boolean;
 }
 
 export interface ProviderCardItem {
