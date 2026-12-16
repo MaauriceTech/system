@@ -1538,6 +1538,366 @@ html[data-nec-workspace="true"] .theme-swatch[data-sample="white-forest-lime"] {
 }
 /* @generated-themes:end */
 
+/* ======================================================================================
+   Cream + white cards themes (hand-written, kept outside the generated region so
+   `npm run themes:generate` does not remove them). Cream page, pure white cards with a soft
+   shadow, warm brown text, one main colour. Card shape rules are at the end of cleanSharp.css.
+   ====================================================================================== */
+/* Cream & Green - Cream page, white cards & green */
+html[data-nec-workspace="true"][data-theme="cream-green"],
+html[data-nec-workspace="true"] .theme-swatch[data-sample="cream-green"] {
+  color-scheme: light;
+  --canvas: #FBF6EE;
+  --canvas-deep: #F5ECDF;
+  --surface: #FFFFFF;
+  --surface-raised: #FFFFFF;
+  --forest: #FFFFFF;
+  --forest-deep: #F6EEE3;
+  --line: #E4D8C8;
+  --line-soft: #EFE6DA;
+  --line-strong: #D2C1AC;
+  --ink: #2B1F17;
+  --ink-soft: #5B4737;
+  --muted: #7E6957;
+  --muted-2: #8A7462;
+  --primary: #1F6B46;
+  --pop: #175236;
+  --pop-text: #175236;
+  --forest-mid: #1F6B46;
+  --rail-ink: #2B1F17;
+  --rail-muted: #5B4737;
+  --rail-subtle: #8A7462;
+  --rail-hover: #F6EEE3;
+  --rail-current: #E1E5DA;
+  --rail-line: #EFE6DA;
+  --rail-tint: #EDF3F0;
+  --rail-accent: #1F6B46;
+  --lime: #1F6B46;
+  --lime-soft: #E4EDE9;
+  --pop-soft: #E4EDE9;
+  --chart: #1F6B46;
+  --amber: #B7791F;
+  --amber-soft: #FCF0D2;
+  --amber-ink: #7F5100;
+  --danger: #C2412D;
+  --danger-soft: #FBE4DF;
+  --danger-on: #FFFFFF;
+  --ok: #2F8F5B;
+  --ok-soft: #E3EFE5;
+  --info: #2C6E9B;
+  --info-soft: #E2EDF5;
+  --shadow-card: 0 1px 2px rgba(70, 45, 20, 0.05), 0 10px 30px -18px rgba(70, 45, 20, 0.28);
+  --shadow-float: 0 30px 70px -30px rgba(70, 45, 20, 0.45);
+  --primary-ink: #FFFFFF;
+  --lime-ink: #FFFFFF;
+  --pop-ink: #FFFFFF;
+  --chart-2: #8FB5A2;
+  --ch-s1: #BCD3C8;
+  --ch-s2: #62977E;
+  --ch-s3: #175236;
+  --ch-s5: #E4EDE9;
+  --ch-s4: #1F6B46;
+  --ch-neutral: #A8937F;
+  --font-display: 'Nunito Variable', 'Nunito', 'Figtree Variable', system-ui, sans-serif;
+  --font-body: 'Figtree Variable', 'Figtree', system-ui, -apple-system, sans-serif;
+}
+
+/* Cream & Cobalt - Cream page, white cards & cobalt blue */
+html[data-nec-workspace="true"][data-theme="cream-cobalt"],
+html[data-nec-workspace="true"] .theme-swatch[data-sample="cream-cobalt"] {
+  color-scheme: light;
+  --canvas: #FBF6EE;
+  --canvas-deep: #F5ECDF;
+  --surface: #FFFFFF;
+  --surface-raised: #FFFFFF;
+  --forest: #FFFFFF;
+  --forest-deep: #F6EEE3;
+  --line: #E4D8C8;
+  --line-soft: #EFE6DA;
+  --line-strong: #D2C1AC;
+  --ink: #2B1F17;
+  --ink-soft: #5B4737;
+  --muted: #7E6957;
+  --muted-2: #8A7462;
+  --primary: #1D4ED8;
+  --pop: #143797;
+  --pop-text: #143797;
+  --forest-mid: #1D4ED8;
+  --rail-ink: #2B1F17;
+  --rail-muted: #5B4737;
+  --rail-subtle: #8A7462;
+  --rail-hover: #F6EEE3;
+  --rail-current: #E0E2EB;
+  --rail-line: #EFE6DA;
+  --rail-tint: #EDF1FC;
+  --rail-accent: #1D4ED8;
+  --lime: #1D4ED8;
+  --lime-soft: #E4EAFA;
+  --pop-soft: #E4EAFA;
+  --chart: #1D4ED8;
+  --amber: #B7791F;
+  --amber-soft: #FCF0D2;
+  --amber-ink: #7F5100;
+  --danger: #C2412D;
+  --danger-soft: #FBE4DF;
+  --danger-on: #FFFFFF;
+  --ok: #2F8F5B;
+  --ok-soft: #E3EFE5;
+  --info: #2C6E9B;
+  --info-soft: #E2EDF5;
+  --shadow-card: 0 1px 2px rgba(70, 45, 20, 0.05), 0 10px 30px -18px rgba(70, 45, 20, 0.28);
+  --shadow-float: 0 30px 70px -30px rgba(70, 45, 20, 0.45);
+  --primary-ink: #FFFFFF;
+  --lime-ink: #FFFFFF;
+  --pop-ink: #FFFFFF;
+  --chart-2: #8EA6EC;
+  --ch-s1: #BBCAF3;
+  --ch-s2: #6183E4;
+  --ch-s3: #143797;
+  --ch-s5: #E4EAFA;
+  --ch-s4: #1D4ED8;
+  --ch-neutral: #A8937F;
+  --font-display: 'Nunito Variable', 'Nunito', 'Figtree Variable', system-ui, sans-serif;
+  --font-body: 'Figtree Variable', 'Figtree', system-ui, -apple-system, sans-serif;
+}
+
+/* Cream & Crimson - Cream page, white cards & crimson red */
+html[data-nec-workspace="true"][data-theme="cream-crimson"],
+html[data-nec-workspace="true"] .theme-swatch[data-sample="cream-crimson"] {
+  color-scheme: light;
+  --canvas: #FBF6EE;
+  --canvas-deep: #F5ECDF;
+  --surface: #FFFFFF;
+  --surface-raised: #FFFFFF;
+  --forest: #FFFFFF;
+  --forest-deep: #F6EEE3;
+  --line: #E4D8C8;
+  --line-soft: #EFE6DA;
+  --line-strong: #D2C1AC;
+  --ink: #2B1F17;
+  --ink-soft: #5B4737;
+  --muted: #7E6957;
+  --muted-2: #8A7462;
+  --primary: #B91C1C;
+  --pop: #821414;
+  --pop-text: #821414;
+  --forest-mid: #B91C1C;
+  --rail-ink: #2B1F17;
+  --rail-muted: #5B4737;
+  --rail-subtle: #8A7462;
+  --rail-hover: #F6EEE3;
+  --rail-current: #F3DCD5;
+  --rail-line: #EFE6DA;
+  --rail-tint: #F9EDED;
+  --rail-accent: #B91C1C;
+  --lime: #B91C1C;
+  --lime-soft: #F7E4E4;
+  --pop-soft: #F7E4E4;
+  --chart: #B91C1C;
+  --amber: #B7791F;
+  --amber-soft: #FCF0D2;
+  --amber-ink: #7F5100;
+  --danger: #C2412D;
+  --danger-soft: #FBE4DF;
+  --danger-on: #FFFFFF;
+  --ok: #2F8F5B;
+  --ok-soft: #E3EFE5;
+  --info: #2C6E9B;
+  --info-soft: #E2EDF5;
+  --shadow-card: 0 1px 2px rgba(70, 45, 20, 0.05), 0 10px 30px -18px rgba(70, 45, 20, 0.28);
+  --shadow-float: 0 30px 70px -30px rgba(70, 45, 20, 0.45);
+  --primary-ink: #FFFFFF;
+  --lime-ink: #FFFFFF;
+  --pop-ink: #FFFFFF;
+  --chart-2: #DC8E8E;
+  --ch-s1: #EABBBB;
+  --ch-s2: #CE6060;
+  --ch-s3: #821414;
+  --ch-s5: #F7E4E4;
+  --ch-s4: #B91C1C;
+  --ch-neutral: #A8937F;
+  --font-display: 'Nunito Variable', 'Nunito', 'Figtree Variable', system-ui, sans-serif;
+  --font-body: 'Figtree Variable', 'Figtree', system-ui, -apple-system, sans-serif;
+}
+
+/* Cream & Violet - Cream page, white cards & violet */
+html[data-nec-workspace="true"][data-theme="cream-violet"],
+html[data-nec-workspace="true"] .theme-swatch[data-sample="cream-violet"] {
+  color-scheme: light;
+  --canvas: #FBF6EE;
+  --canvas-deep: #F5ECDF;
+  --surface: #FFFFFF;
+  --surface-raised: #FFFFFF;
+  --forest: #FFFFFF;
+  --forest-deep: #F6EEE3;
+  --line: #E4D8C8;
+  --line-soft: #EFE6DA;
+  --line-strong: #D2C1AC;
+  --ink: #2B1F17;
+  --ink-soft: #5B4737;
+  --muted: #7E6957;
+  --muted-2: #8A7462;
+  --primary: #6D28D9;
+  --pop: #4C1C98;
+  --pop-text: #4C1C98;
+  --forest-mid: #6D28D9;
+  --rail-ink: #2B1F17;
+  --rail-muted: #5B4737;
+  --rail-subtle: #8A7462;
+  --rail-hover: #F6EEE3;
+  --rail-current: #EADDEB;
+  --rail-line: #EFE6DA;
+  --rail-tint: #F3EEFC;
+  --rail-accent: #6D28D9;
+  --lime: #6D28D9;
+  --lime-soft: #EDE5FA;
+  --pop-soft: #EDE5FA;
+  --chart: #6D28D9;
+  --amber: #B7791F;
+  --amber-soft: #FCF0D2;
+  --amber-ink: #7F5100;
+  --danger: #C2412D;
+  --danger-soft: #FBE4DF;
+  --danger-on: #FFFFFF;
+  --ok: #2F8F5B;
+  --ok-soft: #E3EFE5;
+  --info: #2C6E9B;
+  --info-soft: #E2EDF5;
+  --shadow-card: 0 1px 2px rgba(70, 45, 20, 0.05), 0 10px 30px -18px rgba(70, 45, 20, 0.28);
+  --shadow-float: 0 30px 70px -30px rgba(70, 45, 20, 0.45);
+  --primary-ink: #FFFFFF;
+  --lime-ink: #FFFFFF;
+  --pop-ink: #FFFFFF;
+  --chart-2: #B694EC;
+  --ch-s1: #D3BEF4;
+  --ch-s2: #9969E4;
+  --ch-s3: #4C1C98;
+  --ch-s5: #EDE5FA;
+  --ch-s4: #6D28D9;
+  --ch-neutral: #A8937F;
+  --font-display: 'Nunito Variable', 'Nunito', 'Figtree Variable', system-ui, sans-serif;
+  --font-body: 'Figtree Variable', 'Figtree', system-ui, -apple-system, sans-serif;
+}
+
+/* Cream & Terracotta - Cream page, white cards & terracotta orange */
+html[data-nec-workspace="true"][data-theme="cream-terracotta"],
+html[data-nec-workspace="true"] .theme-swatch[data-sample="cream-terracotta"] {
+  color-scheme: light;
+  --canvas: #FBF6EE;
+  --canvas-deep: #F5ECDF;
+  --surface: #FFFFFF;
+  --surface-raised: #FFFFFF;
+  --forest: #FFFFFF;
+  --forest-deep: #F6EEE3;
+  --line: #E4D8C8;
+  --line-soft: #EFE6DA;
+  --line-strong: #D2C1AC;
+  --ink: #2B1F17;
+  --ink-soft: #5B4737;
+  --muted: #7E6957;
+  --muted-2: #8A7462;
+  --primary: #B23B0B;
+  --pop: #7D2908;
+  --pop-text: #7D2908;
+  --forest-mid: #B23B0B;
+  --rail-ink: #2B1F17;
+  --rail-muted: #5B4737;
+  --rail-subtle: #8A7462;
+  --rail-hover: #F6EEE3;
+  --rail-current: #F2E0D3;
+  --rail-line: #EFE6DA;
+  --rail-tint: #F9EFEB;
+  --rail-accent: #B23B0B;
+  --lime: #B23B0B;
+  --lime-soft: #F6E7E2;
+  --pop-soft: #F6E7E2;
+  --chart: #B23B0B;
+  --amber: #B7791F;
+  --amber-soft: #FCF0D2;
+  --amber-ink: #7F5100;
+  --danger: #C2412D;
+  --danger-soft: #FBE4DF;
+  --danger-on: #FFFFFF;
+  --ok: #2F8F5B;
+  --ok-soft: #E3EFE5;
+  --info: #2C6E9B;
+  --info-soft: #E2EDF5;
+  --shadow-card: 0 1px 2px rgba(70, 45, 20, 0.05), 0 10px 30px -18px rgba(70, 45, 20, 0.28);
+  --shadow-float: 0 30px 70px -30px rgba(70, 45, 20, 0.45);
+  --primary-ink: #FFFFFF;
+  --lime-ink: #FFFFFF;
+  --pop-ink: #FFFFFF;
+  --chart-2: #D89D85;
+  --ch-s1: #E8C4B6;
+  --ch-s2: #C97654;
+  --ch-s3: #7D2908;
+  --ch-s5: #F6E7E2;
+  --ch-s4: #B23B0B;
+  --ch-neutral: #A8937F;
+  --font-display: 'Nunito Variable', 'Nunito', 'Figtree Variable', system-ui, sans-serif;
+  --font-body: 'Figtree Variable', 'Figtree', system-ui, -apple-system, sans-serif;
+}
+
+/* Cream & Teal - Cream page, white cards & teal */
+html[data-nec-workspace="true"][data-theme="cream-teal"],
+html[data-nec-workspace="true"] .theme-swatch[data-sample="cream-teal"] {
+  color-scheme: light;
+  --canvas: #FBF6EE;
+  --canvas-deep: #F5ECDF;
+  --surface: #FFFFFF;
+  --surface-raised: #FFFFFF;
+  --forest: #FFFFFF;
+  --forest-deep: #F6EEE3;
+  --line: #E4D8C8;
+  --line-soft: #EFE6DA;
+  --line-strong: #D2C1AC;
+  --ink: #2B1F17;
+  --ink-soft: #5B4737;
+  --muted: #7E6957;
+  --muted-2: #8A7462;
+  --primary: #0E7470;
+  --pop: #0A514E;
+  --pop-text: #0A514E;
+  --forest-mid: #0E7470;
+  --rail-ink: #2B1F17;
+  --rail-muted: #5B4737;
+  --rail-subtle: #8A7462;
+  --rail-hover: #F6EEE3;
+  --rail-current: #DFE6DF;
+  --rail-line: #EFE6DA;
+  --rail-tint: #ECF4F4;
+  --rail-accent: #0E7470;
+  --lime: #0E7470;
+  --lime-soft: #E2EEEE;
+  --pop-soft: #E2EEEE;
+  --chart: #0E7470;
+  --amber: #B7791F;
+  --amber-soft: #FCF0D2;
+  --amber-ink: #7F5100;
+  --danger: #C2412D;
+  --danger-soft: #FBE4DF;
+  --danger-on: #FFFFFF;
+  --ok: #2F8F5B;
+  --ok-soft: #E3EFE5;
+  --info: #2C6E9B;
+  --info-soft: #E2EDF5;
+  --shadow-card: 0 1px 2px rgba(70, 45, 20, 0.05), 0 10px 30px -18px rgba(70, 45, 20, 0.28);
+  --shadow-float: 0 30px 70px -30px rgba(70, 45, 20, 0.45);
+  --primary-ink: #FFFFFF;
+  --lime-ink: #FFFFFF;
+  --pop-ink: #FFFFFF;
+  --chart-2: #86BAB8;
+  --ch-s1: #B7D5D4;
+  --ch-s2: #569E9B;
+  --ch-s3: #0A514E;
+  --ch-s5: #E2EEEE;
+  --ch-s4: #0E7470;
+  --ch-neutral: #A8937F;
+  --font-display: 'Nunito Variable', 'Nunito', 'Figtree Variable', system-ui, sans-serif;
+  --font-body: 'Figtree Variable', 'Figtree', system-ui, -apple-system, sans-serif;
+}
+
+
 html[data-nec-workspace="true"] *,
 html[data-nec-workspace="true"] *::before,
 html[data-nec-workspace="true"] *::after {

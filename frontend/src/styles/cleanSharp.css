@@ -263,3 +263,27 @@ html[data-nec-workspace='true'][data-nec-workspace][data-theme='white-forest-lim
 html[data-nec-workspace='true'][data-nec-workspace][data-theme='white-forest-lime'] .side .nav-btn[aria-current='page']::before { background: #A3E635; }
 html[data-nec-workspace='true'][data-nec-workspace][data-theme='white-forest-lime'] .side .brand-mark { background: #A3E635; color: #0F2E20; }
 html[data-nec-workspace='true'][data-nec-workspace][data-theme='white-forest-lime'] .theme-mini-rail, html[data-nec-workspace='true'][data-nec-workspace] .theme-swatch[data-sample='white-forest-lime'] .theme-mini-rail { background: #0F2E20; box-shadow: none; }
+
+/* ---------------------------------------------------------------- Cream + white cards themes */
+/* These themes keep the Clean & sharp page, sidebar and top bar, but lift the cards off the cream
+   page: pure white, a faint warm border, rounder corners and a soft shadow (like the Warm preview).
+   The extra [data-theme] attribute outranks the Clean & sharp rules above. */
+html[data-nec-workspace='true'][data-nec-workspace][data-theme^='cream-'] {
+  --shadow-card: 0 1px 2px rgba(70, 45, 20, 0.05), 0 10px 30px -18px rgba(70, 45, 20, 0.28);
+  --r-xl: 22px;
+  --r-lg: 16px;
+}
+html[data-nec-workspace='true'][data-nec-workspace][data-theme^='cream-'] .card,
+html[data-nec-workspace='true'][data-nec-workspace][data-theme^='cream-'] .ow-panel,
+html[data-nec-workspace='true'][data-nec-workspace][data-theme^='cream-'] .ow-hero {
+  background: #ffffff !important;
+  border-color: rgba(70, 45, 20, 0.1);
+  border-radius: 22px;
+  box-shadow: var(--shadow-card);
+}
+html[data-nec-workspace='true'][data-nec-workspace][data-theme^='cream-'] .pc-card {
+  border-radius: 20px;
+}
+html[data-nec-workspace='true'][data-nec-workspace][data-theme^='cream-'] .ac-table tbody tr:hover td {
+  background: #f6eee3;
+}
