@@ -1111,8 +1111,8 @@ export const AdminWorkspace: React.FC = () => {
     {
       id: 'providers',
       path: '/admin/users',
-      label: 'Providers',
-      short: 'Providers',
+      label: 'Users',
+      short: 'Users',
       icon: 'shield',
     },
     {
@@ -1145,7 +1145,7 @@ export const AdminWorkspace: React.FC = () => {
     insights: 'Insights',
     errands: 'Errands',
     errand: 'Errand detail',
-    providers: 'Providers',
+    providers: 'Users',
     provider: 'Provider profile',
     verification: 'Verification',
     finance: 'Finance',
@@ -2208,13 +2208,15 @@ export const AdminWorkspace: React.FC = () => {
         risk: providerRows.filter((p) => p.owedKes >= COMMISSION_WARN_KES || p.isBlocked).length,
         customers: users.filter((u) => u.role === 'customer').length,
       };
-      const labels: Record<AdminProviderFilter, string> = {
+      // Runner filters; customers have their own side of the Runners / Customers switch.
+      const runnerFilters: Exclude<AdminProviderFilter, 'customers'>[] = ['all', 'online', 'pending', 'risk'];
+      const labels: Record<Exclude<AdminProviderFilter, 'customers'>, string> = {
         all: 'All',
         online: 'Online',
         pending: 'Verifying',
         risk: 'At risk',
-        customers: 'Customers',
       };
+      const showCustomers = pFilter === 'customers';
 
       return (
         <>
@@ -2222,28 +2224,53 @@ export const AdminWorkspace: React.FC = () => {
             <div>
               <div className="eyebrow">Marketplace</div>
               <h1 className="page-title" tabIndex={-1} id="page-h">
-                {pFilter === 'customers' ? 'Customers' : 'Providers'}
+                Users
               </h1>
               <p className="masthead-sub">
-                Availability, verification, account standing and commission across the book.
+                {showCustomers
+                  ? 'Every customer account: contact details, date joined and account standing.'
+                  : 'Availability, verification, account standing and commission across the book.'}
               </p>
             </div>
           </div>
 
+          <div className="seg users-switch" role="group" aria-label="Show runners or customers">
+            <button
+              type="button"
+              aria-pressed={!showCustomers}
+              onClick={() => {
+                if (showCustomers) setPFilter('all');
+              }}
+            >
+              Runners
+              <span className="seg-count">{counts.all}</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={showCustomers}
+              onClick={() => setPFilter('customers')}
+            >
+              Customers
+              <span className="seg-count">{counts.customers}</span>
+            </button>
+          </div>
+
           <div className="ops-toolbar">
-            <div className="seg" role="group" aria-label="Filter users">
-              {(Object.keys(labels) as AdminProviderFilter[]).map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  aria-pressed={k === pFilter}
-                  onClick={() => setPFilter(k)}
-                >
-                  {labels[k]}
-                  <span className="seg-count">{counts[k]}</span>
-                </button>
-              ))}
-            </div>
+            {!showCustomers && (
+              <div className="seg" role="group" aria-label="Filter runners">
+                {runnerFilters.map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={k === pFilter}
+                    onClick={() => setPFilter(k)}
+                  >
+                    {labels[k]}
+                    <span className="seg-count">{counts[k]}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="ops-tools">
               <input
                 className="input search-input"
@@ -2417,7 +2444,7 @@ export const AdminWorkspace: React.FC = () => {
               <p className="masthead-sub">This provider could not be found.</p>
             </div>
             <button type="button" className="btn" onClick={() => navigate('/admin/users')}>
-              Back to providers
+              Back to users
             </button>
           </div>
         );
@@ -2442,7 +2469,7 @@ export const AdminWorkspace: React.FC = () => {
               </p>
             </div>
             <button type="button" className="btn" onClick={() => navigate('/admin/users')}>
-              Back to providers
+              Back to users
             </button>
           </div>
 

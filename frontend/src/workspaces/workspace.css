@@ -11190,3 +11190,23 @@ html[data-nec-workspace="true"] .strike-review {
   padding: 10px 14px; margin: 4px 0 8px; font-size: 14px;
 }
 html[data-nec-workspace="true"] .strike-review p { margin: 0; flex: 1; min-width: 240px; }
+
+/* Admin Users page: the Runners / Customers switch above the toolbar */
+html[data-nec-workspace="true"] .seg.users-switch {
+  display: inline-flex;
+  margin: 4px 0 14px;
+}
+html[data-nec-workspace="true"] .seg.users-switch button {
+  min-width: 132px;
+  justify-content: center;
+}
+@media (max-width: 640px) {
+  html[data-nec-workspace="true"] .seg.users-switch {
+    display: flex;
+    width: 100%;
+  }
+  html[data-nec-workspace="true"] .seg.users-switch button {
+    flex: 1;
+    min-width: 0;
+  }
+}
