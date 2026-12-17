@@ -3921,7 +3921,7 @@ export const AdminWorkspace: React.FC = () => {
   };
 
   return (
-    <div className="nec-workspace">
+    <div className="nec-workspace nec-admin">
       <a className="skip" href="#main">
         Skip to content
       </a>

@@ -287,3 +287,18 @@ html[data-nec-workspace='true'][data-nec-workspace][data-theme^='cream-'] .pc-ca
 html[data-nec-workspace='true'][data-nec-workspace][data-theme^='cream-'] .ac-table tbody tr:hover td {
   background: #f6eee3;
 }
+
+/* ---------------------------------------------------------------- Admin pages, Warm theme: G-style white cards */
+/* Admin sections and cards use the white card of the Overview preview "G": pure white on the cream page,
+   a faint warm border, 18px corners and a soft warm shadow. Only the admin pages and only the Warm theme;
+   the Users card keeps its own (rounder) white card. */
+html[data-nec-workspace='true'][data-nec-workspace][data-theme='warm'] .nec-admin .card:not(.users-card),
+html[data-nec-workspace='true'][data-nec-workspace][data-theme='warm'] .nec-admin .ow-panel {
+  background: #ffffff !important;
+  border-color: #efe6da;
+  border-radius: 18px;
+  box-shadow: 0 1px 2px rgba(70, 45, 20, 0.05), 0 12px 32px -20px rgba(70, 45, 20, 0.3);
+}
+html[data-nec-workspace='true'][data-nec-workspace][data-theme='warm'] .nec-admin .card .ac-table tbody tr:hover td {
+  background: #f6eee3;
+}
