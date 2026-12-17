@@ -302,3 +302,34 @@ html[data-nec-workspace='true'][data-nec-workspace][data-theme='warm'] .nec-admi
 html[data-nec-workspace='true'][data-nec-workspace][data-theme='warm'] .nec-admin .card .ac-table tbody tr:hover td {
   background: #f6eee3;
 }
+/* Admin pages, Warm theme: less cream behind the white cards ("Warm white" #FAF9F7 instead of #FBF6EE).
+   Set on the admin root so runner and customer pages keep the Warm cream. */
+html[data-nec-workspace='true'][data-nec-workspace][data-theme='warm'] .nec-admin {
+  --canvas: #faf9f7;
+  --canvas-deep: #f2f0ec;
+  --surface: #ffffff;
+  --forest: #ffffff;
+  --forest-deep: #f3f1ed;
+  --rail-hover: #f3f1ed;
+  --line: #e5e1db;
+  --line-soft: #eeebe6;
+  --rail-line: #eeebe6;
+  --rail-current: #e6f1e9;
+  background: var(--canvas);
+}
+html[data-nec-workspace='true'][data-nec-workspace][data-theme='warm'] .nec-admin .card:not(.users-card),
+html[data-nec-workspace='true'][data-nec-workspace][data-theme='warm'] .nec-admin .ow-panel {
+  border-color: #eeebe6;
+}
+html[data-nec-workspace='true'][data-nec-workspace][data-theme='warm']:has(.nec-admin),
+html[data-nec-workspace='true'][data-nec-workspace][data-theme='warm']:has(.nec-admin) body {
+  background: #faf9f7;
+}
+/* The admin Errands page (Warm design) carries its own cream tones; match the lighter admin page. */
+html[data-nec-workspace='true'][data-nec-workspace][data-theme='warm'] .nec-admin .wz {
+  --w-bg: #faf9f7;
+  --w-soft: #f3f1ed;
+  --w-soft-2: #ebe8e3;
+  --w-sheet: #ffffff;
+  --w-inv-ink: #faf9f7;
+}
