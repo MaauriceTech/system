@@ -716,9 +716,12 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
       </MemoryRouter>,
     );
 
+    // The warning now lives in the row's ⋮ menu: the button carries it, and opening the menu shows it.
     await waitFor(() => {
-      expect(screen.getAllByText(/Reply window expired/i).length).toBeGreaterThan(0);
+      expect(screen.getAllByRole('button', { name: /problem: Reply window expired/i }).length).toBeGreaterThan(0);
     });
+    fireEvent.click(screen.getAllByRole('button', { name: /problem: Reply window expired/i })[0]);
+    expect(screen.getAllByText(/Reply window expired/i).length).toBeGreaterThan(0);
     unmount();
 
     // Errand detail renders customer rating & review note
@@ -1208,12 +1211,12 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
       </MemoryRouter>,
     );
 
-    // The Warm Errands list shows warnings under the status; this errand must not get one.
+    // The Warm Errands list marks problems with a red dot on the row's ⋮ button; this errand must not get one.
     await waitFor(() => {
       expect(screen.getByText(/Completed 4h ago awaiting confirmation/i)).toBeInTheDocument();
     });
     const oldRow = screen.getByText(/Completed 4h ago awaiting confirmation/i).closest('tr')!;
-    expect(oldRow.querySelector('.wz-et-flag')).toBeNull();
+    expect(oldRow.querySelector('.wz-et-more.has-flag')).toBeNull();
     expect(screen.queryByText(/Awaiting confirm ·/i)).toBeNull();
     unmountAdminErrands();
 

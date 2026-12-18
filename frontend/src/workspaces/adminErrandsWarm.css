@@ -119,3 +119,21 @@ html[data-nec-workspace="true"] .wz-et-tile > .wz-sub, html[data-nec-workspace="
 
 /* Warning under the status (reply window expired, open incident report) */
 .wz .wz-et-flag { margin-top: 5px; font-size: 12px; font-weight: 700; color: var(--w-red, #c2412d); white-space: nowrap; }
+
+/* Status + actions (option F, standing dots): light outline status pill, and one ⋮ button per row.
+   Its menu holds the problem note (if any), Open errand and Cancel errand…; a red dot on ⋮ marks a problem. */
+html[data-nec-workspace="true"] .wz-et-table col.c-act { width: 7%; }
+html[data-nec-workspace="true"] .wz-tag.wz-tag-line { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }
+html[data-nec-workspace="true"] .wz-tag.wz-tag-line.ink { color: var(--w-ink); }
+html[data-nec-workspace="true"] .wz-menu-cell { position: relative; }
+html[data-nec-workspace="true"] .wz-et-more { position: relative; width: 34px; height: 34px; border-radius: 50%; border: 0; background: transparent; color: var(--w-muted); display: inline-grid; place-items: center; cursor: pointer; transition: background-color 0.2s, color 0.2s; }
+html[data-nec-workspace="true"] .wz-et-more:hover, html[data-nec-workspace="true"] .wz-et-more:focus-visible, html[data-nec-workspace="true"] .wz-et-more[aria-expanded="true"] { background: var(--w-soft-2); color: var(--w-ink); }
+html[data-nec-workspace="true"] .wz-et-more.has-flag::after { content: ''; position: absolute; top: 5px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--w-red); box-shadow: 0 0 0 2px var(--w-panel); }
+html[data-nec-workspace="true"] .wz-menu { position: absolute; right: 12px; top: calc(100% - 10px); z-index: 20; min-width: 230px; padding: 6px; border-radius: 14px; background: var(--w-panel); border: 1px solid var(--w-hair); box-shadow: var(--w-sh-lg); text-align: left; display: flex; flex-direction: column; }
+html[data-nec-workspace="true"] .wz-menu.is-up { top: auto; bottom: calc(100% - 10px); }
+html[data-nec-workspace="true"] .wz-menu button { border: 0; background: none; text-align: left; padding: 10px 12px; border-radius: 10px; font: 650 14px var(--w-font); color: var(--w-ink); cursor: pointer; }
+html[data-nec-workspace="true"] .wz-menu button:hover, html[data-nec-workspace="true"] .wz-menu button:focus-visible { background: var(--w-soft); }
+html[data-nec-workspace="true"] .wz-menu button.is-danger { color: var(--w-red-ink); }
+html[data-nec-workspace="true"] .wz-menu button.is-danger:hover { background: var(--w-red-soft); }
+html[data-nec-workspace="true"] .wz-menu-flag { margin: 2px 2px 6px; padding: 8px 10px; border-radius: 10px; background: var(--w-red-soft); color: var(--w-red-ink); font-size: 13px; font-weight: 700; white-space: normal; }
+html[data-nec-workspace="true"] .wz-menu-note { padding: 8px 12px 10px; font-size: 12.5px; color: var(--w-muted); white-space: normal; }

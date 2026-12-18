@@ -7,7 +7,7 @@ import { createApp } from '../src/app.js';
 import { createPool } from '../src/db/pool.js';
 import type { AuthDeps, AuthUser } from '../src/middleware/auth.js';
 import { createAdminUserRouter } from '../src/routes/adminUsers.js';
-import { createTestUser, cleanupTestUsers } from './factories.js';
+import { createTestUser, createTestProfile, cleanupTestUsers } from './factories.js';
 
 const hasDb = Boolean(process.env.DATABASE_URL);
 
@@ -92,6 +92,45 @@ describe.skipIf(!hasDb)('admin users & suspension (T-2.2)', () => {
       status: 'active',
     });
     expect(found.createdAt).toEqual(expect.any(String));
+  });
+
+  it('tells the admin where each runner stands: ID check, listing and strike pause', async () => {
+    // A runner who signed up and is still waiting for the ID check (no listing yet).
+    const waiting = await createTestUser(pool, { role: 'provider', label: 'idwait', idCheck: 'none' });
+    createdIds.push(waiting.id);
+    await pool.query(
+      `insert into public.provider_id_checks
+         (user_id, status, legacy, id_type, id_number, front_path, back_path, selfie_path, submitted_at)
+       values ($1, 'pending', false, 'national_id', 'AB123456', 'f', 'b', 's', now())`,
+      [waiting.id],
+    );
+    // A listed runner hidden by strikes until next week.
+    const paused = await createTestUser(pool, { role: 'provider', label: 'paused' });
+    createdIds.push(paused.id);
+    await createTestProfile(pool, paused.id, { isAvailable: true });
+    await pool.query(
+      `update public.provider_profiles set strike_paused_until = now() + interval '7 days' where user_id = $1`,
+      [paused.id],
+    );
+    // A listed runner in good standing.
+    const fine = await createTestUser(pool, { role: 'provider', label: 'fine' });
+    createdIds.push(fine.id);
+    await createTestProfile(pool, fine.id, { isAvailable: true });
+
+    const res = await request(app)
+      .get('/api/admin/users')
+      .set('Authorization', `Bearer ${admin1Id}`);
+    expect(res.status).toBe(200);
+    const byId = (id: string) => res.body.find((u: { id: string }) => u.id === id);
+
+    expect(byId(waiting.id)).toMatchObject({ hasListing: false, idCheck: 'pending', providerProfile: null });
+    expect(byId(paused.id)).toMatchObject({
+      hasListing: true,
+      idCheck: 'approved',
+      providerProfile: { isAvailable: true, strikePaused: true },
+    });
+    expect(byId(fine.id).providerProfile.strikePaused).toBe(false);
+    expect(byId(customerId).idCheck).toBeUndefined();
   });
 
   it('suspends and reactivates a user, and blocks suspended callers immediately', async () => {

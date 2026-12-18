@@ -124,6 +124,7 @@ export const NOTIFICATION_TITLES: Record<string, string> = {
   scheduled_reminder_1h: 'Scheduled errand in 1 hour',
   request_rejected: 'Request declined',
   payment_settled: 'Payment received',
+  payment_failed: "Payment didn't go through",
   verification_requested: 'Express verification request',
   errand_reported: 'New report',
   support_ticket_created: 'New support ticket',

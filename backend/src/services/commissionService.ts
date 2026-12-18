@@ -22,6 +22,74 @@ import {
 import { autoConfirmDue } from './errandService.js';
 import { normalizeKenyanPhone } from './validation.js';
 
+type Queryable = Pick<pg.Pool, 'query'>;
+type FailReason = 'failed' | 'cancelled' | 'expired';
+const fmtKes = (n: number) => `KES ${Math.round(Number(n)).toLocaleString('en-KE')}`;
+const FAIL_REASON: Record<FailReason, string> = {
+  failed: 'M-Pesa could not complete it',
+  cancelled: 'it was cancelled on the phone',
+  expired: 'the M-Pesa prompt expired before it was answered',
+};
+
+/**
+ * Tells the runner (in the app only, no email) that a commission payment did not go through,
+ * so nobody walks away thinking they have paid. Message shows what is still owed.
+ */
+export async function notifyPaymentFailed(
+  q: Queryable,
+  providerId: string,
+  amount: number,
+  reason: FailReason,
+  nowIso: string,
+): Promise<void> {
+  const prof = await q.query<{ commission_owed: number; commission_blocked: boolean }>(
+    'select commission_owed, commission_blocked from public.provider_profiles where user_id = $1',
+    [providerId],
+  );
+  const owed = Number(prof.rows[0]?.commission_owed ?? 0);
+  const paused = Boolean(prof.rows[0]?.commission_blocked);
+  const message =
+    `Your M-Pesa payment of ${fmtKes(amount)} didn't go through: ${FAIL_REASON[reason]}. ` +
+    `Nothing was taken. You still owe ${fmtKes(owed)}` +
+    (paused ? ' and your listing stays paused until it is paid.' : '.') +
+    ' Try again from Commission.';
+  await q.query(
+    `insert into public.notifications (user_id, kind, message, created_at)
+     values ($1, 'payment_failed', $2, $3)
+     on conflict on constraint notifications_unique do nothing`,
+    [providerId, message, nowIso],
+  );
+}
+
+/** Best effort: a missing notice must never break the payment flow (e.g. before migration 0020). */
+async function tellPaymentFailed(
+  q: Queryable,
+  providerId: string,
+  amount: number,
+  reason: FailReason,
+  nowIso: string,
+): Promise<void> {
+  try {
+    await notifyPaymentFailed(q, providerId, amount, reason, nowIso);
+  } catch (err) {
+    logger.warn({ err, providerId }, 'Could not save the payment_failed notification');
+  }
+}
+
+/** Marks this runner's unanswered STK prompts older than 2 minutes as failed and tells them. */
+async function expireStalePending(pool: pg.Pool, providerId: string, nowIso: string, cutoffIso: string): Promise<void> {
+  const expired = await pool.query<{ provider_id: string; amount: number }>(
+    `update public.commission_payments
+     set status = 'failed', completed_at = $1
+     where provider_id = $2 and status = 'pending' and created_at < $3
+     returning provider_id, amount`,
+    [nowIso, providerId, cutoffIso],
+  );
+  for (const row of expired.rows) {
+    await tellPaymentFailed(pool, row.provider_id, row.amount, 'expired', nowIso);
+  }
+}
+
 export type PaymentStatus = 'pending' | 'success' | 'failed' | 'cancelled';
 
 export interface CommissionPaymentResponse {
@@ -152,12 +220,7 @@ export async function getCommission(
   const twoMinutesAgoIso = new Date(clock.now().getTime() - 120_000).toISOString();
 
   // Auto-expire stale pending payments older than 2 minutes (handset STK prompt timeout is 60s)
-  await pool.query(
-    `update public.commission_payments
-     set status = 'failed', completed_at = $1
-     where provider_id = $2 and status = 'pending' and created_at < $3`,
-    [nowIso, caller.id, twoMinutesAgoIso],
-  );
+  await expireStalePending(pool, caller.id, nowIso, twoMinutesAgoIso);
 
   const profRes = await pool.query<{
     commission_owed: number;
@@ -249,12 +312,7 @@ export async function payCommissionById(
   // Auto-expire stale pending payments older than 2 minutes (handset STK prompt timeout is 60s)
   const nowIso = clock.now().toISOString();
   const twoMinutesAgoIso = new Date(clock.now().getTime() - 120_000).toISOString();
-  await pool.query(
-    `update public.commission_payments
-     set status = 'failed', completed_at = $1
-     where provider_id = $2 and status = 'pending' and created_at < $3`,
-    [nowIso, caller.id, twoMinutesAgoIso],
-  );
+  await expireStalePending(pool, caller.id, nowIso, twoMinutesAgoIso);
 
   const profRes = await pool.query<{
     user_id: string;
@@ -332,12 +390,7 @@ export async function payCommission(
   const twoMinutesAgoIso = new Date(clock.now().getTime() - 120_000).toISOString();
 
   // Auto-expire stale pending payments older than 2 minutes (handset STK prompt timeout is 60s)
-  await pool.query(
-    `update public.commission_payments
-     set status = 'failed', completed_at = $1
-     where provider_id = $2 and status = 'pending' and created_at < $3`,
-    [nowIso, caller.id, twoMinutesAgoIso],
-  );
+  await expireStalePending(pool, caller.id, nowIso, twoMinutesAgoIso);
 
   const profRes = await pool.query<{
     user_id: string;
@@ -453,6 +506,7 @@ export async function processDarajaCallback(
 
   const nowIso = clock.now().toISOString();
 
+  let failedNotice: { providerId: string; amount: number; reason: FailReason } | null = null;
   await withTransaction(pool, async (client) => {
     const payRes = await client.query<{
       id: string;
@@ -534,8 +588,13 @@ export async function processDarajaCallback(
          where id = $5`,
         [finalStatus, resultCode, resultDesc, nowIso, payment.id],
       );
+      failedNotice = { providerId: payment.provider_id, amount: Number(payment.amount), reason: finalStatus };
     }
   });
+
+  // After the payment status is saved, so the notice can never undo it.
+  const notice = failedNotice as { providerId: string; amount: number; reason: FailReason } | null;
+  if (notice) await tellPaymentFailed(pool, notice.providerId, notice.amount, notice.reason, nowIso);
 
   return { ResultCode: 0, ResultDesc: 'Accepted' };
 }
@@ -588,12 +647,14 @@ export async function simulateStkResult(
 
   const createdMs = new Date(row.created_at).getTime();
   if (clock.now().getTime() - createdMs > STK_PROMPT_TTL_MS) {
-    await pool.query(
+    const nowIso = clock.now().toISOString();
+    const expired = await pool.query(
       `update public.commission_payments
        set status = 'failed', completed_at = $1
        where id = $2 and status = 'pending'`,
-      [clock.now().toISOString(), row.id],
+      [nowIso, row.id],
     );
+    if (expired.rowCount) await tellPaymentFailed(pool, row.provider_id, Number(row.amount), 'expired', nowIso);
     throw new AppError('INVALID_TRANSITION', 'This M-Pesa prompt has expired. Please try again.');
   }
 

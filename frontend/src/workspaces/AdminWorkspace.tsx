@@ -29,6 +29,7 @@ import {
   StrikeSummary,
   ReportSeverity,
   AdminIdCheckPage,
+  IdCheckStatus,
 } from '../types';
 import {
   AvatarContent,
@@ -124,8 +125,9 @@ interface AdminProviderRow {
   phone: string;
   userStatus: 'active' | 'suspended';
   joined: string;
-  service: ServiceType;
-  area: Area;
+  /** Empty when the runner has no listing yet (see hasListing). */
+  service: ServiceType | '';
+  area: Area | '';
   price: number;
   expressFee: number | null;
   avatarUrl: string | null;
@@ -139,6 +141,12 @@ interface AdminProviderRow {
   expressEligible: boolean;
   owedKes: number;
   isBlocked: boolean;
+  /** Hidden from customers by strikes (3 strikes = 7 days, or waiting for admin review). */
+  strikePaused: boolean;
+  /** False for a runner who signed up but has not created a listing yet. */
+  hasListing: boolean;
+  /** Where the runner's ID check stands. Undefined when the server did not say. */
+  idCheck?: IdCheckStatus;
   lastPaymentAt: string | null;
   lastPaymentKes: number;
 }
@@ -383,13 +391,13 @@ export const AdminWorkspace: React.FC = () => {
               prof?.serviceType ||
               owing?.serviceType ||
               verif?.serviceType ||
-              'Shopping',
+              '',
             area:
               prof?.area ||
               owing?.area ||
               verif?.area ||
-              'Nyeri CBD',
-            price: prof?.price ?? verif?.price ?? 300,
+              '',
+            price: prof?.price ?? verif?.price ?? 0,
             expressFee: prof?.expressFee ?? verif?.expressFee ?? null,
             avatarUrl: prof?.avatarUrl ?? verif?.avatarUrl ?? null,
             rating: prof?.rating ?? verif?.rating ?? 0,
@@ -399,7 +407,11 @@ export const AdminWorkspace: React.FC = () => {
               owing?.completedCount ??
               verif?.completedCount ??
               0,
-            online: u.status === 'active' && !isBlocked && Boolean(available),
+            strikePaused: Boolean(prof?.strikePaused),
+            hasListing: Boolean(u.hasListing || prof || owing || verif),
+            idCheck: u.idCheck,
+            online:
+              u.status === 'active' && !isBlocked && !prof?.strikePaused && Boolean(available),
             verified: Boolean(prof?.adminVerified ?? verif?.adminVerified),
             verificationPending: Boolean(verif || prof?.verificationRequested),
             verificationSubmittedAt:
@@ -435,6 +447,7 @@ export const AdminWorkspace: React.FC = () => {
             online:
               vr.provider.status === 'active' &&
               !vr.profile.commissionBlocked &&
+              !vr.profile.strikePaused &&
               Boolean(vr.profile.isAvailable),
             verified: vr.profile.adminVerified,
             verificationPending: true,
@@ -443,6 +456,8 @@ export const AdminWorkspace: React.FC = () => {
               vr.provider.status === 'active' && Boolean(vr.profile.expressEligible),
             owedKes: vr.profile.commissionOwed,
             isBlocked: vr.profile.commissionBlocked,
+            strikePaused: Boolean(vr.profile.strikePaused),
+            hasListing: true,
             lastPaymentAt: null,
             lastPaymentKes: 0,
           });
@@ -568,7 +583,10 @@ export const AdminWorkspace: React.FC = () => {
       setAdminProviderLoading(false);
       return;
     }
-    if (providerRows.some((x) => x.id === routeInfo.key)) {
+    if (
+      providerRows.some((x) => x.id === routeInfo.key) ||
+      users.some((u) => u.id === routeInfo.key && u.role === 'provider' && !u.hasListing)
+    ) {
       setAdminProviderDetail(null);
       setAdminProviderLoading(false);
       return;
@@ -589,7 +607,7 @@ export const AdminWorkspace: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [routeInfo.route, routeInfo.key, providerRows]);
+  }, [routeInfo.route, routeInfo.key, providerRows, users]);
 
   useEffect(() => {
     setStrikeSummary(null);
@@ -894,11 +912,50 @@ export const AdminWorkspace: React.FC = () => {
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   }, [errands, eFilter, errandQuery, errandFlagOf, getCustomerName, getProviderName]);
 
+  /**
+   * Users page only: every runner account, including runners who signed up but have no listing
+   * yet (for example still waiting for the ID check). Other admin pages keep using providerRows.
+   */
+  const allRunnerRows = useMemo<AdminProviderRow[]>(() => {
+    const listed = new Set(providerRows.map((p) => p.id));
+    const unlisted = users
+      .filter((u) => u.role === 'provider' && !listed.has(u.id))
+      .map((u): AdminProviderRow => ({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        phone: u.phone || '',
+        userStatus: u.status,
+        joined: formatMonthYear(u.createdAt),
+        service: '',
+        area: '',
+        price: 0,
+        expressFee: null,
+        avatarUrl: u.avatarUrl ?? null,
+        rating: 0,
+        ratingCount: 0,
+        completed: 0,
+        strikePaused: false,
+        hasListing: false,
+        idCheck: u.idCheck,
+        online: false,
+        verified: false,
+        verificationPending: false,
+        verificationSubmittedAt: null,
+        expressEligible: false,
+        owedKes: 0,
+        isBlocked: false,
+        lastPaymentAt: null,
+        lastPaymentKes: 0,
+      }));
+    return [...providerRows, ...unlisted];
+  }, [providerRows, users]);
+
   const filteredProviders = useMemo(() => {
     const q = providerQuery.trim().toLowerCase();
-    return providerRows.filter((p) => {
+    return allRunnerRows.filter((p) => {
       if (pFilter === 'online' && !p.online) return false;
-      if (pFilter === 'pending' && !p.verificationPending) return false;
+      if (pFilter === 'pending' && p.idCheck !== 'pending') return false;
       if (pFilter === 'risk' && !(p.owedKes >= COMMISSION_WARN_KES || p.isBlocked)) return false;
       if (!q) return true;
       return [p.name, p.service, p.area, p.phone, p.email]
@@ -906,7 +963,7 @@ export const AdminWorkspace: React.FC = () => {
         .toLowerCase()
         .includes(q);
     });
-  }, [providerRows, pFilter, providerQuery]);
+  }, [allRunnerRows, pFilter, providerQuery]);
 
   const customerUsers = useMemo(() => {
     const q = providerQuery.trim().toLowerCase();
@@ -1111,8 +1168,8 @@ export const AdminWorkspace: React.FC = () => {
     {
       id: 'providers',
       path: '/admin/users',
-      label: 'Providers',
-      short: 'Providers',
+      label: 'Users',
+      short: 'Users',
       icon: 'shield',
     },
     {
@@ -1145,7 +1202,7 @@ export const AdminWorkspace: React.FC = () => {
     insights: 'Insights',
     errands: 'Errands',
     errand: 'Errand detail',
-    providers: 'Providers',
+    providers: 'Users',
     provider: 'Provider profile',
     verification: 'Verification',
     finance: 'Finance',
@@ -2202,19 +2259,21 @@ export const AdminWorkspace: React.FC = () => {
     /* ==================== 4. PROVIDERS & USERS ==================== */
     if (routeInfo.route === 'providers') {
       const counts = {
-        all: providerRows.length,
-        online: providerRows.filter((p) => p.online && !p.isBlocked).length,
-        pending: pendingVerifications.length,
-        risk: providerRows.filter((p) => p.owedKes >= COMMISSION_WARN_KES || p.isBlocked).length,
+        all: allRunnerRows.length,
+        online: allRunnerRows.filter((p) => p.online && !p.isBlocked).length,
+        pending: allRunnerRows.filter((p) => p.idCheck === 'pending').length,
+        risk: allRunnerRows.filter((p) => p.owedKes >= COMMISSION_WARN_KES || p.isBlocked).length,
         customers: users.filter((u) => u.role === 'customer').length,
       };
-      const labels: Record<AdminProviderFilter, string> = {
+      // Runner filters; customers have their own side of the Runners / Customers switch.
+      const runnerFilters: Exclude<AdminProviderFilter, 'customers'>[] = ['all', 'online', 'pending', 'risk'];
+      const labels: Record<Exclude<AdminProviderFilter, 'customers'>, string> = {
         all: 'All',
         online: 'Online',
         pending: 'Verifying',
         risk: 'At risk',
-        customers: 'Customers',
       };
+      const showCustomers = pFilter === 'customers';
 
       return (
         <>
@@ -2222,28 +2281,53 @@ export const AdminWorkspace: React.FC = () => {
             <div>
               <div className="eyebrow">Marketplace</div>
               <h1 className="page-title" tabIndex={-1} id="page-h">
-                {pFilter === 'customers' ? 'Customers' : 'Providers'}
+                Users
               </h1>
               <p className="masthead-sub">
-                Availability, verification, account standing and commission across the book.
+                {showCustomers
+                  ? 'Every customer account: contact details, date joined and account standing.'
+                  : 'Availability, verification, account standing and commission across the book.'}
               </p>
             </div>
           </div>
 
+          <div className="seg users-switch" role="group" aria-label="Show runners or customers">
+            <button
+              type="button"
+              aria-pressed={!showCustomers}
+              onClick={() => {
+                if (showCustomers) setPFilter('all');
+              }}
+            >
+              Runners
+              <span className="seg-count">{counts.all}</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={showCustomers}
+              onClick={() => setPFilter('customers')}
+            >
+              Customers
+              <span className="seg-count">{counts.customers}</span>
+            </button>
+          </div>
+
           <div className="ops-toolbar">
-            <div className="seg" role="group" aria-label="Filter users">
-              {(Object.keys(labels) as AdminProviderFilter[]).map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  aria-pressed={k === pFilter}
-                  onClick={() => setPFilter(k)}
-                >
-                  {labels[k]}
-                  <span className="seg-count">{counts[k]}</span>
-                </button>
-              ))}
-            </div>
+            {!showCustomers && (
+              <div className="seg" role="group" aria-label="Filter runners">
+                {runnerFilters.map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={k === pFilter}
+                    onClick={() => setPFilter(k)}
+                  >
+                    {labels[k]}
+                    <span className="seg-count">{counts[k]}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="ops-tools">
               <input
                 className="input search-input"
@@ -2270,13 +2354,13 @@ export const AdminWorkspace: React.FC = () => {
                     return;
                   }
                   const csv = [
-                    'Name,Service,Area,Verified,Status,Rating,Owed KES,Completed',
+                    'Name,Service,Area,ID check,Status,Rating,Owed KES,Completed',
                     ...filteredProviders.map((p) =>
                       [
                         p.name,
-                        p.service,
+                        p.hasListing ? p.service : 'No listing yet',
                         p.area,
-                        p.verified,
+                        p.idCheck ?? '',
                         p.userStatus,
                         p.rating,
                         p.owedKes,
@@ -2296,7 +2380,7 @@ export const AdminWorkspace: React.FC = () => {
           </div>
 
           {pFilter === 'customers' ? (
-            <section className="card" aria-labelledby="h-customers">
+            <section className="card users-card" aria-labelledby="h-customers">
               <div className="card-head">
                 <div>
                   <h2 id="h-customers">Customer accounts</h2>
@@ -2316,7 +2400,7 @@ export const AdminWorkspace: React.FC = () => {
               )}
             </section>
           ) : (
-            <section className="card" aria-labelledby="h-providers">
+            <section className="card users-card" aria-labelledby="h-providers">
               <div className="card-head">
                 <div>
                   <h2 id="h-providers">
@@ -2325,11 +2409,11 @@ export const AdminWorkspace: React.FC = () => {
                       : pFilter === 'online'
                         ? 'Online providers'
                         : pFilter === 'pending'
-                          ? 'Verification applicants'
+                          ? 'Waiting for ID check'
                           : 'Providers at risk'}
                   </h2>
                   <p className="sub">
-                    {filteredProviders.length} of {providerRows.length} providers
+                    {filteredProviders.length} of {allRunnerRows.length} runners
                   </p>
                 </div>
                 <span className="count">{filteredProviders.length}</span>
@@ -2363,7 +2447,9 @@ export const AdminWorkspace: React.FC = () => {
 
     /* ==================== 5. PROVIDER DETAIL ==================== */
     if (routeInfo.route === 'provider') {
-      const cachedProvider = providerRows.find((x) => x.id === routeInfo.key);
+      const cachedProvider =
+        providerRows.find((x) => x.id === routeInfo.key) ||
+        allRunnerRows.find((x) => x.id === routeInfo.key);
       if (adminProviderLoading && !cachedProvider && !adminProviderDetail) {
         return (
           <section className="card" style={{ marginTop: 24 }}>
@@ -2396,13 +2482,16 @@ export const AdminWorkspace: React.FC = () => {
               rating: pf.rating,
               ratingCount: pf.ratingCount,
               completed: pf.completedCount,
-              online: pu.status === 'active' && !isBlocked && Boolean(pf.isAvailable),
+              online: pu.status === 'active' && !isBlocked && !pf.strikePaused && Boolean(pf.isAvailable),
               verified: Boolean(pf.adminVerified),
               verificationPending: Boolean(pf.verificationRequested),
               verificationSubmittedAt: pf.verificationRequestedAt,
               expressEligible: pu.status === 'active' && Boolean(pf.expressEligible),
               owedKes: pf.commissionOwed,
               isBlocked,
+              strikePaused: Boolean(pf.strikePaused),
+              hasListing: true,
+              idCheck: pu.idCheck,
               lastPaymentAt: provPays[0]?.createdAt || null,
               lastPaymentKes: provPays[0]?.amount || 0,
             };
@@ -2417,7 +2506,7 @@ export const AdminWorkspace: React.FC = () => {
               <p className="masthead-sub">This provider could not be found.</p>
             </div>
             <button type="button" className="btn" onClick={() => navigate('/admin/users')}>
-              Back to providers
+              Back to users
             </button>
           </div>
         );
@@ -2438,11 +2527,11 @@ export const AdminWorkspace: React.FC = () => {
                 {p.name}
               </h1>
               <p className="masthead-sub">
-                {p.service} · {p.area} · joined {p.joined}
+                {p.hasListing ? `${p.service} · ${p.area}` : 'No listing yet'} · joined {p.joined}
               </p>
             </div>
             <button type="button" className="btn" onClick={() => navigate('/admin/users')}>
-              Back to providers
+              Back to users
             </button>
           </div>
 
@@ -2455,7 +2544,7 @@ export const AdminWorkspace: React.FC = () => {
                 <div className="provider-head-copy">
                   <h2>{p.name}</h2>
                   <p>
-                    {p.service} · {p.area} · {p.email}
+                    {p.hasListing ? `${p.service} · ${p.area}` : 'No listing yet'} · {p.email}
                   </p>
                   <div className="job-tags">
                     {p.verified ? (
@@ -2521,7 +2610,7 @@ export const AdminWorkspace: React.FC = () => {
                 </div>
                 <div>
                   <dt>Standard fee</dt>
-                  <dd>{fmt.kes(p.price)}</dd>
+                  <dd>{p.hasListing ? fmt.kes(p.price) : '-'}</dd>
                 </div>
                 <div>
                   <dt>Express eligible</dt>
@@ -3832,7 +3921,7 @@ export const AdminWorkspace: React.FC = () => {
   };
 
   return (
-    <div className="nec-workspace">
+    <div className="nec-workspace nec-admin">
       <a className="skip" href="#main">
         Skip to content
       </a>

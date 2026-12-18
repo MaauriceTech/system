@@ -173,6 +173,8 @@ export interface ProviderProfile {
   rating: number;
   ratingCount: number;
   completedCount: number;
+  /** Admin user list only: hidden from customers by strikes (3 strikes = 7 days, or waiting for review). */
+  strikePaused?: boolean;
 }
 
 export interface ProviderCardItem {
@@ -378,6 +380,7 @@ export type NotificationKind =
   | 'scheduled_reminder_1h'
   | 'request_rejected'
   | 'payment_settled'
+  | 'payment_failed'
   | 'verification_requested'
   | 'errand_reported'
   | 'support_ticket_created'

@@ -225,3 +225,14 @@ html[data-nec-workspace='true'] .ac-more {
   border-top: 1px solid var(--line-soft);
   font-size: 13px;
 }
+html[data-nec-workspace='true'] .ac-ver.is-bad {
+  color: var(--danger);
+  font-weight: 600;
+}
+/* Express status sits under the ID check line in the Verification column */
+html[data-nec-workspace='true'] .ac-subline {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}

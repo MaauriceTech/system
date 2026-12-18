@@ -11,6 +11,7 @@ import {
 } from './providerService.js';
 import { recomputeEligibility } from './trustService.js';
 import { closeErrandsForSuspension } from './conductService.js';
+import { isStrikeHidden } from './strikeService.js';
 import { validateSetUserStatusInput } from './validation.js';
 
 export interface AdminUserResponse {
@@ -23,7 +24,10 @@ export interface AdminUserResponse {
   avatarUrl?: string | null;
   createdAt: string;
   hasListing?: boolean;
-  providerProfile?: ProviderProfileResponse | null;
+  /** Runners only: where their ID check stands ('none' = not sent yet). Same field as /auth/me. */
+  idCheck?: 'none' | 'pending' | 'approved' | 'reupload' | 'rejected';
+  /** strikePaused: hidden from customers by strikes (3 strikes = 7 days, or waiting for admin review). */
+  providerProfile?: (ProviderProfileResponse & { strikePaused: boolean }) | null;
 }
 
 interface DbAdminUserRow {
@@ -52,6 +56,9 @@ interface DbAdminUserRow {
   rating?: string | number;
   rating_count?: number;
   completed_count?: number;
+  strike_paused_until?: Date | string | null;
+  strike_review_required?: boolean | null;
+  id_check_status?: 'pending' | 'approved' | 'reupload' | 'rejected' | null;
 }
 
 function mapAdminUserRow(row: DbAdminUserRow): AdminUserResponse {
@@ -71,26 +78,30 @@ function mapAdminUserRow(row: DbAdminUserRow): AdminUserResponse {
   if (row.role === 'provider') {
     const hasListing = Boolean(row.p_user_id);
     base.hasListing = hasListing;
+    base.idCheck = row.id_check_status ?? 'none';
     base.providerProfile = hasListing
-      ? mapProviderProfileRow({
-          user_id: row.p_user_id!,
-          service_type: row.service_type!,
-          area: row.area!,
-          price: row.price!,
-          express_fee: row.express_fee ?? null,
-          avatar_url: row.avatar_url ?? null,
-          is_available: Boolean(row.is_available),
-          express_eligible: Boolean(row.express_eligible),
-          admin_verified: Boolean(row.admin_verified),
-          verification_requested: Boolean(row.verification_requested),
-          verification_requested_at: row.verification_requested_at ?? null,
-          accepts_express: Boolean(row.accepts_express),
-          commission_owed: row.commission_owed ?? 0,
-          commission_blocked: Boolean(row.commission_blocked),
-          rating: row.rating ?? 0,
-          rating_count: row.rating_count ?? 0,
-          completed_count: row.completed_count ?? 0,
-        })
+      ? {
+          ...mapProviderProfileRow({
+            user_id: row.p_user_id!,
+            service_type: row.service_type!,
+            area: row.area!,
+            price: row.price!,
+            express_fee: row.express_fee ?? null,
+            avatar_url: row.avatar_url ?? null,
+            is_available: Boolean(row.is_available),
+            express_eligible: Boolean(row.express_eligible),
+            admin_verified: Boolean(row.admin_verified),
+            verification_requested: Boolean(row.verification_requested),
+            verification_requested_at: row.verification_requested_at ?? null,
+            accepts_express: Boolean(row.accepts_express),
+            commission_owed: row.commission_owed ?? 0,
+            commission_blocked: Boolean(row.commission_blocked),
+            rating: row.rating ?? 0,
+            rating_count: row.rating_count ?? 0,
+            completed_count: row.completed_count ?? 0,
+          }),
+          strikePaused: isStrikeHidden(row.strike_paused_until, row.strike_review_required),
+        }
       : null;
   }
   return base;
@@ -126,9 +137,11 @@ export async function listUsers(
             p.user_id as p_user_id, p.service_type, p.area, p.price, p.express_fee, p.avatar_url,
             p.is_available, p.express_eligible, p.admin_verified,
             p.verification_requested, p.verification_requested_at, p.accepts_express,
-            p.commission_owed, p.commission_blocked, p.rating, p.rating_count, p.completed_count
+            p.commission_owed, p.commission_blocked, p.rating, p.rating_count, p.completed_count,
+            p.strike_paused_until, p.strike_review_required, ic.status as id_check_status
      from public.users u
      left join public.provider_profiles p on p.user_id = u.id
+     left join public.provider_id_checks ic on ic.user_id = u.id
      order by u.created_at asc, u.id asc
      limit $1`,
     [maxRows],

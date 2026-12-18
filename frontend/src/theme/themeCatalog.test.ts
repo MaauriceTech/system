@@ -8,7 +8,7 @@ import {
 } from './themeCatalog';
 
 describe('theme catalogue', () => {
-  it('offers Warm (default) first, the 13 earlier themes, then the 12 white themes', () => {
+  it('offers Warm (default) first, the 13 earlier themes, the 12 white themes, then the 6 cream + white card themes', () => {
     expect(THEME_CATALOG.map((t) => t.id)).toEqual([
       'warm',
       'flamingo-wine',
@@ -36,6 +36,12 @@ describe('theme catalogue', () => {
       'white-black-green',
       'white-navy-sky',
       'white-forest-lime',
+      'cream-green',
+      'cream-cobalt',
+      'cream-crimson',
+      'cream-violet',
+      'cream-terracotta',
+      'cream-teal',
     ]);
     expect(THEME_CATALOG.find((t) => t.id === 'cisco')?.primary).toBe('#00BCEB');
     expect(THEME_CATALOG[0].id).toBe('warm');
@@ -45,7 +51,7 @@ describe('theme catalogue', () => {
       (acc, t) => ({ ...acc, [t.group]: (acc[t.group] ?? 0) + 1 }),
       {},
     );
-    expect(groups).toEqual({ oled: 2, dusk: 4, mono: 1, light: 7, white: 9, whitebar: 3 });
+    expect(groups).toEqual({ oled: 2, dusk: 4, mono: 1, light: 7, white: 9, whitebar: 3, cream: 6 });
   });
 
   it('gives every theme a primary and a distinct matching secondary accent', () => {
