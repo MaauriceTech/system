@@ -10,6 +10,7 @@ export type NotificationKind =
   | 'scheduled_reminder_1h'
   | 'request_rejected'
   | 'payment_settled'
+  | 'payment_failed'
   | 'verification_requested'
   | 'errand_reported'
   | 'support_ticket_created'
