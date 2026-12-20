@@ -1322,7 +1322,18 @@ const testApi = {
   },
 
   async listUsers(): Promise<User[]> {
-    return useAppStore.getState().users;
+    // Same extra runner fields as GET /admin/users: ID check status and strike pause.
+    const store = useAppStore.getState();
+    return store.users.map((u) => {
+      if (u.role !== 'provider') return u;
+      const prof = store.profiles.find((p) => p.userId === u.id);
+      return {
+        ...u,
+        idCheck: testIdCheckStatus(u.id),
+        hasListing: Boolean(prof),
+        providerProfile: prof ? { ...prof, strikePaused: summarizeStrikes(u.id).hidden } : null,
+      };
+    });
   },
 
   async setUserStatus(id: string, status: UserStatus): Promise<User> {

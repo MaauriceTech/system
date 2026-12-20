@@ -3327,7 +3327,7 @@ export const ProviderWorkspace: React.FC = () => {
                         navigate('/provider/dashboard');
                       } else if (n.kind === 'id_check_approved') {
                         navigate(hasSavedListing ? '/provider/dashboard' : '/provider/listing');
-                      } else if (n.kind === 'payment_settled') {
+                      } else if (n.kind === 'payment_settled' || n.kind === 'payment_failed') {
                         navigate('/provider/commission');
                       } else if (n.errandId) {
                         navigate(`/errands/${n.errandId}`);

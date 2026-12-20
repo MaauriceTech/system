@@ -197,6 +197,50 @@ describe.skipIf(!hasDb)('On-screen M-Pesa prompt simulation', () => {
       [providerId],
     );
     expect(prof.rows[0]?.commission_owed).toBe(300);
+
+    // The runner is told in the app (not by email) that nothing was taken.
+    const notif = await pool.query<{ message: string; id: string }>(
+      `select id, message from public.notifications where user_id = $1 and kind = 'payment_failed'
+       order by created_at desc limit 1`,
+      [providerId],
+    );
+    expect(notif.rows[0]?.message).toBe(
+      "Your M-Pesa payment of KES 300 didn't go through: it was cancelled on the phone. Nothing was taken. You still owe KES 300. Try again from Commission.",
+    );
+    const mailed = await pool
+      .query('select 1 from public.email_outbox where notification_id = $1', [notif.rows[0]!.id])
+      .catch(() => ({ rows: [] }));
+    expect(mailed.rows.length).toBe(0);
+  });
+
+  it('a failed callback and an expired prompt both tell the runner, once each', async () => {
+    await setOwed(providerId, 520, true);
+    await pool.query(`delete from public.notifications where user_id = $1 and kind = 'payment_failed'`, [providerId]);
+    const app = buildApp(makeService({ simulation: true }));
+    const pay = await request(app).post('/api/provider/commission/pay').set('Authorization', `Bearer ${providerId}`).send({});
+    const checkout = pay.body.payment.checkoutRequestId as string;
+    const failedBody = { Body: { stkCallback: { CheckoutRequestID: checkout, ResultCode: 1, ResultDesc: 'The balance is insufficient' } } };
+    await processDarajaCallback(pool, failedBody);
+    await processDarajaCallback(pool, failedBody); // repeated callback: no second notice
+    let rows = await pool.query<{ message: string }>(
+      `select message from public.notifications where user_id = $1 and kind = 'payment_failed'`,
+      [providerId],
+    );
+    expect(rows.rows.length).toBe(1);
+    expect(rows.rows[0]?.message).toContain('M-Pesa could not complete it');
+    expect(rows.rows[0]?.message).toContain('your listing stays paused until it is paid');
+
+    // An unanswered prompt older than 2 minutes is expired the next time the runner opens Commission.
+    const pay2 = await request(app).post('/api/provider/commission/pay').set('Authorization', `Bearer ${providerId}`).send({});
+    await pool.query(`update public.commission_payments set created_at = now() - interval '10 minutes' where id = $1`, [pay2.body.payment.id]);
+    await request(app).get('/api/provider/commission').set('Authorization', `Bearer ${providerId}`);
+    await request(app).get('/api/provider/commission').set('Authorization', `Bearer ${providerId}`);
+    rows = await pool.query<{ message: string }>(
+      `select message from public.notifications where user_id = $1 and kind = 'payment_failed' order by created_at desc`,
+      [providerId],
+    );
+    expect(rows.rows.length).toBe(2);
+    expect(rows.rows[0]?.message).toContain('the M-Pesa prompt expired before it was answered');
   });
 
   it('still starts the payment when the Safaricom sandbox is unreachable', async () => {

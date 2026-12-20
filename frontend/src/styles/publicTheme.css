@@ -645,6 +645,152 @@ html[data-nec-public="true"] .pub-theme-swatch[data-sample="white-forest-lime"] 
 }
 /* @generated-public-themes:end */
 
+/* Cream + white cards themes (hand-written, outside the generated region) */
+/* Cream & Green */
+html[data-nec-public="true"][data-theme="cream-green"],
+html[data-nec-public="true"] .pub-theme-swatch[data-sample="cream-green"] {
+  color-scheme: light;
+  --pub-canvas: #FBF6EE;
+  --pub-surface: #FFFFFF;
+  --pub-surface-raised: #FFFFFF;
+  --pub-forest: #FFFFFF;
+  --pub-rail-accent: #1F6B46;
+  --pub-ink: #2B1F17;
+  --pub-ink-soft: #5B4737;
+  --pub-muted: #7E6957;
+  --pub-line: #E4D8C8;
+  --pub-line-soft: #EFE6DA;
+  --pub-line-strong: #D2C1AC;
+  --pub-forest-mid: #1F6B46;
+  --pub-lime-soft: #E4EDE9;
+  --pub-primary: #1F6B46;
+  --pub-primary-ink: #FFFFFF;
+  --pub-pop: #175236;
+  --pub-pop-ink: #FFFFFF;
+  --pub-pop-soft: #E4EDE9;
+}
+
+/* Cream & Cobalt */
+html[data-nec-public="true"][data-theme="cream-cobalt"],
+html[data-nec-public="true"] .pub-theme-swatch[data-sample="cream-cobalt"] {
+  color-scheme: light;
+  --pub-canvas: #FBF6EE;
+  --pub-surface: #FFFFFF;
+  --pub-surface-raised: #FFFFFF;
+  --pub-forest: #FFFFFF;
+  --pub-rail-accent: #1D4ED8;
+  --pub-ink: #2B1F17;
+  --pub-ink-soft: #5B4737;
+  --pub-muted: #7E6957;
+  --pub-line: #E4D8C8;
+  --pub-line-soft: #EFE6DA;
+  --pub-line-strong: #D2C1AC;
+  --pub-forest-mid: #1D4ED8;
+  --pub-lime-soft: #E4EAFA;
+  --pub-primary: #1D4ED8;
+  --pub-primary-ink: #FFFFFF;
+  --pub-pop: #143797;
+  --pub-pop-ink: #FFFFFF;
+  --pub-pop-soft: #E4EAFA;
+}
+
+/* Cream & Crimson */
+html[data-nec-public="true"][data-theme="cream-crimson"],
+html[data-nec-public="true"] .pub-theme-swatch[data-sample="cream-crimson"] {
+  color-scheme: light;
+  --pub-canvas: #FBF6EE;
+  --pub-surface: #FFFFFF;
+  --pub-surface-raised: #FFFFFF;
+  --pub-forest: #FFFFFF;
+  --pub-rail-accent: #B91C1C;
+  --pub-ink: #2B1F17;
+  --pub-ink-soft: #5B4737;
+  --pub-muted: #7E6957;
+  --pub-line: #E4D8C8;
+  --pub-line-soft: #EFE6DA;
+  --pub-line-strong: #D2C1AC;
+  --pub-forest-mid: #B91C1C;
+  --pub-lime-soft: #F7E4E4;
+  --pub-primary: #B91C1C;
+  --pub-primary-ink: #FFFFFF;
+  --pub-pop: #821414;
+  --pub-pop-ink: #FFFFFF;
+  --pub-pop-soft: #F7E4E4;
+}
+
+/* Cream & Violet */
+html[data-nec-public="true"][data-theme="cream-violet"],
+html[data-nec-public="true"] .pub-theme-swatch[data-sample="cream-violet"] {
+  color-scheme: light;
+  --pub-canvas: #FBF6EE;
+  --pub-surface: #FFFFFF;
+  --pub-surface-raised: #FFFFFF;
+  --pub-forest: #FFFFFF;
+  --pub-rail-accent: #6D28D9;
+  --pub-ink: #2B1F17;
+  --pub-ink-soft: #5B4737;
+  --pub-muted: #7E6957;
+  --pub-line: #E4D8C8;
+  --pub-line-soft: #EFE6DA;
+  --pub-line-strong: #D2C1AC;
+  --pub-forest-mid: #6D28D9;
+  --pub-lime-soft: #EDE5FA;
+  --pub-primary: #6D28D9;
+  --pub-primary-ink: #FFFFFF;
+  --pub-pop: #4C1C98;
+  --pub-pop-ink: #FFFFFF;
+  --pub-pop-soft: #EDE5FA;
+}
+
+/* Cream & Terracotta */
+html[data-nec-public="true"][data-theme="cream-terracotta"],
+html[data-nec-public="true"] .pub-theme-swatch[data-sample="cream-terracotta"] {
+  color-scheme: light;
+  --pub-canvas: #FBF6EE;
+  --pub-surface: #FFFFFF;
+  --pub-surface-raised: #FFFFFF;
+  --pub-forest: #FFFFFF;
+  --pub-rail-accent: #B23B0B;
+  --pub-ink: #2B1F17;
+  --pub-ink-soft: #5B4737;
+  --pub-muted: #7E6957;
+  --pub-line: #E4D8C8;
+  --pub-line-soft: #EFE6DA;
+  --pub-line-strong: #D2C1AC;
+  --pub-forest-mid: #B23B0B;
+  --pub-lime-soft: #F6E7E2;
+  --pub-primary: #B23B0B;
+  --pub-primary-ink: #FFFFFF;
+  --pub-pop: #7D2908;
+  --pub-pop-ink: #FFFFFF;
+  --pub-pop-soft: #F6E7E2;
+}
+
+/* Cream & Teal */
+html[data-nec-public="true"][data-theme="cream-teal"],
+html[data-nec-public="true"] .pub-theme-swatch[data-sample="cream-teal"] {
+  color-scheme: light;
+  --pub-canvas: #FBF6EE;
+  --pub-surface: #FFFFFF;
+  --pub-surface-raised: #FFFFFF;
+  --pub-forest: #FFFFFF;
+  --pub-rail-accent: #0E7470;
+  --pub-ink: #2B1F17;
+  --pub-ink-soft: #5B4737;
+  --pub-muted: #7E6957;
+  --pub-line: #E4D8C8;
+  --pub-line-soft: #EFE6DA;
+  --pub-line-strong: #D2C1AC;
+  --pub-forest-mid: #0E7470;
+  --pub-lime-soft: #E2EEEE;
+  --pub-primary: #0E7470;
+  --pub-primary-ink: #FFFFFF;
+  --pub-pop: #0A514E;
+  --pub-pop-ink: #FFFFFF;
+  --pub-pop-soft: #E2EEEE;
+}
+
+
 /* ---------------- Base Public Shell & Surfaces ---------------- */
 html[data-nec-public="true"] body {
   background-color: var(--pub-canvas);

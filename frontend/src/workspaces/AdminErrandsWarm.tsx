@@ -4,9 +4,10 @@
  * real system's errands and admin cancel. Named "Errands" (not "Tasks") as asked.
  * Same pieces: mask-reveal title + round search, sliding All / Live / Done / Stopped tabs with
  * counts, draggable area pills, the table (service icon, title, area · Express, people, fee,
- * status, Cancel) and the "Cancel this errand?" sheet with a note.
+ * outline status pill, and a ⋮ menu per row holding any problem note, Open errand and Cancel)
+ * and the "Cancel this errand?" sheet with a note.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AREAS } from '../data/constants';
@@ -62,12 +63,10 @@ function SvcIcon({ s, size = 34 }: { s: ServiceType; size?: number }) {
     </span>
   );
 }
-function Status({ s }: { s: ErrandStatus }) {
-  const st = STATUS[s] || { name: s, tone: '' };
-  return <span className={`wz-tag ${st.tone}`}><span className="wz-tdot" />{st.name}</span>;
-}
 const SearchIco = () => <Ico size={18} d={<><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></>} />;
 const CloseIco = () => <Ico size={18} d={<path d="M6 6l12 12M18 6 6 18" />} />;
+/* three standing (vertical) dots for the row menu */
+const MoreIco = () => <Ico size={18} d={<><circle cx="12" cy="5" r="1.4" /><circle cx="12" cy="12" r="1.4" /><circle cx="12" cy="19" r="1.4" /></>} />;
 
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return createPortal(
@@ -100,6 +99,24 @@ export const AdminErrandsWarm: React.FC<{
   const [stop, setStop] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  /* the row whose ⋮ menu is open; `up` opens it above the button when the row is near the bottom */
+  const [menu, setMenu] = useState<{ id: string; up: boolean } | null>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(null);
+    const onKey = (ev: KeyboardEvent) => { if (ev.key === 'Escape') setMenu(null); };
+    document.addEventListener('click', close);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('click', close); document.removeEventListener('keydown', onKey); };
+  }, [menu]);
+  const toggleMenu = (ev: React.MouseEvent<HTMLButtonElement>, id: string) => {
+    ev.stopPropagation();
+    if (menu?.id === id) { setMenu(null); return; }
+    const btn = ev.currentTarget.getBoundingClientRect();
+    const box = ev.currentTarget.closest('.wz-scroll-x')?.getBoundingClientRect();
+    const room = Math.min(box ? box.bottom : window.innerHeight, window.innerHeight) - btn.bottom;
+    setMenu({ id, up: room < 170 });
+  };
 
   const all = errands.slice().sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   const ql = q.toLowerCase();
@@ -133,18 +150,31 @@ export const AdminErrandsWarm: React.FC<{
           <div className="wz-scroll-x"><table className="wz-table wz-et-table">
             <colgroup><col className="c-task" /><col className="c-people" /><col className="c-when" /><col className="c-fee" /><col className="c-status" /><col className="c-act" /></colgroup>
             <thead><tr><th>Errand</th><th>Customer → Runner</th><th>Posted</th><th className="r">Fee</th><th>Status</th><th /></tr></thead><tbody>
-            {list.slice(0, 60).map((e) => (
+            {list.slice(0, 60).map((e) => {
+              const flag = flagOf?.(e) || null;
+              const st8 = STATUS[e.status] || { name: e.status, tone: '' };
+              return (
               <tr key={e.id} onClick={() => onOpen(e.id)} style={{ cursor: 'pointer' }}>
                 <td><div className="wz-row" style={{ gap: 12 }}><SvcIcon s={e.serviceType} size={34} /><div style={{ minWidth: 0 }}><div className="wz-et">{parseErrandDescription(e).title}</div><div className="wz-et-meta">{e.area}{e.urgency === 'express' && <span className="wz-et-exp">⚡ Express</span>}</div></div></div></td>
                 <td><div className="wz-et-p">{customerName(e)}</div><div className="wz-et-meta">→ {providerName(e)}</div></td>
                 <td className="wz-et-when">{ago(e.createdAt)}</td>
                 <td className="r wz-et-fee">{ksh(e.serviceFee)}</td>
-                <td>
-                  <Status s={e.status} />
-                  {flagOf?.(e) && <div className="wz-et-flag">⚠ {flagOf(e)}</div>}
+                <td><span className={`wz-tag wz-tag-line ${st8.tone}`}>{st8.name}</span></td>
+                <td className="r wz-menu-cell">
+                  <button type="button" className={`wz-et-more${flag ? ' has-flag' : ''}`} aria-label={flag ? `More actions (problem: ${flag})` : 'More actions'} title={flag || undefined}
+                    aria-haspopup="menu" aria-expanded={menu?.id === e.id} onClick={(ev) => toggleMenu(ev, e.id)}><MoreIco /></button>
+                  {menu?.id === e.id && (
+                    <div className={`wz-menu${menu.up ? ' is-up' : ''}`} role="menu" onClick={(ev) => ev.stopPropagation()}>
+                      {flag && <div className="wz-menu-flag">⚠ {flag}</div>}
+                      <button type="button" role="menuitem" onClick={() => { setMenu(null); onOpen(e.id); }}>Open errand</button>
+                      {CANCELLABLE.includes(e.status)
+                        ? <button type="button" role="menuitem" className="is-danger" onClick={() => { setMenu(null); setStop(e.id); }}>Cancel errand…</button>
+                        : <span className="wz-menu-note">Only booked or in-progress errands can be cancelled</span>}
+                    </div>
+                  )}
                 </td>
-                <td className="r">{CANCELLABLE.includes(e.status) && <button type="button" className="wz-et-cancel" onClick={(ev) => { ev.stopPropagation(); setStop(e.id); }}>Cancel</button>}</td>
-              </tr>))}
+              </tr>);
+            })}
           </tbody></table></div>
           {!list.length && <div className="wz-empty"><span style={{ fontSize: 28 }}>☀️</span><span className="wz-sub">No errands match.</span></div>}
           {list.length > 60 && <span className="wz-sub" style={{ textAlign: 'center' }}>Showing 60 of {list.length} — narrow the filters to see more.</span>}

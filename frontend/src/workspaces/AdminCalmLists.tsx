@@ -4,7 +4,7 @@
  * something is wrong. The whole row opens the record (no repeated "View" buttons).
  */
 import React from 'react';
-import type { CommissionPayment, Errand, User } from '../types';
+import type { CommissionPayment, Errand, IdCheckStatus, User } from '../types';
 import { AvatarContent, Icon, fmt, parseErrandDescription, timeAgo } from './workspaceCore';
 import './adminCalm.css';
 
@@ -17,9 +17,17 @@ export interface CalmProviderRow {
   userStatus: 'active' | 'suspended';
   online: boolean;
   isBlocked: boolean;
+  /** Admin approved this runner for Express (old "verified" badge). */
   verified: boolean;
+  /** The runner asked for Express approval and is waiting. */
   verificationPending: boolean;
+  /** Can take Express errands right now (earned by rating, or admin approved, and not switched off by strikes). */
   expressEligible: boolean;
+  /** Where the runner's ID check stands. Undefined when the server did not say. */
+  idCheck?: IdCheckStatus;
+  hasListing?: boolean;
+  /** Hidden from customers by strikes. */
+  strikePaused?: boolean;
   rating: number;
   ratingCount: number;
   owedKes: number;
@@ -38,6 +46,50 @@ const Dot: React.FC<{ tone: Tone; children: React.ReactNode }> = ({ tone, childr
 const go = (ev: React.MouseEvent | React.KeyboardEvent, open: () => void) => {
   if ((ev.target as HTMLElement).closest('a,button')) return;
   open();
+};
+
+/**
+ * Verification column: the ID check is what lets a runner list and take errands,
+ * so it is the main line. Express approval is a separate thing and sits underneath.
+ */
+const IdCheckCell: React.FC<{ status?: IdCheckStatus }> = ({ status }) => {
+  switch (status) {
+    case 'approved':
+      return (
+        <span className="ac-ver is-ok">
+          <Icon name="shield" /> ID approved
+        </span>
+      );
+    case 'pending':
+      return (
+        <span className="ac-ver is-warn">
+          <Icon name="clock" /> ID waiting for review
+        </span>
+      );
+    case 'reupload':
+      return (
+        <span className="ac-ver is-warn">
+          <Icon name="clock" /> Asked to re-upload ID
+        </span>
+      );
+    case 'rejected':
+      return <span className="ac-ver is-bad">ID rejected</span>;
+    case 'none':
+      return <span className="ac-ver is-muted">No ID sent yet</span>;
+    default:
+      return <span className="ac-ver is-muted">ID status unknown</span>;
+  }
+};
+
+const ExpressLine: React.FC<{ row: CalmProviderRow }> = ({ row }) => {
+  const text = row.expressEligible
+    ? row.verified
+      ? 'Express · approved by admin'
+      : 'Express · earned by rating'
+    : row.verificationPending
+      ? 'Express · request waiting'
+      : null;
+  return text ? <small className="ac-subline">{text}</small> : null;
 };
 
 /* --------------------------------- Providers --------------------------------- */
@@ -87,34 +139,23 @@ export const AdminProvidersList: React.FC<{
                     >
                       {p.name}
                     </a>
-                    <small>
-                      {p.service} · {p.area}
-                    </small>
+                    <small>{p.hasListing === false ? 'No listing yet' : `${p.service} · ${p.area}`}</small>
                   </span>
                 </div>
               </td>
               <td>
-                {p.verified ? (
-                  <span className="ac-ver is-ok">
-                    <Icon name="shield" /> Admin approved
-                  </span>
-                ) : p.verificationPending ? (
-                  <span className="ac-ver is-warn">
-                    <Icon name="clock" /> Review pending
-                  </span>
-                ) : p.expressEligible ? (
-                  <span className="ac-ver">
-                    <Icon name="bolt" /> Express merit
-                  </span>
-                ) : (
-                  <span className="ac-ver is-muted">Standard</span>
-                )}
+                <IdCheckCell status={p.idCheck} />
+                <ExpressLine row={p} />
               </td>
               <td>
                 {p.userStatus === 'suspended' ? (
                   <Dot tone="bad">Suspended</Dot>
+                ) : p.hasListing === false ? (
+                  <Dot tone="off">No listing</Dot>
                 ) : blocked ? (
-                  <Dot tone="bad">Paused</Dot>
+                  <Dot tone="bad">Paused · commission</Dot>
+                ) : p.strikePaused ? (
+                  <Dot tone="bad">Paused · strikes</Dot>
                 ) : p.online ? (
                   <Dot tone="on">Online</Dot>
                 ) : (
