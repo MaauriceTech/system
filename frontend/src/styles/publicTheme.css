@@ -2492,3 +2492,38 @@ html[data-nec-public='true'][data-nec-public] .pub-slide .pub-btn-primary { bord
   border-radius: 6px;
 }
 .pub-auth-switch-link:hover { text-decoration-color: transparent; }
+
+/* ---- Desktop / laptop: sign in and sign up fit the viewport, no page scroll ---- */
+@media (min-width: 821px) {
+  html:has(.pub-slide-stage), body:has(.pub-slide-stage) { overflow: hidden; height: 100dvh; }
+  .pub-slide-stage { height: 100dvh; min-height: 0; padding: clamp(64px, 9vh, 86px) 16px clamp(10px, 2.5vh, 28px); box-sizing: border-box; overflow: hidden; }
+  .pub-slide { height: 100%; max-height: 840px; min-height: 0; }
+  .pub-slide-form { padding: clamp(12px, 3vh, 40px) clamp(24px, 4vw, 48px); min-height: 0; overflow: hidden; }
+  .pub-slide-panel-in { padding: clamp(20px, 5vh, 40px) 36px; }
+  .is-register .pub-slide-panel-in { padding-top: min(22vh, 200px); }
+  .pub-slide-form .pub-hero-enter { min-height: 0; }
+  .pub-slide-form .space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: clamp(10px, 2vh, 24px) !important; }
+  .pub-slide-form .space-y-5 > :not([hidden]) ~ :not([hidden]) { margin-top: clamp(8px, 1.6vh, 20px) !important; }
+  .pub-slide-form .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: clamp(8px, 1.4vh, 16px) !important; }
+  .pub-slide-form .space-y-1\.5 > :not([hidden]) ~ :not([hidden]) { margin-top: 4px !important; }
+  .pub-slide-form .mt-4, .pub-slide-form .mt-2 { margin-top: clamp(6px, 1.4vh, 16px) !important; }
+}
+@media (min-width: 821px) and (max-height: 820px) {
+  .pub-slide-form .pub-input { min-height: 40px; padding-top: 6px; padding-bottom: 6px; }
+  .pub-slide-form .pub-btn-primary, .pub-slide-form .pub-btn-outline { min-height: 42px; }
+  .pub-slide-form h1 { font-size: 24px; }
+  .pub-slide-form a.inline-flex { min-height: 32px; }
+}
+@media (min-width: 821px) and (max-height: 680px) {
+  .pub-slide-form .pub-input { min-height: 36px; font-size: 14px; }
+  .pub-slide-form .pub-btn-primary { min-height: 38px; }
+  .pub-slide-form h1 + p { display: none; }
+}
+
+/* Short laptop screens: scale the form block down in steps so it always fits without scrolling */
+@media (min-width: 821px) and (max-height: 800px) { .pub-slide-form > div { zoom: .94; } }
+@media (min-width: 821px) and (max-height: 740px) { .pub-slide-form > div { zoom: .86; } }
+@media (min-width: 821px) and (max-height: 680px) { .pub-slide-form > div { zoom: .78; } }
+@media (min-width: 821px) and (max-height: 620px) { .pub-slide-form > div { zoom: .7; } }
+@media (min-width: 821px) and (max-height: 560px) { .pub-slide-form > div { zoom: .62; } }
+@media (min-width: 821px) and (max-height: 920px) and (min-height: 801px) { .pub-slide-form > div { zoom: .94; } }
