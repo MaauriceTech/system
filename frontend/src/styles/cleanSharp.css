@@ -264,12 +264,12 @@ html[data-nec-workspace='true'][data-nec-workspace][data-theme='white-forest-lim
 html[data-nec-workspace='true'][data-nec-workspace][data-theme='white-forest-lime'] .side .brand-mark { background: #A3E635; color: #0F2E20; }
 html[data-nec-workspace='true'][data-nec-workspace][data-theme='white-forest-lime'] .theme-mini-rail, html[data-nec-workspace='true'][data-nec-workspace] .theme-swatch[data-sample='white-forest-lime'] .theme-mini-rail { background: #0F2E20; box-shadow: none; }
 
-/* ---------------------------------------------------------------- Cream + white cards themes */
-/* These themes keep the Clean & sharp page, sidebar and top bar, but lift the cards off the cream
+/* ---------------------------------------------------------------- White + cards themes */
+/* These themes keep the Clean & sharp page, sidebar and top bar, but lift the cards off the white
    page: pure white, a faint warm border, rounder corners and a soft shadow (like the Warm preview).
    The extra [data-theme] attribute outranks the Clean & sharp rules above. */
 html[data-nec-workspace='true'][data-nec-workspace][data-theme^='cream-'] {
-  --shadow-card: 0 1px 2px rgba(70, 45, 20, 0.05), 0 10px 30px -18px rgba(70, 45, 20, 0.28);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.05), 0 10px 30px -18px rgba(0, 0, 0, 0.28);
   --r-xl: 22px;
   --r-lg: 16px;
 }
@@ -277,7 +277,7 @@ html[data-nec-workspace='true'][data-nec-workspace][data-theme^='cream-'] .card,
 html[data-nec-workspace='true'][data-nec-workspace][data-theme^='cream-'] .ow-panel,
 html[data-nec-workspace='true'][data-nec-workspace][data-theme^='cream-'] .ow-hero {
   background: #ffffff !important;
-  border-color: rgba(70, 45, 20, 0.1);
+  border-color: rgba(0, 0, 0, 0.1);
   border-radius: 22px;
   box-shadow: var(--shadow-card);
 }
@@ -285,7 +285,7 @@ html[data-nec-workspace='true'][data-nec-workspace][data-theme^='cream-'] .pc-ca
   border-radius: 20px;
 }
 html[data-nec-workspace='true'][data-nec-workspace][data-theme^='cream-'] .ac-table tbody tr:hover td {
-  background: #f6eee3;
+  background: #f5f5f4;
 }
 
 /* ---------------------------------------------------------------- Admin pages, Warm theme: G-style white cards */
@@ -295,41 +295,41 @@ html[data-nec-workspace='true'][data-nec-workspace][data-theme^='cream-'] .ac-ta
 html[data-nec-workspace='true'][data-nec-workspace][data-theme='warm'] .nec-admin .card:not(.users-card),
 html[data-nec-workspace='true'][data-nec-workspace][data-theme='warm'] .nec-admin .ow-panel {
   background: #ffffff !important;
-  border-color: #efe6da;
+  border-color: #eeeeec;
   border-radius: 18px;
-  box-shadow: 0 1px 2px rgba(70, 45, 20, 0.05), 0 12px 32px -20px rgba(70, 45, 20, 0.3);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 12px 32px -20px rgba(0, 0, 0, 0.3);
 }
 html[data-nec-workspace='true'][data-nec-workspace][data-theme='warm'] .nec-admin .card .ac-table tbody tr:hover td {
-  background: #f6eee3;
+  background: #f5f5f4;
 }
-/* Admin pages, Warm theme: less cream behind the white cards ("Warm white" #FAF9F7 instead of #FBF6EE).
-   Set on the admin root so runner and customer pages keep the Warm cream. */
+/* Admin pages, Warm theme: plain white page behind the white cards.
+   Set on the admin root so it applies to every admin page. */
 html[data-nec-workspace='true'][data-nec-workspace][data-theme='warm'] .nec-admin {
-  --canvas: #faf9f7;
-  --canvas-deep: #f2f0ec;
+  --canvas: #ffffff;
+  --canvas-deep: #f5f5f4;
   --surface: #ffffff;
   --forest: #ffffff;
-  --forest-deep: #f3f1ed;
-  --rail-hover: #f3f1ed;
-  --line: #e5e1db;
-  --line-soft: #eeebe6;
-  --rail-line: #eeebe6;
+  --forest-deep: #f5f5f4;
+  --rail-hover: #f5f5f4;
+  --line: #e5e5e3;
+  --line-soft: #eeeeec;
+  --rail-line: #eeeeec;
   --rail-current: #e6f1e9;
   background: var(--canvas);
 }
 html[data-nec-workspace='true'][data-nec-workspace][data-theme='warm'] .nec-admin .card:not(.users-card),
 html[data-nec-workspace='true'][data-nec-workspace][data-theme='warm'] .nec-admin .ow-panel {
-  border-color: #eeebe6;
+  border-color: #eeeeec;
 }
 html[data-nec-workspace='true'][data-nec-workspace][data-theme='warm']:has(.nec-admin),
 html[data-nec-workspace='true'][data-nec-workspace][data-theme='warm']:has(.nec-admin) body {
-  background: #faf9f7;
+  background: #ffffff;
 }
 /* The admin Errands page (Warm design) carries its own cream tones; match the lighter admin page. */
 html[data-nec-workspace='true'][data-nec-workspace][data-theme='warm'] .nec-admin .wz {
-  --w-bg: #faf9f7;
-  --w-soft: #f3f1ed;
-  --w-soft-2: #ebe8e3;
+  --w-bg: #ffffff;
+  --w-soft: #f5f5f4;
+  --w-soft-2: #ececea;
   --w-sheet: #ffffff;
-  --w-inv-ink: #faf9f7;
+  --w-inv-ink: #ffffff;
 }

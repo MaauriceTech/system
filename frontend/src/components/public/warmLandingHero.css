@@ -24,12 +24,12 @@ html[data-nec-public="true"] .wl {
   padding-top: 64px; /* clears the fixed public header */
 }
 html[data-nec-public="true"][data-theme="warm"] .wl {
-  --l-bg: #fbf6ee;
+  --l-bg: #ffffff;
   --l-panel: #ffffff;
-  --l-ink: #2b1f17;
-  --l-ink-2: #5b4737;
-  --l-muted: #8a7462;
-  --l-hair-2: rgba(70, 45, 20, 0.18);
+  --l-ink: #1c1c1a;
+  --l-ink-2: #4a4a47;
+  --l-muted: #62625e;
+  --l-hair-2: rgba(0, 0, 0, 0.18);
   --l-em: #1f6b46;
   --l-em-ink: #ffffff;
   --l-gold-soft: #fcf0d2;

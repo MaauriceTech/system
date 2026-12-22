@@ -17,7 +17,7 @@ export const PublicSubHero: React.FC<PublicSubHeroProps> = ({
   actions,
 }) => {
   return (
-    <div className="pub-breadcrumb-bar pt-20 pb-3.5 sm:pt-[86px] sm:pb-4 border-b border-[var(--pub-line-soft)]">
+    <div className="pt-[88px] sm:pt-[96px] pb-3 sm:pb-4">
       <div className="max-w-7xl 2xl:max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 flex flex-wrap items-center justify-between gap-3">
         <nav
           aria-label="Breadcrumb"

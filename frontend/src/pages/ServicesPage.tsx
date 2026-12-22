@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
-import { Banknote, ShieldCheck, ShoppingBag } from 'lucide-react';
 import { PublicHeader } from '../components/layout/PublicHeader';
 import { PublicSubHero } from '../components/public/PublicSubHero';
 import { PublicClosingBand } from '../components/public/PublicClosingBand';
@@ -14,7 +13,6 @@ const SERVICE_NAV_ITEMS = [
   { id: 'delivery', label: 'Delivery' },
   { id: 'documents', label: 'Document collection' },
   { id: 'queueing', label: 'Queueing' },
-  { id: 'pricing', label: 'Pricing' },
 ] as const;
 
 type ServiceSectionId = (typeof SERVICE_NAV_ITEMS)[number]['id'];
@@ -57,13 +55,6 @@ export const ServicesPage: React.FC = () => {
         const el = document.getElementById(item.id);
         if (el && el.getBoundingClientRect().top <= activationLine) {
           current = item.id;
-        }
-      }
-
-      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 24) {
-        const pricingEl = document.getElementById('pricing');
-        if (pricingEl && pricingEl.getBoundingClientRect().top < window.innerHeight) {
-          current = 'pricing';
         }
       }
 
@@ -196,78 +187,20 @@ export const ServicesPage: React.FC = () => {
                   ))}
                 </div>
 
-                <div className="pub-pill inline-flex items-center gap-2.5 mt-5 px-4 py-2.5 rounded-full text-sm font-semibold flex-wrap">
-                  <Banknote className="w-4 h-4 shrink-0 pub-accent" />
-                  <span>
-                    Typical fee <strong className="font-bold pub-ink">{svc.typicalFee}</strong>{' '}
-                    {svc.feeNote}
-                  </span>
-                </div>
               </div>
             </div>
           </section>
         );
       })}
 
-      {/* Pricing Transparency & Covered Zones */}
-      <section id="pricing" className="py-16 sm:py-20 lg:py-24 scroll-mt-28">
+      {/* Covered areas */}
+      <section id="areas" className="py-16 sm:py-20 lg:py-24 scroll-mt-28">
         <div className="max-w-7xl 2xl:max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10">
-          <div data-reveal="" className="text-center max-w-[600px] mx-auto mb-10">
-            <span className="pub-eyebrow mb-3">Pricing</span>
-            <h2 className="text-[1.8rem] sm:text-4xl lg:text-[2.3rem] font-bold tracking-[-0.03em] leading-[1.12] mb-3 pub-ink">
-              What you&apos;ll pay, and to whom
+          <div data-reveal="" className="text-center max-w-[600px] mx-auto">
+            <span className="pub-eyebrow mb-3">Where we work</span>
+            <h2 className="text-[1.8rem] sm:text-4xl lg:text-[2.3rem] font-bold tracking-[-0.03em] leading-[1.12] pub-ink">
+              Areas we cover
             </h2>
-            <p className="text-base pub-ink-soft leading-relaxed">
-              The fee is copied onto your errand when you send the request, so it can&apos;t change
-              afterwards.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            <div
-              data-reveal=""
-              style={{ '--reveal-delay': '0ms' } as React.CSSProperties}
-              className="pub-card rounded-2xl p-6"
-            >
-              <div className="pub-icon-tile w-10 h-10 rounded-xl grid place-items-center mb-4">
-                <Banknote className="w-5 h-5" />
-              </div>
-              <h3 className="text-lg font-bold pub-ink mb-2">Provider fee</h3>
-              <p className="text-[15px] pub-ink-soft leading-relaxed">
-                Set by the provider. Shown on every listing and match. You pay it directly in cash
-                or M-Pesa.
-              </p>
-            </div>
-
-            <div
-              data-reveal=""
-              style={{ '--reveal-delay': '75ms' } as React.CSSProperties}
-              className="pub-card rounded-2xl p-6"
-            >
-              <div className="pub-icon-tile w-10 h-10 rounded-xl grid place-items-center mb-4">
-                <ShoppingBag className="w-5 h-5" />
-              </div>
-              <h3 className="text-lg font-bold pub-ink mb-2">Cost of goods</h3>
-              <p className="text-[15px] pub-ink-soft leading-relaxed">
-                For shopping and pharmacy runs, you pay the shop or stall for items. Agree the budget
-                in chat.
-              </p>
-            </div>
-
-            <div
-              data-reveal=""
-              style={{ '--reveal-delay': '150ms' } as React.CSSProperties}
-              className="pub-card rounded-2xl p-6 sm:col-span-2 lg:col-span-1"
-            >
-              <div className="pub-icon-tile w-10 h-10 rounded-xl grid place-items-center mb-4">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
-              <h3 className="text-lg font-bold pub-ink mb-2">Platform fee</h3>
-              <p className="text-[15px] pub-ink-soft leading-relaxed">
-                None for customers. The platform&apos;s 10% commission is taken from the
-                provider&apos;s fee.
-              </p>
-            </div>
           </div>
 
           <div

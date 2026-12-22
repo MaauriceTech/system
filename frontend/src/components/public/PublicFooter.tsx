@@ -97,7 +97,6 @@ export const PublicFooter: React.FC<{ solidBlack?: boolean }> = () => {
 
         <div className="pt-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 text-xs sm:text-sm pub-muted font-medium leading-relaxed">
           <span>© 2026 Nyeri Errands Connect · Kimathi Way, Nyeri</span>
-          <span>KES 0 customer platform fee · Flat 10% provider commission via M-Pesa STK Push</span>
         </div>
       </div>
     </footer>

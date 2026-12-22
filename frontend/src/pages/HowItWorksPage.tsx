@@ -40,7 +40,7 @@ const LIFECYCLE_STAGES = [
 const PROTECTION_RULES = [
   {
     title: 'Payment',
-    desc: 'Customers pay the provider directly, in cash or M-Pesa. The platform takes 10% from the provider only. Example: KES 350 fee, KES 35 commission, KES 315 earned.',
+    desc: 'Customers pay the provider directly, in cash or M-Pesa. The platform takes 10% from the provider only.',
     Icon: Banknote,
   },
   {

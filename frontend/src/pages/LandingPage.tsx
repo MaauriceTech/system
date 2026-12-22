@@ -84,13 +84,10 @@ export const LandingPage: React.FC = () => {
                     <div>
                       <div className="flex flex-col items-start gap-2 mb-3">
                         <h3 className="text-lg font-bold pub-ink">{card.title}</h3>
-                        <span className="pub-pill text-xs font-bold px-2.5 py-1 rounded-full whitespace-nowrap">
-                          {card.fee}
-                        </span>
                       </div>
                       <p className="text-[14.5px] pub-ink-soft leading-relaxed mb-4">{card.desc}</p>
                     </div>
-                    <span className="text-sm font-bold pub-accent group-hover:underline underline-offset-4">
+                    <span className="pub-card-link">
                       {card.ctaLabel}
                     </span>
                   </div>
@@ -270,9 +267,6 @@ export const LandingPage: React.FC = () => {
                 </span>
                 <span aria-hidden="true" className="pub-btn-badge">→</span>
               </Link>
-              <span className="text-sm pub-muted font-medium">
-                Typical rates KES 250–500 · KES 0 customer booking fee
-              </span>
             </div>
           </div>
         </section>

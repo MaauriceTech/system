@@ -10,7 +10,6 @@ export interface CategorizedFaqItem extends AccordionItemData {
 export interface ServiceOverviewCard {
   id: string;
   title: string;
-  fee: string;
   desc: string;
   ctaLabel: string;
   href: string;
@@ -26,8 +25,6 @@ export interface ServiceDeepDive {
     { heading: string; body: string },
     { heading: string; body: string },
   ];
-  typicalFee: string;
-  feeNote?: string;
   slot: ImageSlotKey;
   reversed?: boolean;
 }
@@ -36,7 +33,6 @@ export const SERVICE_OVERVIEW_CARDS: readonly ServiceOverviewCard[] = [
   {
     id: 'shopping',
     title: 'Shopping',
-    fee: 'KES 300–450',
     desc: 'Mudavadi & Chaka markets, Naivas groceries, chemist refills. Items settled at cost with receipts.',
     ctaLabel: 'Learn more →',
     href: '/services#shopping',
@@ -45,7 +41,6 @@ export const SERVICE_OVERVIEW_CARDS: readonly ServiceOverviewCard[] = [
   {
     id: 'delivery',
     title: 'Delivery',
-    fee: 'KES 250–500',
     desc: '2NK/4NTE stage pickups, auto spares, home parcels, and point-to-point courier drops.',
     ctaLabel: 'Learn more →',
     href: '/services#delivery',
@@ -54,7 +49,6 @@ export const SERVICE_OVERVIEW_CARDS: readonly ServiceOverviewCard[] = [
   {
     id: 'documents',
     title: 'Document collection',
-    fee: 'KES 350–500',
     desc: 'Town Hall permits, lands registry searches, school transcripts, and stamped court copies.',
     ctaLabel: 'Learn more →',
     href: '/services#documents',
@@ -63,7 +57,6 @@ export const SERVICE_OVERVIEW_CARDS: readonly ServiceOverviewCard[] = [
   {
     id: 'queueing',
     title: 'Queueing',
-    fee: 'KES 400+',
     desc: 'Early line standby at Huduma Centre, KRA, KPLC, and bank counters with turn alerts in chat.',
     ctaLabel: 'Learn more →',
     href: '/services#queueing',
@@ -87,7 +80,6 @@ export const SERVICE_DEEP_DIVES: readonly ServiceDeepDive[] = [
         body: 'List quantities and brands, and confirm substitutions in chat.',
       },
     ],
-    typicalFee: 'KES 300 – 450',
     slot: 'service_shopping',
   },
   {
@@ -105,8 +97,6 @@ export const SERVICE_DEEP_DIVES: readonly ServiceDeepDive[] = [
         body: 'Priority handling by providers who earned Express and opted in.',
       },
     ],
-    typicalFee: 'KES 300 – 500',
-    feeNote: '(Express may be higher)',
     slot: 'service_delivery',
     reversed: true,
   },
@@ -125,7 +115,6 @@ export const SERVICE_DEEP_DIVES: readonly ServiceDeepDive[] = [
         body: 'Name the exact office and what to bring back, and share instructions in chat.',
       },
     ],
-    typicalFee: 'KES 400+',
     slot: 'service_documents',
   },
   {
@@ -143,7 +132,6 @@ export const SERVICE_DEEP_DIVES: readonly ServiceDeepDive[] = [
         body: 'Book at least 4 hours ahead. Both of you get reminders at 24 hours and 1 hour before.',
       },
     ],
-    typicalFee: 'KES 450+',
     slot: 'service_queueing',
     reversed: true,
   },
@@ -200,7 +188,7 @@ export const SAFEGUARDS = [
   {
     num: '1',
     title: 'Free for customers',
-    desc: 'Pay KES 0 in platform fees. View exact fixed rates upfront and settle shop goods directly at store receipt price.',
+    desc: 'No platform fee for customers. You pay your runner directly.',
   },
   {
     num: '2',
@@ -298,25 +286,11 @@ export const ALL_FAQS: readonly CategorizedFaqItem[] = [
       'Customers pay the provider directly outside the platform in cash or via M-Pesa upon completion. The platform never intercepts or holds customer errand fees.',
   },
   {
-    id: 'faq-pay-2',
-    category: 'payments',
-    question: 'Does the runner pay for my shopping items?',
-    answer:
-      'You settle shopping goods directly at the shop/stall or agree item cash handover directly with your runner in chat. The platform’s listed fee covers labor and transport only.',
-  },
-  {
     id: 'faq-pay-3',
     category: 'payments',
     question: 'What does Nyeri Errands Connect charge?',
     answer:
-      'Customers pay KES 0 platform fee. Providers accrue a 10% commission on confirmed errand fees (e.g., KES 35 on a KES 350 errand) and settle their balance via M-Pesa STK Push.',
-  },
-  {
-    id: 'faq-pay-4',
-    category: 'payments',
-    question: 'What happens if a provider’s commission reaches KES 500?',
-    answer:
-      'Their listing pauses temporarily from appearing in new customer matches until they pay off the commission via STK Push. Their manual availability switch stays untouched.',
+      'Customers pay KES 0 platform fee. Providers accrue a 10% commission on the price they set for each confirmed errand and settle their balance via M-Pesa STK Push.',
   },
   {
     id: 'faq-cust-1',
@@ -324,20 +298,6 @@ export const ALL_FAQS: readonly CategorizedFaqItem[] = [
     question: 'What happens if a provider rejects or doesn’t reply?',
     answer:
       'Express requests flag unresponsive after 15 minutes (1 hour 30 minutes for Standard and Scheduled). You immediately see options to pick another provider or edit details, automatically excluding anyone who already passed.',
-  },
-  {
-    id: 'faq-cust-2',
-    category: 'customers',
-    question: 'What if I forget to confirm a completed errand?',
-    answer:
-      'Completed errands automatically confirm 48 hours after completion so providers get credited properly. You can still submit your 1–5 star rating afterward.',
-  },
-  {
-    id: 'faq-cust-3',
-    category: 'customers',
-    question: 'How far ahead can I book a Scheduled errand?',
-    answer:
-      'At least 4 hours in advance (need it sooner? choose Express). Both you and your provider receive automated in-app reminders 24 hours and 1 hour before the scheduled time.',
   },
   {
     id: 'faq-cust-4',
@@ -354,24 +314,10 @@ export const ALL_FAQS: readonly CategorizedFaqItem[] = [
       'Express eligibility is earned automatically once a provider reaches an average rating of 4.0★ or higher across at least 5 rated errands, or via Admin ID verification, as long as they have fewer than 2 active strikes.',
   },
   {
-    id: 'faq-prov-2',
-    category: 'providers',
-    question: 'Can one person be both a customer and a provider?',
-    answer:
-      'No on the same login - each account holds one permanent role to keep records clean. Simply register two accounts with separate email addresses if you wish to use both sides.',
-  },
-  {
     id: 'faq-safe-1',
     category: 'safety',
     question: 'Who can read my messages and see my name?',
     answer:
       'Only you and the provider on that errand can read your chat, and it closes automatically upon confirmation. Public peer screens show privacy-safe names (e.g., Grace M.).',
-  },
-  {
-    id: 'faq-safe-2',
-    category: 'safety',
-    question: 'How do problem reports work?',
-    answer:
-      'If something goes wrong, submit a report on the errand detail view (10–500 characters). County admins investigate and either uphold or dismiss it. Serious reports give the runner a strike: 2 strikes turn Express off for 30 days, 3 hide them for at least 7 days, until the Nyeri team has reviewed them.',
   },
 ];

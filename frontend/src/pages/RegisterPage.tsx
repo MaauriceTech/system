@@ -6,11 +6,21 @@ import { STRINGS } from '../data/strings';
 import { Role } from '../types';
 import { FormField } from '../components/common/FormField';
 import { PasswordInput } from '../components/common/PasswordInput';
-import { BrandLogo } from '../components/common/BrandLogo';
-import { ImageSlot } from '../components/common/ImageSlot';
 import { PublicHeader } from '../components/layout/PublicHeader';
-import { AlertCircle, ArrowLeft, Briefcase, Check, MailCheck, RefreshCw, UserCheck } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Briefcase, Check, CheckCircle2, MailCheck, RefreshCw, UserCheck } from 'lucide-react';
 import { validateRegistration } from '../services/rules/validation';
+
+/** 0–4: length, upper+lower case, a digit, a symbol or a long phrase. Advice only; the rule is 8+ characters. */
+const passwordStrength = (pw: string) => {
+  if (!pw) return { score: 0, label: '' };
+  let score = 0;
+  if (pw.length >= 8) score += 1;
+  if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) score += 1;
+  if (/\d/.test(pw)) score += 1;
+  if (/[^A-Za-z0-9]/.test(pw) || pw.length >= 14) score += 1;
+  if (pw.length < 8) score = Math.min(score, 1);
+  return { score, label: ['Too short', 'Weak', 'Fair', 'Good', 'Strong'][score] as string };
+};
 
 export const RegisterPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -34,6 +44,8 @@ export const RegisterPage: React.FC = () => {
   const [activationMessage, setActivationMessage] = useState<string | null>(null);
   const [resendFeedback, setResendFeedback] = useState<string | null>(null);
   const [isResending, setIsResending] = useState(false);
+
+  const strength = passwordStrength(password);
 
   const validateField = (field: string) => {
     const fieldErrors = validateRegistration({
@@ -146,57 +158,22 @@ export const RegisterPage: React.FC = () => {
     <div className="pub-page font-sans">
       <PublicHeader />
 
-      <div className="min-h-screen pt-16 sm:pt-[70px] grid grid-cols-1 md:grid-cols-[0.88fr_1.12fr] lg:grid-cols-2">
-        {/* Left Sticky Visual Panel */}
-        <aside className="hidden md:flex sticky top-16 sm:top-[70px] h-[calc(100vh-4rem)] sm:h-[calc(100vh-70px)] bg-black text-white p-8 lg:p-14 flex-col justify-end overflow-hidden border-r border-[var(--pub-line-soft)]">
-          <div className="absolute inset-0">
-            <ImageSlot
-              slot="auth_panel"
-              className="w-full h-full object-cover object-[center_25%]"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/62 to-black/30" />
-          </div>
-          <div className="relative z-10 max-w-md space-y-4">
-            <h2
-              className="pub-hero-enter text-2xl lg:text-[2.15rem] font-bold tracking-[-0.03em] leading-tight text-white"
-              style={{ '--d': '40ms' } as React.CSSProperties}
-            >
-              Join Nyeri Errands Connect
-            </h2>
-            <p
-              className="pub-hero-enter text-sm lg:text-[15px] text-gray-100 font-medium leading-relaxed"
-              style={{ '--d': '110ms' } as React.CSSProperties}
-            >
-              Get errands done, or earn by doing them. Free to join, takes about a minute.
-            </p>
-            <ul
-              className="pub-hero-enter space-y-2.5 text-sm font-bold pt-1"
-              style={{ '--d': '180ms' } as React.CSSProperties}
-            >
-              <li className="flex items-center gap-2 text-white">
-                <Check className="w-4 h-4 shrink-0 pub-accent" />
-                <span>Customers: no platform fee</span>
-              </li>
-              <li className="flex items-center gap-2 text-white">
-                <Check className="w-4 h-4 shrink-0 pub-accent" />
-                <span>Providers: keep 90% of every fee</span>
-              </li>
-              <li className="flex items-center gap-2 text-white">
-                <Check className="w-4 h-4 shrink-0 pub-accent" />
-                <span>Chat, ratings and clear rules</span>
-              </li>
-            </ul>
-          </div>
-        </aside>
-
-        {/* Right Themed Form Panel */}
-        <main className="pub-auth-panel flex items-center justify-center px-5 sm:px-6 lg:px-10 py-8 sm:py-10">
+      <div className="pub-slide-stage">
+        <div className="pub-slide is-register">
+          <aside className="pub-slide-panel">
+            <div className="pub-slide-panel-in">
+              <h2>Have an account?</h2>
+              <p>Sign in to see your errands and chats.</p>
+              <Link to="/login" className="pub-slide-ghost">Sign in</Link>
+            </div>
+          </aside>
+          <main className="pub-slide-form pub-auth-panel">
           <div
             className="pub-hero-enter max-w-[440px] w-full space-y-5"
             style={{ '--d': '60ms' } as React.CSSProperties}
           >
             <Link
-              to="/"
+              to="/" data-slide-hide
               className="inline-flex items-center gap-2 text-sm font-bold pub-ink-soft hover:text-[var(--pub-primary)] transition-colors min-h-[44px]"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -204,12 +181,6 @@ export const RegisterPage: React.FC = () => {
             </Link>
 
             <div>
-              <div className="inline-flex items-center gap-2.5 mb-3">
-                <BrandLogo className="w-7 h-7 shrink-0" />
-                <span className="font-bold text-base tracking-tight pub-ink">
-                  Nyeri Errands Connect
-                </span>
-              </div>
               <h1 className="text-[1.75rem] sm:text-[26px] font-bold pub-ink tracking-[-0.03em]">
                 {STRINGS.auth.registerTitle}
               </h1>
@@ -272,34 +243,36 @@ export const RegisterPage: React.FC = () => {
               </div>
             ) : (
               <>
-                {/* Role Toggle Switcher */}
-                <div className="pub-tabs p-1 rounded-xl grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setRole('customer')}
-                    className={`py-3 px-3 rounded-lg text-sm sm:text-base font-semibold flex items-center justify-center gap-2 transition-all min-h-[48px] ${role === 'customer'
-                      ? 'bg-[var(--pub-primary)] text-[var(--pub-primary-ink)] font-bold'
-                      : 'pub-ink-soft hover:text-[var(--pub-ink)]'
-                      }`}
-                  >
-                    <UserCheck className="w-4 h-4" />
-                    <span>Customer</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setRole('provider')}
-                    className={`py-3 px-3 rounded-lg text-sm sm:text-base font-semibold flex items-center justify-center gap-2 transition-all min-h-[48px] ${role === 'provider'
-                      ? 'bg-[var(--pub-primary)] text-[var(--pub-primary-ink)] font-bold'
-                      : 'pub-ink-soft hover:text-[var(--pub-ink)]'
-                      }`}
-                  >
-                    <Briefcase className="w-4 h-4" />
-                    <span>Provider</span>
-                  </button>
+                {/* Role cards */}
+                <div className="pub-role-grid" role="group" aria-label="I am joining as">
+                  {(
+                    [
+                      { id: 'customer', name: 'Customer', hint: 'I need errands done', Icon: UserCheck },
+                      { id: 'provider', name: 'Provider', hint: 'I want to earn doing errands', Icon: Briefcase },
+                    ] as const
+                  ).map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      aria-label={r.name}
+                      aria-pressed={role === r.id}
+                      onClick={() => setRole(r.id)}
+                      className={`pub-role-card${role === r.id ? ' is-on' : ''}`}
+                    >
+                      <span className="pub-role-ico" aria-hidden="true">
+                        <r.Icon className="w-5 h-5" />
+                      </span>
+                      <span className="pub-role-copy" aria-hidden="true">
+                        <b>{r.name}</b>
+                        <small>{r.hint}</small>
+                      </span>
+                      <span className="pub-role-tick" aria-hidden="true">
+                        <Check className="w-3.5 h-3.5" />
+                      </span>
+                    </button>
+                  ))}
                 </div>
 
-                {/* Dual Role Notice */}
                 <div className="pub-pill p-3.5 rounded-xl text-sm leading-relaxed">
                   {STRINGS.auth.roleNotice}
                 </div>
@@ -314,7 +287,7 @@ export const RegisterPage: React.FC = () => {
                   </div>
                 )}
 
-                <form onSubmit={handleSubmit} className="space-y-5">
+                <form onSubmit={handleSubmit} className="pub-auth-card space-y-5">
                   <FormField id="name" label={STRINGS.auth.nameLabel} error={errors.name} required>
                     <input
                       id="name"
@@ -378,6 +351,17 @@ export const RegisterPage: React.FC = () => {
                     />
                   </FormField>
 
+                  {password && (
+                    <div className="pub-strength -mt-2" aria-live="polite">
+                      <span className="pub-strength-bar" aria-hidden="true">
+                        {[1, 2, 3, 4].map((i) => (
+                          <i key={i} className={i <= strength.score ? `is-on s${strength.score}` : ''} />
+                        ))}
+                      </span>
+                      <span className="pub-strength-text">Strength: {strength.label}</span>
+                    </div>
+                  )}
+
                   <FormField
                     id="confirmPassword"
                     label={STRINGS.auth.confirmPasswordLabel}
@@ -396,6 +380,12 @@ export const RegisterPage: React.FC = () => {
                     />
                   </FormField>
 
+                  {confirmPassword && password === confirmPassword && !errors.confirmPassword && (
+                    <p className="pub-match -mt-2">
+                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Passwords match
+                    </p>
+                  )}
+
                   <button
                     type="submit"
                     disabled={isSubmitting}
@@ -407,12 +397,13 @@ export const RegisterPage: React.FC = () => {
               </>
             )}
 
-            <div className="text-center pt-2">
-              <span className="text-sm pub-ink-soft">
+
+            <div className="pub-auth-switch">
+              <span>
                 {STRINGS.auth.alreadyRegistered}{' '}
                 <Link
                   to="/login"
-                  className="font-semibold pub-accent hover:underline"
+                  className="pub-auth-switch-link"
                 >
                   {STRINGS.nav.login}
                 </Link>
@@ -420,6 +411,7 @@ export const RegisterPage: React.FC = () => {
             </div>
           </div>
         </main>
+        </div>
       </div>
     </div>
   );

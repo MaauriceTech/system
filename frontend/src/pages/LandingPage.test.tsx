@@ -107,7 +107,7 @@ describe('Public Pages Suite & LandingPage (T-2.2)', () => {
     );
     expect(screen.getByText('Errands we help with')).toBeInTheDocument();
     const shoppingLink = screen.getByRole('link', { name: 'Shopping' });
-    const pricingLink = screen.getByRole('link', { name: 'Pricing' });
+    const pricingLink = screen.getByRole('link', { name: 'Queueing' });
     expect(shoppingLink).toHaveAttribute('aria-current', 'location');
     expect(pricingLink).not.toHaveAttribute('aria-current');
     fireEvent.click(pricingLink);
@@ -142,7 +142,8 @@ describe('Public Pages Suite & LandingPage (T-2.2)', () => {
       </BrowserRouter>,
     );
     expect(screen.getByText('Everything you need to know')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Privacy & Safety/i }));
+    expect(screen.queryByRole('button', { name: /Privacy & Safety/i })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { expanded: false }).length).toBeGreaterThanOrEqual(6);
     expect(screen.getByText(/Who can read my messages and see my name\?/i)).toBeInTheDocument();
   });
 });

@@ -47,13 +47,9 @@ export const ForgotPasswordPage: React.FC = () => {
 
   return (
     <AuthPageShell
-      asideTitle="Account recovery"
-      asideSubtitle="Regain access to your errands, chats, and ratings in moments."
-      asidePoints={[
-        'Reset link delivered straight to your email',
-        'Single-use recovery token for safety',
-        'Return straight to your active errands',
-      ]}
+      asideTitle="Locked out?"
+      asideSubtitle="We will get you back in."
+      asidePoints={['The link arrives by email', 'It works only once']}
       backTo="/login"
       backLabel={STRINGS.auth.backToLogin}
       title={STRINGS.auth.forgotTitle}

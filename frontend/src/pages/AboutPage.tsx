@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Banknote, Lock, MapPin, ShieldCheck, Smartphone, Users, Zap } from 'lucide-react';
 import { PublicHeader } from '../components/layout/PublicHeader';
 import { PublicSubHero } from '../components/public/PublicSubHero';
@@ -6,7 +6,7 @@ import { PublicClosingBand } from '../components/public/PublicClosingBand';
 import { PublicFooter } from '../components/public/PublicFooter';
 import { Accordion } from '../components/common/Accordion';
 import { useScrollReveals } from '../components/public/publicTheme';
-import { ALL_FAQS, FaqCategory, NYERI_ZONE_DETAILS } from '../data/publicContent';
+import { ALL_FAQS, NYERI_ZONE_DETAILS } from '../data/publicContent';
 
 const PILLARS = [
   {
@@ -49,20 +49,8 @@ const GOVERNANCE = [
   },
 ] as const;
 
-const FAQ_FILTER_OPTIONS: readonly { key: 'all' | FaqCategory; label: string }[] = [
-  { key: 'all', label: 'All Questions (12)' },
-  { key: 'customers', label: 'Ordering & Errands' },
-  { key: 'payments', label: 'Money & Fees' },
-  { key: 'providers', label: 'Providers & Express' },
-  { key: 'safety', label: 'Privacy & Safety' },
-];
-
 export const AboutPage: React.FC = () => {
-  const [faqCategory, setFaqCategory] = useState<'all' | FaqCategory>('all');
   useScrollReveals();
-
-  const filteredFaqs =
-    faqCategory === 'all' ? ALL_FAQS : ALL_FAQS.filter((item) => item.category === faqCategory);
 
   return (
     <div className="pub-page font-sans">
@@ -150,73 +138,6 @@ export const AboutPage: React.FC = () => {
         </div>
       </section>
 
-      {/* 4. Honest Platform Economics Breakdown */}
-      <section className="py-16 sm:py-20 lg:py-24">
-        <div className="max-w-7xl 2xl:max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10">
-          <div data-reveal="" className="text-center max-w-[600px] mx-auto">
-            <span className="pub-eyebrow mb-3">Transparent pricing model</span>
-            <h2 className="text-[1.8rem] sm:text-4xl lg:text-[2.3rem] font-bold tracking-[-0.03em] mb-3 pub-ink">
-              How money actually moves
-            </h2>
-            <p className="text-base pub-ink-soft leading-relaxed">
-              When a customer books a standard shopping or delivery errand (for example at KES 350),
-              here is the exact financial split.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-9">
-            <div
-              data-reveal=""
-              style={{ '--reveal-delay': '0ms' } as React.CSSProperties}
-              className="pub-card rounded-2xl p-6 sm:p-7"
-            >
-              <div className="text-3xl font-bold tracking-[-0.03em] pub-ink mb-2">
-                KES 0
-              </div>
-              <h3 className="text-[17px] font-bold pub-ink mb-2">
-                Customer platform fee
-              </h3>
-              <p className="text-[15px] pub-ink-soft leading-relaxed">
-                You see KES 350 upfront and pay the provider KES 350 directly upon completion (plus
-                actual stall receipts if shopping). Zero booking surcharge.
-              </p>
-            </div>
-
-            <div
-              data-reveal=""
-              style={{ '--reveal-delay': '75ms' } as React.CSSProperties}
-              className="pub-card-featured rounded-2xl p-6 sm:p-7"
-            >
-              <div className="text-3xl font-bold tracking-[-0.03em] pub-accent mb-2">
-                KES 315
-              </div>
-              <h3 className="text-[17px] font-bold pub-ink mb-2">Provider keeps 90%</h3>
-              <p className="text-[15px] pub-ink-soft leading-relaxed">
-                On a KES 350 errand, KES 315 is pure net income retained immediately by the rider or
-                runner when paid by the customer.
-              </p>
-            </div>
-
-            <div
-              data-reveal=""
-              style={{ '--reveal-delay': '150ms' } as React.CSSProperties}
-              className="pub-card rounded-2xl p-6 sm:p-7 sm:col-span-2 lg:col-span-1"
-            >
-              <div className="text-3xl font-bold tracking-[-0.03em] pub-ink mb-2">
-                KES 35
-              </div>
-              <h3 className="text-[17px] font-bold pub-ink mb-2">
-                10% platform commission
-              </h3>
-              <p className="text-[15px] pub-ink-soft leading-relaxed">
-                Added to the provider&apos;s ledger only when confirmed, and paid later via 1-tap
-                Safaricom M-Pesa STK Push. Accounts pause new jobs only at ≥ KES 500 owed.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* 5. Nyeri Service Coverage Directory */}
       <section className="pub-section--tinted py-16 sm:py-20 lg:py-24">
         <div className="max-w-7xl 2xl:max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10">
@@ -283,7 +204,7 @@ export const AboutPage: React.FC = () => {
         </div>
       </section>
 
-      {/* 7. Filterable Complete 12-Question FAQ Hub */}
+      {/* 7. Top 6 questions */}
       <section id="faq" className="pub-section--tinted py-16 sm:py-20 lg:py-24 scroll-mt-20">
         <div className="max-w-7xl 2xl:max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10">
           <div data-reveal="" className="text-center max-w-[600px] mx-auto mb-8">
@@ -292,31 +213,12 @@ export const AboutPage: React.FC = () => {
               Everything you need to know
             </h2>
             <p className="text-base pub-ink-soft leading-relaxed">
-              Filter questions by topic to quickly inspect how payments, Express rules, safety, and
-              accounts work.
+              The six things people ask most.
             </p>
           </div>
 
-          <div
-            role="group"
-            aria-label="Filter FAQs by category"
-            className="flex flex-wrap justify-center gap-2.5 mb-8"
-          >
-            {FAQ_FILTER_OPTIONS.map((opt) => (
-              <button
-                key={opt.key}
-                type="button"
-                aria-pressed={faqCategory === opt.key}
-                onClick={() => setFaqCategory(opt.key)}
-                className="pub-filter-pill px-4 py-2.5 rounded-full text-sm font-semibold min-h-[44px]"
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          <div key={faqCategory} className="pub-swap-in max-w-4xl mx-auto">
-            <Accordion items={[...filteredFaqs]} />
+          <div className="max-w-4xl mx-auto">
+            <Accordion items={[...ALL_FAQS]} />
           </div>
         </div>
       </section>

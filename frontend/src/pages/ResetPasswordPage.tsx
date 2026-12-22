@@ -109,12 +109,8 @@ export const ResetPasswordPage: React.FC = () => {
   return (
     <AuthPageShell
       asideTitle="Choose a new password"
-      asideSubtitle="Keep your account secure before heading back to your errands."
-      asidePoints={[
-        'Minimum 8 characters required',
-        'Previous reset link expires once used',
-        'Sign in immediately afterwards',
-      ]}
+      asideSubtitle="Then sign in as usual."
+      asidePoints={['At least 8 characters', 'The link works only once']}
       backTo="/login"
       backLabel={STRINGS.auth.backToLogin}
       title={STRINGS.auth.resetTitle}

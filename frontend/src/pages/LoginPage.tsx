@@ -4,10 +4,8 @@ import { mockApi } from '../services/mockApi';
 import { STRINGS } from '../data/strings';
 import { FormField } from '../components/common/FormField';
 import { PasswordInput } from '../components/common/PasswordInput';
-import { BrandLogo } from '../components/common/BrandLogo';
-import { ImageSlot } from '../components/common/ImageSlot';
 import { PublicHeader } from '../components/layout/PublicHeader';
-import { AlertCircle, ArrowLeft, Check, CheckCircle2, RefreshCw } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, Lock, RefreshCw } from 'lucide-react';
 import { useAppStore } from '../store';
 import { safeNextPath } from '../utils/safeNextPath';
 import { idCheckOf, isIdLocked, providerHomePath } from '../app/providerAccess';
@@ -179,51 +177,9 @@ export const LoginPage: React.FC = () => {
     <div className="pub-page font-sans">
       <PublicHeader />
 
-      <div className="min-h-screen pt-16 sm:pt-[70px] grid grid-cols-1 md:grid-cols-[0.88fr_1.12fr] lg:grid-cols-2">
-        {/* Left Atmospheric Visual Side */}
-        <aside className="hidden md:flex relative bg-black text-white p-8 lg:p-14 flex-col justify-end overflow-hidden border-r border-[var(--pub-line-soft)]">
-          <div className="absolute inset-0">
-            <ImageSlot
-              slot="auth_panel"
-              className="w-full h-full object-cover object-[center_25%]"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/62 to-black/30" />
-          </div>
-          <div className="relative z-10 max-w-md space-y-4">
-            <h2
-              className="pub-hero-enter text-3xl sm:text-[2.15rem] font-bold tracking-[-0.03em] leading-tight text-white"
-              style={{ '--d': '40ms' } as React.CSSProperties}
-            >
-              Welcome back
-            </h2>
-            <p
-              className="pub-hero-enter text-[15px] text-gray-100 font-medium leading-relaxed"
-              style={{ '--d': '110ms' } as React.CSSProperties}
-            >
-              Pick up where you left off: your errands, chats and ratings are waiting.
-            </p>
-            <ul
-              className="pub-hero-enter space-y-2.5 text-sm font-bold pt-1"
-              style={{ '--d': '180ms' } as React.CSSProperties}
-            >
-              <li className="flex items-center gap-2 text-white">
-                <Check className="w-4 h-4 shrink-0 pub-accent" />
-                <span>Fee shown upfront</span>
-              </li>
-              <li className="flex items-center gap-2 text-white">
-                <Check className="w-4 h-4 shrink-0 pub-accent" />
-                <span>Private chat on every errand</span>
-              </li>
-              <li className="flex items-center gap-2 text-white">
-                <Check className="w-4 h-4 shrink-0 pub-accent" />
-                <span>Trusted, rated providers</span>
-              </li>
-            </ul>
-          </div>
-        </aside>
-
-        {/* Right Themed Form Panel */}
-        <main className="pub-auth-panel flex items-center justify-center px-5 sm:px-6 lg:px-12 py-10">
+      <div className="pub-slide-stage">
+        <div className="pub-slide is-login">
+          <main className="pub-slide-form pub-auth-panel">
           <div
             className="pub-hero-enter max-w-[440px] w-full space-y-6"
             style={{ '--d': '60ms' } as React.CSSProperties}
@@ -237,12 +193,6 @@ export const LoginPage: React.FC = () => {
             </Link>
 
             <div>
-              <div className="inline-flex items-center gap-2.5 mb-4">
-                <BrandLogo className="w-7 h-7 shrink-0" />
-                <span className="font-bold text-base tracking-tight pub-ink">
-                  Nyeri Errands Connect
-                </span>
-              </div>
               <h1 className="text-[1.75rem] sm:text-[28px] font-bold pub-ink tracking-[-0.03em]">
                 {STRINGS.auth.loginTitle}
               </h1>
@@ -293,7 +243,7 @@ export const LoginPage: React.FC = () => {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-5">
+            <form onSubmit={handleSubmit} className="pub-auth-card space-y-5">
               <FormField id="login-email" label={STRINGS.auth.emailLabel} required>
                 <input
                   id="login-email"
@@ -338,16 +288,24 @@ export const LoginPage: React.FC = () => {
                 disabled={isSubmitting}
                 className="w-full mt-2 pub-btn-primary text-base disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {isSubmitting ? STRINGS.common.loading : STRINGS.auth.loginButton}
+                {isSubmitting ? (
+                  STRINGS.common.loading
+                ) : (
+                  <>
+                    <Lock className="w-4 h-4" aria-hidden="true" />
+                    {STRINGS.auth.loginButton}
+                  </>
+                )}
               </button>
             </form>
 
-            <div className="text-center pt-2">
-              <span className="text-sm pub-ink-soft">
+
+            <div className="pub-auth-switch">
+              <span>
                 {STRINGS.auth.needAccount}{' '}
                 <Link
                   to="/register"
-                  className="font-semibold pub-accent hover:underline"
+                  className="pub-auth-switch-link"
                 >
                   {STRINGS.nav.register}
                 </Link>
@@ -355,6 +313,14 @@ export const LoginPage: React.FC = () => {
             </div>
           </div>
         </main>
+          <aside className="pub-slide-panel">
+            <div className="pub-slide-panel-in">
+              <h2>New here?</h2>
+              <p>Join free and get errands done by people you trust.</p>
+              <Link to="/register" className="pub-slide-ghost">Sign up</Link>
+            </div>
+          </aside>
+        </div>
       </div>
     </div>
   );
