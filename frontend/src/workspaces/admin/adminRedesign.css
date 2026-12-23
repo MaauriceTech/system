@@ -694,3 +694,152 @@ html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip { grid-template-c
   .nec-admin.ard .ar-ex-table .ar-ex-two b, .nec-admin.ard .ar-ex-table .ar-ex-two small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .nec-admin.ard .ar-ex-table .ar-ex-st { gap: 8px; }
 }
+
+/* =====================================================================================
+   #92 Provider profile panel (5356 ProviderPanel + wide Drawer), portalled into the admin root.
+   Same sizes, spacing and motion as 5356; colours mapped to theme variables.
+   ===================================================================================== */
+.nec-admin.ard .ar-pp-drawer { --ar-pp-box: color-mix(in srgb, var(--ink) 5%, var(--surface)); }
+.nec-admin.ard .ar-pp-scrim { position: fixed; inset: 0; background: color-mix(in srgb, #000 30%, transparent); z-index: 110; }
+.nec-admin.ard .ar-pp-drawer {
+  position: fixed; top: 12px; right: 12px; bottom: 12px; width: min(640px, calc(100vw - 24px)); z-index: 111;
+  display: flex; flex-direction: column; overflow: hidden; border-radius: 22px;
+  background: var(--surface-raised, var(--surface)); color: var(--ink-soft); border: 1px solid var(--line);
+  box-shadow: var(--shadow-float), 0 30px 70px -20px color-mix(in srgb, #000 30%, transparent);
+  font-family: var(--font-body); text-align: left;
+}
+.nec-admin.ard .ar-pp-dh { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 22px 24px 16px; border-bottom: 1px solid var(--line); }
+.nec-admin.ard .ar-pp-dh-t { min-width: 0; }
+.nec-admin.ard .ar-pp-dh-r { display: flex; align-items: center; gap: 8px; flex: none; }
+.nec-admin.ard .ar-pp-x { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; border: 0; cursor: pointer; background: var(--ar-pp-box); color: var(--ink); transition: background 0.2s; }
+.nec-admin.ard .ar-pp-x:hover { background: var(--ar-soft-2); }
+.nec-admin.ard .ar-pp-x svg, .nec-admin.ard .ar-pp-drawer svg { display: inline-block; }
+.nec-admin.ard .ar-pp-db { flex: 1; overflow-y: auto; padding: 18px 24px 24px; overscroll-behavior: contain; }
+
+.nec-admin.ard .ar-pp-id { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.nec-admin.ard .ar-pp-av { position: relative; flex: none; padding: 3px; border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 35%, var(--surface)); }
+.nec-admin.ard .ar-pp-av.rs-warn { box-shadow: 0 0 0 2px color-mix(in srgb, var(--amber) 55%, var(--surface)); }
+.nec-admin.ard .ar-pp-av.rs-bad { box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 45%, var(--surface)); }
+.nec-admin.ard .ar-pp-av > .ar-av { display: inline-grid; place-items: center; font-size: 19px !important; }
+.nec-admin.ard .ar-pp-av-dot { position: absolute; right: 1px; bottom: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted-2); box-shadow: 0 0 0 3px var(--surface-raised, var(--surface)); }
+.nec-admin.ard .ar-pp-av-dot.on, .nec-admin.ard .ar-pp-dot.on { background: var(--ok); }
+.nec-admin.ard .ar-pp-av-dot.pause, .nec-admin.ard .ar-pp-dot.pause { background: var(--danger); }
+.nec-admin.ard .ar-pp-id-t { min-width: 0; display: flex; flex-direction: column; }
+.nec-admin.ard .ar-pp-id-t h2 { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 700; color: var(--ink); letter-spacing: -0.01em; line-height: 1.2; overflow-wrap: anywhere; }
+.nec-admin.ard .ar-pp-id-t p { margin: 2px 0 0; font-size: 13.5px; color: var(--muted); }
+.nec-admin.ard .ar-pp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.nec-admin.ard .ar-pp-chip { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px; border-radius: 99px; background: var(--ar-pp-box); color: var(--ink-soft); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.nec-admin.ard .ar-pp-chip.info { background: var(--ar-blue); color: var(--info); }
+.nec-admin.ard .ar-pp-chip.warn { background: var(--ar-yellow); color: var(--amber-ink, var(--amber)); }
+.nec-admin.ard .ar-pp-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted-2); }
+
+.nec-admin.ard .ar-pp-banner { display: flex; align-items: center; gap: 12px; padding: 13px 14px; border-radius: 14px; background: var(--ar-coral); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); color: var(--danger); margin-bottom: 16px; }
+.nec-admin.ard .ar-pp-banner > svg { flex: none; }
+.nec-admin.ard .ar-pp-banner > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.nec-admin.ard .ar-pp-banner b { font-size: 14px; font-weight: 700; }
+.nec-admin.ard .ar-pp-banner span { font-size: 13px; color: var(--ink-soft); line-height: 1.45; }
+.nec-admin.ard .ar-pp-banner-a { flex: none; display: inline-flex; align-items: center; gap: 2px; height: 32px; padding: 0 10px 0 12px; border-radius: 10px; cursor: pointer; background: var(--surface); border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent); font: inherit; font-size: 13px; font-weight: 600; color: var(--danger); }
+.nec-admin.ard .ar-pp-banner-a:hover { background: var(--ar-pp-box); }
+
+.nec-admin.ard .ar-pp-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
+.nec-admin.ard .ar-pp-stats > div { display: flex; flex-direction: column; gap: 2px; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); min-width: 0; }
+.nec-admin.ard .ar-pp-si { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; margin-bottom: 8px; }
+.nec-admin.ard .ar-pp-si.y { background: var(--ar-yellow); color: var(--amber-ink, var(--amber)); }
+.nec-admin.ard .ar-pp-si.t { background: var(--ar-teal); color: var(--ok); }
+.nec-admin.ard .ar-pp-si.b { background: var(--ar-blue); color: var(--info); }
+.nec-admin.ard .ar-pp-si.v { background: var(--ar-soft-2); color: var(--primary); }
+.nec-admin.ard .ar-pp-stats b { font-size: 20px; font-weight: 700; color: var(--ink); line-height: 1.15; white-space: nowrap; }
+.nec-admin.ard .ar-pp-stats b small { font-size: 13px; font-weight: 600; color: var(--muted); margin-left: 1px; }
+.nec-admin.ard .ar-pp-stats em { font-style: normal; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.nec-admin.ard .ar-pp-tabs { position: sticky; top: -1px; z-index: 2; display: flex; gap: 4px; padding: 4px; border-radius: 13px; background: var(--ar-pp-box); margin-bottom: 16px; box-shadow: 0 0 0 4px var(--surface-raised, var(--surface)); }
+.nec-admin.ard .ar-pp-tabs button { position: relative; flex: 1; height: 36px; border: 0; background: transparent; cursor: pointer; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; padding: 0 8px; }
+.nec-admin.ard .ar-pp-tabs button.on { color: var(--ink); }
+.nec-admin.ard .ar-pp-tabs button span:not(.ar-pp-tab-bg) { position: relative; z-index: 1; }
+.nec-admin.ard .ar-pp-tab-bg { position: absolute; inset: 0; border-radius: 10px; background: var(--surface); box-shadow: 0 1px 4px color-mix(in srgb, #000 14%, transparent); }
+
+.nec-admin.ard .ar-pp-sec + .ar-pp-sec { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
+.nec-admin.ard .ar-pp-sec h3 { font-family: var(--font-display); font-size: 15px; font-weight: 700; color: var(--ink); margin: 0 0 12px; }
+.nec-admin.ard .ar-pp-sec h3.ar-pp-sub { display: flex; align-items: baseline; gap: 8px; margin: 22px 0 6px; }
+.nec-admin.ard .ar-pp-sub small { font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.nec-admin.ard .ar-pp-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.nec-admin.ard .ar-pp-checks li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 13px; background: var(--ar-pp-box); }
+.nec-admin.ard .ar-pp-checks li > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.nec-admin.ard .ar-pp-checks b { font-size: 14px; font-weight: 600; color: var(--ink); }
+.nec-admin.ard .ar-pp-checks small { font-size: 12.5px; color: var(--muted); }
+.nec-admin.ard .ar-pp-ck { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--ink) 8%, var(--surface)); color: var(--muted); font-weight: 800; font-size: 13px; }
+.nec-admin.ard .ar-pp-ck.ok { background: var(--ar-teal); color: var(--ok); }
+.nec-admin.ard .ar-pp-ck.warn { background: var(--ar-yellow); color: var(--amber-ink, var(--amber)); }
+.nec-admin.ard .ar-pp-ck.bad { background: var(--ar-coral); color: var(--danger); }
+.nec-admin.ard .ar-pp-xp { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 10px; padding: 14px; border-radius: 13px; border: 1px dashed color-mix(in srgb, var(--amber) 55%, transparent); background: color-mix(in srgb, var(--amber) 9%, var(--surface)); }
+.nec-admin.ard .ar-pp-xp > span:first-child { display: flex; flex-direction: column; gap: 2px; flex: 1 1 240px; }
+.nec-admin.ard .ar-pp-xp b { font-size: 14px; font-weight: 600; color: var(--ink); }
+.nec-admin.ard .ar-pp-xp small { font-size: 12.5px; color: var(--muted); }
+.nec-admin.ard .ar-pp-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+/* The real strike record (Remove / Cleared after review), flattened to sit inside the panel. */
+.nec-admin.ard .ar-pp-strikes { margin-top: 10px; }
+.nec-admin.ard .ar-pp-strikes .card.strike-record { margin: 0; padding: 14px; border-radius: 13px; box-shadow: none; border: 1px solid var(--line); background: var(--surface); }
+.nec-admin.ard .ar-pp-strikes .card-head h2 { font-size: 14px; }
+.nec-admin.ard .ar-pp-kv { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.nec-admin.ard .ar-pp-kv div { display: flex; flex-direction: column; gap: 2px; padding: 11px 14px; border-radius: 12px; background: var(--ar-pp-box); min-width: 0; }
+.nec-admin.ard .ar-pp-kv span { font-size: 12px; font-weight: 600; color: var(--muted); }
+.nec-admin.ard .ar-pp-kv b { font-size: 14px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.nec-admin.ard .ar-pp-owed { padding: 16px 18px; border-radius: 16px; background: linear-gradient(135deg, color-mix(in srgb, var(--ok) 8%, var(--surface)), var(--surface)); border: 1px solid color-mix(in srgb, var(--ok) 30%, transparent); margin-bottom: 10px; }
+.nec-admin.ard .ar-pp-owed.warn { background: linear-gradient(135deg, color-mix(in srgb, var(--amber) 11%, var(--surface)), var(--surface)); border-color: color-mix(in srgb, var(--amber) 50%, transparent); }
+.nec-admin.ard .ar-pp-owed.bad { background: linear-gradient(135deg, color-mix(in srgb, var(--danger) 9%, var(--surface)), var(--surface)); border-color: color-mix(in srgb, var(--danger) 35%, transparent); }
+.nec-admin.ard .ar-pp-owed-top { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.nec-admin.ard .ar-pp-owed-top em { font-style: normal; }
+.nec-admin.ard .ar-pp-owed > b { display: block; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); margin: 4px 0 12px; }
+.nec-admin.ard .ar-pp-owed.bad > b { color: var(--danger); }
+.nec-admin.ard .ar-pp-meter { position: relative; height: 10px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 9%, var(--surface)); }
+.nec-admin.ard .ar-pp-meter i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--ok); }
+.nec-admin.ard .ar-pp-owed.warn .ar-pp-meter i { background: var(--amber); }
+.nec-admin.ard .ar-pp-owed.bad .ar-pp-meter i { background: var(--danger); }
+.nec-admin.ard .ar-pp-mark { position: absolute; top: -4px; bottom: -4px; width: 2px; border-radius: 2px; background: var(--muted); opacity: 0.55; }
+.nec-admin.ard .ar-pp-owed-foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+.nec-admin.ard .ar-pp-owed.bad .ar-pp-owed-foot span:first-child { color: var(--danger); font-weight: 600; }
+
+.nec-admin.ard .ar-pp-pay { list-style: none; margin: 0; padding: 0; }
+.nec-admin.ard .ar-pp-pay li { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-top: 1px solid var(--line); }
+.nec-admin.ard .ar-pp-pay li:first-child { border-top: 0; }
+.nec-admin.ard .ar-pp-pay .m { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.nec-admin.ard .ar-pp-pay b { font-size: 14px; font-weight: 600; color: var(--ink); }
+.nec-admin.ard .ar-pp-pay small { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.nec-admin.ard .ar-pp-pay-ic { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; }
+.nec-admin.ard .ar-pp-pay-ic.ok { background: var(--ar-teal); color: var(--ok); }
+.nec-admin.ard .ar-pp-pay-ic.bad { background: var(--ar-coral); color: var(--danger); }
+
+.nec-admin.ard .ar-pp-err { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.nec-admin.ard .ar-pp-err button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; border-radius: 13px; border: 1px solid var(--line); text-align: left; background: var(--surface); color: inherit; font: inherit; cursor: pointer; transition: background 0.2s, border-color 0.2s; }
+.nec-admin.ard .ar-pp-err button:hover { background: var(--ar-pp-box); border-color: var(--line-strong); }
+.nec-admin.ard .ar-pp-err .m { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.nec-admin.ard .ar-pp-err .m b { font-size: 14px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nec-admin.ard .ar-pp-err .m small { font-size: 12.5px; color: var(--muted); }
+.nec-admin.ard .ar-pp-err-r { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
+.nec-admin.ard .ar-pp-err-r b { font-size: 13.5px; font-weight: 700; color: var(--ink); }
+.nec-admin.ard .ar-pp-err-r .ar-es { align-items: flex-end; }
+.nec-admin.ard .ar-pp-go { color: var(--muted-2); flex: none; transition: transform 0.2s, color 0.2s; }
+.nec-admin.ard .ar-pp-err button:hover .ar-pp-go { color: var(--ink); transform: translateX(2px); }
+.nec-admin.ard .ar-pp-more { display: inline-flex; align-items: center; gap: 4px; margin-top: 12px; height: 34px; padding: 0 12px; border: 0; cursor: pointer; border-radius: 10px; background: var(--ar-soft); color: var(--primary); font: inherit; font-size: 13px; font-weight: 600; }
+.nec-admin.ard .ar-pp-more:hover { background: var(--ar-soft-2); }
+.nec-admin.ard .ar-pp-skel { display: flex; flex-direction: column; gap: 10px; }
+.nec-admin.ard .ar-pp-skel i { display: block; height: 72px; border-radius: 14px; background: var(--ar-pp-box); animation: ar-pulse 1.6s ease-in-out infinite; }
+
+/* Phones and small tablets: the panel takes the whole screen width, stats go 2 × 2. */
+@media (max-width: 720px) {
+  .nec-admin.ard .ar-pp-drawer { top: 0; right: 0; bottom: 0; width: 100vw; border-radius: 0; border: 0; }
+  .nec-admin.ard .ar-pp-dh { flex-wrap: wrap; padding: 16px 16px 14px; }
+  .nec-admin.ard .ar-pp-dh-t { flex: 1 1 100%; order: 2; }
+  .nec-admin.ard .ar-pp-dh-r { order: 1; width: 100%; justify-content: space-between; }
+  .nec-admin.ard .ar-pp-db { padding: 14px 16px 24px; }
+  .nec-admin.ard .ar-pp-stats { grid-template-columns: 1fr 1fr; }
+  .nec-admin.ard .ar-pp-tabs { overflow-x: auto; scrollbar-width: none; }
+  .nec-admin.ard .ar-pp-tabs button { flex: 1 0 auto; font-size: 12.5px; }
+  .nec-admin.ard .ar-pp-kv { grid-template-columns: 1fr; }
+  .nec-admin.ard .ar-pp-banner { flex-wrap: wrap; }
+}
+@media (max-width: 380px) {
+  .nec-admin.ard .ar-pp-err button { flex-wrap: wrap; }
+  .nec-admin.ard .ar-pp-err-r { flex-direction: row; align-items: center; }
+}

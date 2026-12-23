@@ -75,13 +75,13 @@ import './idCheckLock.css';
 import { AdminVerification } from './AdminVerification';
 import { AdminErrandPage, AdminErrandsList as ErrandsListPage } from './admin/AdminErrandsPages';
 import { AdminCustomersPage, AdminRunnersPage } from './admin/AdminPeoplePages';
+import { AdminProviderPanel } from './admin/AdminProviderPanel';
 import { AdminBell, ArHead, Avatar, BellItem, Card, Chips, ErrandState, Tag, Tile, kes, useReadAlerts, EASE as AR_EASE } from './admin/adminUi';
 import { motion } from 'framer-motion';
 import {
   Activity, AlertTriangle, CheckCircle2, BarChart3, Banknote, ChevronRight, Clock, House, IdCard, List, MessageSquare, ShieldAlert,
   ShoppingBag, User as UserIcon, UserRound, Users as UsersIcon, Zap, type LucideIcon,
 } from 'lucide-react';
-import { AdminStrikeCard } from './StrikePanels';
 import { strikeDay } from './strikeDates';
 import { CountUp } from '../components/common/CountUp';
 import {
@@ -164,34 +164,6 @@ const StatusChipEl: React.FC<{ status: string }> = ({ status }) => {
   );
 };
 
-const LevelChipEl: React.FC<{ isBlocked: boolean; owedKes: number }> = ({
-  isBlocked,
-  owedKes,
-}) => {
-  if (isBlocked || owedKes >= COMMISSION_BLOCK_LIMIT_KES) {
-    return (
-      <span className="chip c-danger">
-        <Icon name="alert" />
-        Blocked
-      </span>
-    );
-  }
-  if (owedKes >= COMMISSION_WARN_KES) {
-    return (
-      <span className="chip c-warn">
-        <Icon name="alert" />
-        Near limit
-      </span>
-    );
-  }
-  return (
-    <span className="chip c-ok">
-      <Icon name="check" />
-      OK
-    </span>
-  );
-};
-
 export const AdminWorkspace: React.FC = () => {
   const location = useLocation();
   const params = useParams<{ id?: string }>();
@@ -238,7 +210,13 @@ export const AdminWorkspace: React.FC = () => {
     return { route: 'overview', key: '' };
   }, [location.pathname, params.id]);
 
+  /* The provider profile is a panel over the Runners list, so opening or closing it keeps the list where it was. */
+  const prevRouteRef = React.useRef(routeInfo.route);
   useEffect(() => {
+    const prev = prevRouteRef.current;
+    prevRouteRef.current = routeInfo.route;
+    const runnersPair = (r: AdminRoute) => r === 'providers' || r === 'provider';
+    if (runnersPair(prev) && runnersPair(routeInfo.route)) return;
     window.scrollTo(0, 0);
   }, [routeInfo.route, routeInfo.key]);
 
@@ -1189,11 +1167,51 @@ export const AdminWorkspace: React.FC = () => {
     errand: 'Errand detail',
     providers: 'Runners',
     customers: 'Customers',
-    provider: 'Provider profile',
+    provider: 'Runners',
     verification: verifyTab === 'express' ? 'Express requests' : 'ID checks',
     finance: 'Finance',
     support: 'Support',
     thread: 'Support thread',
+  };
+
+  /* One runner for the profile panel: from the loaded lists, or fetched on its own (deep link). */
+  const findProvider = (id: string): AdminProviderRow | null => {
+    const cached = providerRows.find((x) => x.id === id) || allRunnerRows.find((x) => x.id === id);
+    if (cached) return cached;
+    if (!adminProviderDetail || adminProviderDetail.user.id !== id) return null;
+    const { user: pu, profile: pf } = adminProviderDetail;
+    const isBlocked = Boolean(pf.commissionBlocked) || pf.commissionOwed >= COMMISSION_BLOCK_LIMIT_KES;
+    const provPays = payments
+      .filter((pm) => pm.providerId === pu.id && pm.status === 'success')
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    return {
+      id: pu.id,
+      name: pu.name,
+      email: pu.email,
+      phone: pu.phone || '',
+      userStatus: pu.status,
+      joined: formatMonthYear(pu.createdAt),
+      service: pf.serviceType,
+      area: pf.area,
+      price: pf.price,
+      expressFee: pf.expressFee,
+      avatarUrl: pf.avatarUrl ?? null,
+      rating: pf.rating,
+      ratingCount: pf.ratingCount,
+      completed: pf.completedCount,
+      online: pu.status === 'active' && !isBlocked && !pf.strikePaused && Boolean(pf.isAvailable),
+      verified: Boolean(pf.adminVerified),
+      verificationPending: Boolean(pf.verificationRequested),
+      verificationSubmittedAt: pf.verificationRequestedAt,
+      expressEligible: pu.status === 'active' && Boolean(pf.expressEligible),
+      owedKes: pf.commissionOwed,
+      isBlocked,
+      strikePaused: Boolean(pf.strikePaused),
+      hasListing: true,
+      idCheck: pu.idCheck,
+      lastPaymentAt: provPays[0]?.createdAt || null,
+      lastPaymentKes: provPays[0]?.amount || 0,
+    };
   };
 
   const renderMain = () => {
@@ -1605,6 +1623,8 @@ export const AdminWorkspace: React.FC = () => {
     if (routeInfo.route === 'errands') {
       return (
         <ErrandsListPage
+          key={location.search}
+          initialQuery={new URLSearchParams(location.search).get('q') || ''}
           errands={errands}
           customerName={getCustomerName}
           providerName={getProviderName}
@@ -1799,7 +1819,7 @@ export const AdminWorkspace: React.FC = () => {
     }
 
     /* ==================== 4. PROVIDERS & USERS ==================== */
-    if (routeInfo.route === 'providers' || routeInfo.route === 'customers') {
+    if (routeInfo.route === 'providers' || routeInfo.route === 'provider' || routeInfo.route === 'customers') {
       const runnersCount = allRunnerRows.length;
       const customers = users.filter((u) => u.role === 'customer');
       if (routeInfo.route === 'customers') {
@@ -1820,13 +1840,21 @@ export const AdminWorkspace: React.FC = () => {
           />
         );
       }
+      /* Provider profile (5356 design): a panel that slides in over this list on /admin/providers/:id. */
+      const panelOpen = routeInfo.route === 'provider' && Boolean(routeInfo.key);
+      const panelProvider = panelOpen ? findProvider(routeInfo.key) : null;
+      const closePanel = () => {
+        if ((location.state as { fromRunners?: boolean } | null)?.fromRunners) navigate(-1);
+        else navigate('/admin/users');
+      };
       return (
+        <>
         <AdminRunnersPage
           rows={allRunnerRows}
           customersCount={customers.length}
           warnKes={COMMISSION_WARN_KES}
           blockKes={COMMISSION_BLOCK_LIMIT_KES}
-          onOpen={(id) => navigate(`/admin/providers/${id}`)}
+          onOpen={(id) => navigate(`/admin/providers/${id}`, { state: { fromRunners: true } })}
           onExport={(rows) => {
             const csv = [
               'Name,Service,Area,ID check,Status,Rating,Owed KES,Completed',
@@ -1839,355 +1867,28 @@ export const AdminWorkspace: React.FC = () => {
             downloadTextFile('nyeri-providers.csv', csv, 'text/csv;charset=utf-8');
           }}
         />
-      );
-    }
-
-    /* ==================== 5. PROVIDER DETAIL ==================== */
-    if (routeInfo.route === 'provider') {
-      const cachedProvider =
-        providerRows.find((x) => x.id === routeInfo.key) ||
-        allRunnerRows.find((x) => x.id === routeInfo.key);
-      if (adminProviderLoading && !cachedProvider && !adminProviderDetail) {
-        return (
-          <section className="card" style={{ marginTop: 24 }}>
-            <div className="skel" style={{ height: 220 }} />
-          </section>
-        );
-      }
-      const p: AdminProviderRow | undefined =
-        cachedProvider ||
-        (adminProviderDetail
-          ? (() => {
-            const { user: pu, profile: pf } = adminProviderDetail;
-            const isBlocked =
-              Boolean(pf.commissionBlocked) || pf.commissionOwed >= COMMISSION_BLOCK_LIMIT_KES;
-            const provPays = payments
-              .filter((pm) => pm.providerId === pu.id && pm.status === 'success')
-              .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-            return {
-              id: pu.id,
-              name: pu.name,
-              email: pu.email,
-              phone: pu.phone || '',
-              userStatus: pu.status,
-              joined: formatMonthYear(pu.createdAt),
-              service: pf.serviceType,
-              area: pf.area,
-              price: pf.price,
-              expressFee: pf.expressFee,
-              avatarUrl: pf.avatarUrl ?? null,
-              rating: pf.rating,
-              ratingCount: pf.ratingCount,
-              completed: pf.completedCount,
-              online: pu.status === 'active' && !isBlocked && !pf.strikePaused && Boolean(pf.isAvailable),
-              verified: Boolean(pf.adminVerified),
-              verificationPending: Boolean(pf.verificationRequested),
-              verificationSubmittedAt: pf.verificationRequestedAt,
-              expressEligible: pu.status === 'active' && Boolean(pf.expressEligible),
-              owedKes: pf.commissionOwed,
-              isBlocked,
-              strikePaused: Boolean(pf.strikePaused),
-              hasListing: true,
-              idCheck: pu.idCheck,
-              lastPaymentAt: provPays[0]?.createdAt || null,
-              lastPaymentKes: provPays[0]?.amount || 0,
-            };
-          })()
-          : undefined);
-      if (!p) {
-        return (
-          <div className="page-head">
-            <div>
-              <div className="eyebrow">Provider</div>
-              <h1 className="page-title">Provider not found</h1>
-              <p className="masthead-sub">This provider could not be found.</p>
-            </div>
-            <button type="button" className="btn" onClick={() => navigate('/admin/users')}>
-              Back to runners
-            </button>
-          </div>
-        );
-      }
-
-      const provErrands = errands
-        .filter((e) => e.providerId === p.id)
-        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
-        .slice(0, 6);
-      const provPayments = payments.filter((pm) => pm.providerId === p.id);
-
-      return (
-        <>
-          <div className="page-head">
-            <div>
-              <div className="eyebrow">Provider profile</div>
-              <h1 className="page-title" tabIndex={-1} id="page-h">
-                {p.name}
-              </h1>
-              <p className="masthead-sub">
-                {p.hasListing ? `${p.service} · ${p.area}` : 'No listing yet'} · joined {p.joined}
-              </p>
-            </div>
-            <button type="button" className="btn" onClick={() => navigate('/admin/users')}>
-              Back to runners
-            </button>
-          </div>
-
-          <div className="stack">
-            <section className="card" aria-labelledby="h-profile">
-              <div className="provider-head">
-                <span className="avatar" aria-hidden="true" style={{ overflow: 'hidden' }}>
-                  <AvatarContent name={p.name} avatarUrl={p.avatarUrl} />
-                </span>
-                <div className="provider-head-copy">
-                  <h2>{p.name}</h2>
-                  <p>
-                    {p.hasListing ? `${p.service} · ${p.area}` : 'No listing yet'} · {p.email}
-                  </p>
-                  <div className="job-tags">
-                    {p.verified ? (
-                      <span className="chip c-ok">
-                        <Icon name="shield" />
-                        Admin approved
-                      </span>
-                    ) : p.verificationPending ? (
-                      <span className="chip c-warn">
-                        <Icon name="clock" />
-                        Review pending
-                      </span>
-                    ) : p.expressEligible ? (
-                      <span className="chip c-express">
-                        <Icon name="bolt" />
-                        Express merit
-                      </span>
-                    ) : (
-                      <span className="chip c-muted">
-                        <Icon name="shield" />
-                        Standard tier
-                      </span>
-                    )}
-                    {p.userStatus === 'suspended' ? (
-                      <span className="chip c-danger">
-                        <Icon name="x" />
-                        Account suspended
-                      </span>
-                    ) : p.online ? (
-                      <span className="chip c-ok">
-                        <Icon name="check" />
-                        Online
-                      </span>
-                    ) : (
-                      <span className="chip c-muted">
-                        <Icon name="clock" />
-                        Offline
-                      </span>
-                    )}
-                    <LevelChipEl isBlocked={p.isBlocked} owedKes={p.owedKes} />
-                  </div>
-                </div>
-                <div className="detail-actions" style={{ margin: 0, border: 0, padding: 0 }}>
-                  <button
-                    type="button"
-                    className={`btn ${p.userStatus === 'active' ? 'btn-ghost-danger' : 'btn-primary'}`}
-                    disabled={busyKey === `usr-${p.id}`}
-                    onClick={() => handleToggleUserStatus(p.id, p.name, p.userStatus)}
-                  >
-                    {p.userStatus === 'active' ? 'Suspend account' : 'Reactivate account'}
-                  </button>
-                </div>
-              </div>
-
-              <dl className="stat-grid">
-                <div>
-                  <dt>Rating</dt>
-                  <dd>{p.ratingCount ? `${p.rating.toFixed(1)} / 5` : 'No ratings'}</dd>
-                </div>
-                <div>
-                  <dt>Errands done</dt>
-                  <dd>{p.completed}</dd>
-                </div>
-                <div>
-                  <dt>Standard fee</dt>
-                  <dd>{p.hasListing ? fmt.kes(p.price) : '-'}</dd>
-                </div>
-                <div>
-                  <dt>Express eligible</dt>
-                  <dd>{p.expressEligible ? 'Yes' : 'No'}</dd>
-                </div>
-              </dl>
-            </section>
-
-            <section className="card" aria-labelledby="h-compliance">
-              <div className="card-head">
-                <div>
-                  <h2 id="h-compliance">Verification &amp; compliance</h2>
-                  <p className="sub">Express dispatch approval and compliance</p>
-                </div>
-                {p.verified ? (
-                  <span className="chip c-ok">
-                    <Icon name="shield" />
-                    Admin approved
-                  </span>
-                ) : p.verificationPending ? (
-                  <span className="chip c-warn">
-                    <Icon name="clock" />
-                    Awaiting review
-                  </span>
-                ) : (
-                  <span className="chip c-muted">
-                    <Icon name="alert" />
-                    Not requested
-                  </span>
-                )}
-              </div>
-              <dl className="detail-contact">
-                <div>
-                  <dt>Email</dt>
-                  <dd>{p.email || '-'}</dd>
-                </div>
-                <div>
-                  <dt>Express approval</dt>
-                  <dd>
-                    {p.verified
-                      ? 'Approved by admin'
-                      : p.verificationPending
-                        ? 'Awaiting review'
-                        : 'Not requested'}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Submitted</dt>
-                  <dd>
-                    {p.verificationSubmittedAt ? timeAgo(p.verificationSubmittedAt) : '-'}
-                  </dd>
-                </div>
-              </dl>
-              {p.verificationPending && (
-                <div className="detail-actions">
-                  <button
-                    type="button"
-                    className="btn btn-ghost-danger"
-                    disabled={busyKey === `ver-${p.id}`}
-                    onClick={() => handleReviewVerification(p, 'decline')}
-                  >
-                    Decline request
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    disabled={busyKey === `ver-${p.id}`}
-                    onClick={() => handleReviewVerification(p, 'approve')}
-                  >
-                    Approve Express
-                  </button>
-                </div>
-              )}
-            </section>
-
-            <section className="card" aria-labelledby="h-money">
-              <div className="card-head">
-                <div>
-                  <h2 id="h-money">Commission</h2>
-                  <p className="sub">Balance, last settlement and block threshold</p>
-                </div>
-                <LevelChipEl isBlocked={p.isBlocked} owedKes={p.owedKes} />
-              </div>
-              <dl className="detail-fees">
-                <div>
-                  <dt>Outstanding</dt>
-                  <dd className="num">{fmt.kes(p.owedKes)}</dd>
-                </div>
-                <div>
-                  <dt>Last payment</dt>
-                  <dd className="num">{p.lastPaymentAt ? fmt.kes(p.lastPaymentKes) : 'None'}</dd>
-                </div>
-                <div>
-                  <dt>Last settled</dt>
-                  <dd>{p.lastPaymentAt ? fmt.when(p.lastPaymentAt) : '-'}</dd>
-                </div>
-              </dl>
-              {provPayments.length > 0 ? (
-                <ul className="ops-log" style={{ marginTop: 12 }}>
-                  {provPayments.map((s) => (
-                    <li key={s.id}>
-                      <time>{fmt.when(s.createdAt)}</time>
-                      <span>
-                        {fmt.kes(s.amount)} · {s.mpesaReceipt || s.checkoutRequestId || 'STK'} ·{' '}
-                        {s.status}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="note" style={{ marginTop: 10 }}>
-                  No commission settlement attempts recorded yet.
-                </p>
-              )}
-            </section>
-
-            <AdminStrikeCard
-              summary={strikeSummary}
-              busyId={strikeBusy}
-              onRemove={handleRemoveStrike}
-              onClearReview={() => routeInfo.key && handleClearStrikeReview(routeInfo.key)}
-            />
-
-            <section className="card" aria-labelledby="h-provider-errands">
-              <div className="card-head">
-                <div>
-                  <h2 id="h-provider-errands">Recent errands</h2>
-                  <p className="sub">Latest work for this provider</p>
-                </div>
-                <button
-                  type="button"
-                  className="link"
-                  onClick={() => navigate('/admin/errands')}
-                >
-                  All errands <Icon name="arrow" />
-                </button>
-              </div>
-              {provErrands.length > 0 ? (
-                <div className="table-wrap">
-                  <table className="table ops-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Errand</th>
-                        <th scope="col">Customer</th>
-                        <th scope="col">Status</th>
-                        <th scope="col">Fee</th>
-                        <th scope="col" />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {provErrands.map((e) => (
-                        <tr key={e.id}>
-                          <td>
-                            <b>{e.description.slice(0, 48)}</b>
-                            <div className="sub">{ageOf(e)}</div>
-                          </td>
-                          <td>{getCustomerName(e)}</td>
-                          <td>
-                            <StatusChipEl status={e.status} />
-                          </td>
-                          <td className="num amount">{fmt.kes(e.serviceFee)}</td>
-                          <td>
-                            <button
-                              type="button"
-                              className="btn btn-sm"
-                              onClick={() => navigate(`/admin/errands/${e.id}`)}
-                            >
-                              View
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <EmptyNote>No errands assigned to this provider yet.</EmptyNote>
-              )}
-            </section>
-          </div>
+        <AdminProviderPanel
+          open={panelOpen}
+          loading={adminProviderLoading}
+          p={panelProvider}
+          warnKes={COMMISSION_WARN_KES}
+          blockKes={COMMISSION_BLOCK_LIMIT_KES}
+          payments={payments}
+          errands={errands}
+          strikes={strikeSummary}
+          strikeBusy={strikeBusy}
+          busyKey={busyKey}
+          customerName={getCustomerName}
+          flagOf={errandFlagOf}
+          onClose={closePanel}
+          onToggleStatus={() => panelProvider && handleToggleUserStatus(panelProvider.id, panelProvider.name, panelProvider.userStatus)}
+          onExpress={(o) => panelProvider && handleReviewVerification(panelProvider, o)}
+          onRemoveStrike={handleRemoveStrike}
+          onClearReview={() => routeInfo.key && handleClearStrikeReview(routeInfo.key)}
+          onOpenErrand={(id) => navigate(`/admin/errands/${id}`)}
+          onSearchErrands={(name) => navigate(`/admin/errands?q=${encodeURIComponent(name)}`)}
+          onFinance={() => navigate('/admin/commissions')}
+        />
         </>
       );
     }

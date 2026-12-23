@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
-import { MemoryRouter, Routes, Route } from 'react-router';
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router';
 import { CustomerWorkspace } from './CustomerWorkspace';
 import { ProviderWorkspace } from './ProviderWorkspace';
 import { AdminWorkspace } from './AdminWorkspace';
@@ -15,6 +15,8 @@ import {
   createTestReport,
   createTestUser,
 } from '../test/factories';
+
+const PathProbe = () => <span data-testid="probe-path">{useLocation().pathname}</span>;
 
 describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
   const customer = createTestUser({
@@ -461,6 +463,58 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
+
+  it('opens the provider profile as a panel over the Runners page (5356 design) with real actions', async () => {
+    useAppStore.getState().setSession({ user: admin, token: 'tok_admin' });
+    render(
+      <MemoryRouter initialEntries={['/admin/users']}>
+        <Routes>
+          <Route path="/admin/users" element={<AdminWorkspace />} />
+          <Route path="/admin/providers/:id" element={<AdminWorkspace />} />
+        </Routes>
+        <PathProbe />
+      </MemoryRouter>,
+    );
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Runners' })).toBeInTheDocument();
+      expect(screen.getAllByText('Grace Wanjiku').length).toBeGreaterThan(0);
+    });
+    expect(screen.queryByRole('dialog', { name: 'Provider profile' })).toBeNull();
+
+    // A row opens the panel; the Runners list stays underneath.
+    fireEvent.click(screen.getAllByText('Grace Wanjiku')[0]);
+    const panel = await screen.findByRole('dialog', { name: 'Provider profile' });
+    expect(screen.getByRole('heading', { name: 'Runners' })).toBeInTheDocument();
+    const inPanel = within(panel);
+    expect(inPanel.getByRole('heading', { name: 'Grace Wanjiku' })).toBeInTheDocument();
+    expect(inPanel.getByText('Delivery · Karatina', { selector: 'p' })).toBeInTheDocument();
+    expect(inPanel.getByRole('button', { name: 'Suspend account' })).toBeInTheDocument();
+    expect(inPanel.getByText('Review pending')).toBeInTheDocument();
+    expect(inPanel.getByRole('heading', { name: /Verification & compliance/ })).toBeInTheDocument();
+    expect(inPanel.getByText('Express request waiting')).toBeInTheDocument();
+
+    // Approve Express goes through the real confirm.
+    fireEvent.click(inPanel.getByRole('button', { name: 'Approve Express' }));
+    await waitFor(() => expect(document.querySelector('#dlg-confirm .btn-primary')).toBeTruthy());
+    fireEvent.click(document.querySelector('#dlg-confirm .btn-primary') as HTMLButtonElement);
+    await waitFor(() => {
+      const updated = useAppStore.getState().profiles.find((p) => p.userId === pendingVerifyProvider.id);
+      expect(updated?.adminVerified).toBe(true);
+    });
+
+    // Tabs: Commission and Recent errands.
+    fireEvent.click(inPanel.getByRole('tab', { name: /Commission ·/ }));
+    await waitFor(() => expect(inPanel.getByText('Outstanding commission')).toBeInTheDocument(), { timeout: 4000 });
+    expect(inPanel.getByText(/M-Pesa settlements/)).toBeInTheDocument();
+    fireEvent.click(inPanel.getByRole('tab', { name: /Recent errands ·/ }));
+    await waitFor(() => expect(inPanel.getByRole('button', { name: /Search all errands for Grace/ })).toBeInTheDocument(), { timeout: 4000 });
+
+    // Close returns to the Runners list.
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Provider profile' })).getByRole('button', { name: 'Close' }));
+    // (The panel then slides out; jsdom does not finish framer-motion exit animations, so check the URL.)
+    await waitFor(() => expect(screen.getByTestId('probe-path')).toHaveTextContent('/admin/users'));
+    expect(screen.getByRole('heading', { name: 'Runners' })).toBeInTheDocument();
+  }, 20000);
 
   it('creates a new errand and surfaces unresponsive Express re-matching in CustomerWorkspace', async () => {
     const expiredExpress = createTestErrand({

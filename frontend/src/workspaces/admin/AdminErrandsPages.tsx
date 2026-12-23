@@ -18,7 +18,9 @@ const GROUP: Record<'live' | 'done' | 'off', ErrandStatus[]> = {
 const CANCELLABLE: ErrandStatus[] = ['accepted', 'in_progress'];
 const PAGE = 60;
 
-export function AdminErrandsList({ errands, customerName, providerName, flagOf, onOpen }: {
+export function AdminErrandsList({ errands, customerName, providerName, flagOf, onOpen, initialQuery = '' }: {
+  /** Pre-filled search, e.g. "Search all errands for …" from the provider profile. */
+  initialQuery?: string;
   errands: Errand[];
   customerName: (e: Errand) => string;
   providerName: (e: Errand) => string;
@@ -27,7 +29,7 @@ export function AdminErrandsList({ errands, customerName, providerName, flagOf, 
 }) {
   const [f, setF] = useState<'all' | 'live' | 'done' | 'off'>('all');
   const [area, setArea] = useState('');
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(initialQuery);
   const [shown, setShown] = useState(PAGE);
   const all = errands.slice().sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   const count = (k: 'live' | 'done' | 'off') => all.filter((e) => GROUP[k].includes(e.status)).length;
