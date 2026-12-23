@@ -5,12 +5,12 @@ import {
   LazyAdminAnalyticsDashboard,
   LazyCommissionTrendChart,
 } from '../components/analytics/LazyDashboards';
-import { WeeklyTrendChart } from '../components/analytics/WeeklyTrendChart';
 import { lastNWeekStarts, weeklyVolume } from '../services/rules/analytics';
 import { mockApi } from '../services/mockApi';
 import { realtime } from '../services/realtime';
 import { requestDueMs } from '../services/rules/lifecycle';
 import { useAppStore } from '../store';
+import { NOTIFICATION_TITLES } from '../services/rules/conduct';
 import {
   AdminStats,
   AppError,
@@ -45,9 +45,7 @@ import {
   Icon,
   maskPhone,
   MS_DAY,
-  NotificationsDropdown,
   parseErrandDescription,
-  fullErrandTitle,
   SUPPORT_CATEGORY_LABEL,
   SUPPORT_CATEGORY_SHORT,
   SUPPORT_STATUS_META,
@@ -69,15 +67,20 @@ import {
 } from './workspaceCore';
 import {
   AdminBalancesList,
-  AdminCustomersList,
   AdminErrandsList,
-  AdminProvidersList,
   AdminSettlementsList,
 } from './AdminCalmLists';
 import './workspace.css';
 import './idCheckLock.css';
 import { AdminVerification } from './AdminVerification';
-import { AdminErrandsWarm } from './AdminErrandsWarm';
+import { AdminErrandPage, AdminErrandsList as ErrandsListPage } from './admin/AdminErrandsPages';
+import { AdminCustomersPage, AdminRunnersPage } from './admin/AdminPeoplePages';
+import { AdminBell, ArHead, Avatar, BellItem, Card, Chips, Status, Tag, Tile, kes, useReadAlerts, EASE as AR_EASE } from './admin/adminUi';
+import { motion } from 'framer-motion';
+import {
+  Activity, AlertTriangle, CheckCircle2, BarChart3, Banknote, ChevronRight, Clock, House, IdCard, List, MessageSquare, ShieldAlert,
+  ShoppingBag, User as UserIcon, UserRound, Users as UsersIcon, Zap, type LucideIcon,
+} from 'lucide-react';
 import { AdminStrikeCard } from './StrikePanels';
 import { strikeDay } from './strikeDates';
 import { CountUp } from '../components/common/CountUp';
@@ -97,6 +100,7 @@ type AdminRoute =
   | 'errands'
   | 'errand'
   | 'providers'
+  | 'customers'
   | 'provider'
   | 'insights'
   | 'verification'
@@ -105,7 +109,6 @@ type AdminRoute =
   | 'thread';
 
 type AdminErrandFilter = 'open' | 'all' | 'dispute' | 'done';
-type AdminProviderFilter = 'all' | 'online' | 'pending' | 'risk' | 'customers';
 
 const STATUS_MAP: Record<string, [string, keyof typeof I, string]> = {
   pending: ['c-info', 'clock', 'New'],
@@ -214,6 +217,7 @@ export const AdminWorkspace: React.FC = () => {
     if (p.startsWith('/admin/providers/') && params.id) {
       return { route: 'provider', key: params.id };
     }
+    if (p.startsWith('/admin/customers')) return { route: 'customers', key: '' };
     if (p.startsWith('/admin/users') || p.startsWith('/admin/providers')) {
       return { route: 'providers', key: '' };
     }
@@ -263,9 +267,9 @@ export const AdminWorkspace: React.FC = () => {
   const [adminReplyBusy, setAdminReplyBusy] = useState(false);
 
   const [eFilter, setEFilter] = useState<AdminErrandFilter>('open');
-  const [pFilter, setPFilter] = useState<AdminProviderFilter>('all');
+  const [needLevel, setNeedLevel] = useState<'all' | 'Critical' | 'Attention'>('all');
+  const [needsAll, setNeedsAll] = useState(false);
   const [errandQuery, setErrandQuery] = useState('');
-  const [providerQuery, setProviderQuery] = useState('');
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [confirmModal, setConfirmModal] = useState<ConfirmModalState | null>(null);
   const [reasonModal, setReasonModal] = useState<ReasonDialogState | null>(null);
@@ -951,30 +955,6 @@ export const AdminWorkspace: React.FC = () => {
     return [...providerRows, ...unlisted];
   }, [providerRows, users]);
 
-  const filteredProviders = useMemo(() => {
-    const q = providerQuery.trim().toLowerCase();
-    return allRunnerRows.filter((p) => {
-      if (pFilter === 'online' && !p.online) return false;
-      if (pFilter === 'pending' && p.idCheck !== 'pending') return false;
-      if (pFilter === 'risk' && !(p.owedKes >= COMMISSION_WARN_KES || p.isBlocked)) return false;
-      if (!q) return true;
-      return [p.name, p.service, p.area, p.phone, p.email]
-        .join(' ')
-        .toLowerCase()
-        .includes(q);
-    });
-  }, [allRunnerRows, pFilter, providerQuery]);
-
-  const customerUsers = useMemo(() => {
-    const q = providerQuery.trim().toLowerCase();
-    return users
-      .filter((u) => u.role === 'customer')
-      .filter(
-        (u) =>
-          !q ||
-          [u.name, u.email, u.phone].join(' ').toLowerCase().includes(q),
-      );
-  }, [users, providerQuery]);
 
   // Chart data for Insights & Finance
   const analyticsData = useMemo(() => {
@@ -1135,65 +1115,70 @@ export const AdminWorkspace: React.FC = () => {
           ? 'support'
           : routeInfo.route;
 
-  const navItems: Array<{
-    id: AdminRoute;
-    path: string;
-    label: string;
-    short: string;
-    icon: keyof typeof I;
-    count?: number;
-  }> = [
+  /* Bell (5356 design): the live alerts above (read state kept on this device) plus stored notifications. */
+  const readAlerts = useReadAlerts();
+  const serverBell = notifications
+    .filter((n) => n.kind !== 'verification_requested' && n.kind !== 'errand_reported' && n.kind !== 'id_check_submitted')
+    .slice()
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    .slice(0, 6);
+  const openServerNotification = (n: Notification) => {
+    if (n.kind === 'support_ticket_created' || n.kind === 'support_ticket_reply') navigate('/admin/support');
+    else if (n.errandId) navigate(`/admin/errands/${n.errandId}`);
+  };
+  const markServerRead = (id: string) => {
+    mockApi.markNotificationRead(id).catch(() => { });
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, readAt: n.readAt || new Date().toISOString() } : n)));
+  };
+  const bellItems: BellItem[] = [
+    ...noticeItems.map((n): BellItem => {
+      const kind = n.id.slice(0, 3);
+      const meta: Record<string, [BellItem['tone'], string, React.ReactNode]> = {
+        idc: ['blue', 'ID check', <IdCard key="i" />],
+        ver: ['blue', 'Express', <Zap key="i" />],
+        blk: ['yellow', 'Commission', <Banknote key="i" />],
+        rep: ['coral', 'Incident report', <ShieldAlert key="i" />],
+        sup: ['yellow', 'Support ticket', <MessageSquare key="i" />],
+      };
+      const [tone, label, icon] = meta[kind] || ['blue', 'Alert', <AlertTriangle key="i" />];
+      return {
+        id: n.id, tone, icon, kind: label, title: n.title.includes(' · ') ? n.title.split(' · ').slice(1).join(' · ') : n.title,
+        sub: n.detail, read: readAlerts.isRead(n.id), onOpen: n.onSelect, onRead: () => readAlerts.mark(n.id),
+      };
+    }),
+    ...serverBell.map((n): BellItem => ({
+      id: n.id, tone: 'blue', icon: <MessageSquare />, kind: NOTIFICATION_TITLES[n.kind] ?? n.kind.replace(/_/g, ' '), title: n.message, sub: '',
+      when: timeAgo(n.createdAt), read: Boolean(n.readAt), onOpen: () => openServerNotification(n), onRead: () => markServerRead(n.id),
+    })),
+  ];
+  const markAllBell = () => {
+    readAlerts.markMany(noticeItems.map((n) => n.id));
+    serverBell.filter((n) => !n.readAt).forEach((n) => markServerRead(n.id));
+  };
+
+  /* Side menu in groups (5356 design): Review = waiting for an admin decision; Manage = records and money.
+     ID checks and Express requests are the two halves of /admin/verification (#ids / #express). */
+  const verifyTab = location.hash === '#express' ? 'express' : 'ids';
+  type NavItem = { id: string; path: string; label: string; icon: LucideIcon; count?: number; current: boolean };
+  const navGroups: Array<{ label?: string; items: NavItem[] }> = [
+    { items: [{ id: 'overview', path: '/admin', label: 'Overview', icon: House, current: parentNav === 'overview' }] },
     {
-      id: 'overview',
-      path: '/admin',
-      label: 'Overview',
-      short: 'Home',
-      icon: 'home',
+      label: 'Review',
+      items: [
+        { id: 'ids', path: '/admin/verification#ids', label: 'ID checks', icon: IdCard, count: idWaiting, current: parentNav === 'verification' && verifyTab === 'ids' },
+        { id: 'express', path: '/admin/verification#express', label: 'Express requests', icon: Zap, count: pendingVerifications.length, current: parentNav === 'verification' && verifyTab === 'express' },
+        { id: 'support', path: '/admin/support', label: 'Support', icon: MessageSquare, count: openSupportTotal, current: parentNav === 'support' },
+      ],
     },
     {
-      id: 'insights',
-      path: '/admin/insights',
-      label: 'Insights',
-      short: 'Insights',
-      icon: 'trend',
-    },
-    {
-      id: 'errands',
-      path: '/admin/errands',
-      label: 'Errands',
-      short: 'Errands',
-      icon: 'jobs',
-      count: errands.filter(isErrandOpen).length,
-    },
-    {
-      id: 'providers',
-      path: '/admin/users',
-      label: 'Users',
-      short: 'Users',
-      icon: 'shield',
-    },
-    {
-      id: 'verification',
-      path: '/admin/verification',
-      label: 'Verification',
-      short: 'Verify',
-      icon: 'check',
-      count: idWaiting + pendingVerifications.length,
-    },
-    {
-      id: 'finance',
-      path: '/admin/commissions',
-      label: 'Finance',
-      short: 'Finance',
-      icon: 'money',
-    },
-    {
-      id: 'support',
-      path: '/admin/support',
-      label: 'Support',
-      short: 'Support',
-      icon: 'support',
-      count: openSupportTotal,
+      label: 'Manage',
+      items: [
+        { id: 'errands', path: '/admin/errands', label: 'Errands', icon: List, count: errands.filter(isErrandOpen).length, current: parentNav === 'errands' },
+        { id: 'runners', path: '/admin/users', label: 'Runners', icon: UserIcon, current: parentNav === 'providers' },
+        { id: 'customers', path: '/admin/customers', label: 'Customers', icon: UserRound, current: parentNav === 'customers' },
+        { id: 'finance', path: '/admin/commissions', label: 'Finance', icon: Banknote, current: parentNav === 'finance' },
+        { id: 'insights', path: '/admin/insights', label: 'Insights', icon: BarChart3, current: parentNav === 'insights' },
+      ],
     },
   ];
 
@@ -1202,9 +1187,10 @@ export const AdminWorkspace: React.FC = () => {
     insights: 'Insights',
     errands: 'Errands',
     errand: 'Errand detail',
-    providers: 'Users',
+    providers: 'Runners',
+    customers: 'Customers',
     provider: 'Provider profile',
-    verification: 'Verification',
+    verification: verifyTab === 'express' ? 'Express requests' : 'ID checks',
     finance: 'Finance',
     support: 'Support',
     thread: 'Support thread',
@@ -1440,425 +1426,175 @@ export const AdminWorkspace: React.FC = () => {
       const trendChange = prev7Count ? ((thisWeek - prev7Count) / prev7Count) * 100 : null;
       const confirmedThisWeek = last7.filter((e) => e.status === 'confirmed').length;
 
-      return (
-        <div className="ops-desk">
-          <header className="desk-header">
-            <div>
-              <div className="desk-context">Nyeri County · Operations</div>
-              <h1 tabIndex={-1} id="page-h">
-                Overview
-              </h1>
-              <p className="desk-sub">
-                Priority items, live errands and the health of the provider book.
-              </p>
-            </div>
-            <div className="desk-header-actions">
-              <span className="desk-date">{fmt.long.format(new Date())}</span>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => navigate('/admin/verification')}
-              >
-                Verification queue <Icon name="arrow" />
-              </button>
-            </div>
-          </header>
+      // Overview layout from the 5356 preview: coloured figure tiles, weekly bars + Verification queue,
+      // Needs attention (Critical / Attention chips, first 6), Live errands, Provider health and the audit feed.
+      const critical = triage.filter((t) => t.priority === 'Critical').length;
+      const needs = triage.filter((t) => needLevel === 'all' || t.priority === needLevel);
+      const shownNeeds = needsAll ? needs : needs.slice(0, 6);
+      const weekMax = Math.max(1, ...trendCounts);
+      const lateReports = openReports.filter((r) => reportDueMs(r) < Date.now()).length;
+      const firstXp = pendingVerifications[0];
+      const needIcon = (t: (typeof triage)[number]) =>
+        t.id.startsWith('tri-blk') ? <Banknote size={18} /> : t.id.startsWith('tri-rep') ? <ShieldAlert size={18} />
+          : t.id.startsWith('tri-ver') ? <Zap size={18} /> : t.id.startsWith('tri-idc') ? <IdCard size={18} />
+          : t.id.startsWith('tri-unr') ? <Clock size={18} /> : t.id.startsWith('tri-sup') ? <MessageSquare size={18} /> : <AlertTriangle size={18} />;
+      const weekLabel = (i: number) => (i === trendCounts.length - 1 ? 'This wk' : `${trendCounts.length - 1 - i} wk`);
 
-          <div className="kpi-strip" role="group" aria-label="Key figures">
-            <div data-w="">
-              <section className="card kpi-card">
-                <div className="kpi-head">
-                  <span className="kpi-label">Open errands</span>
-                  <span className="kpi-icon">
-                    <Icon name="jobs" />
-                  </span>
-                </div>
-                <div className="kpi-value"><CountUp text={String(openList.length)} /></div>
-                <div className="kpi-foot">
-                  <span className="kpi-note">
-                    {errands.filter((e) => e.status === 'pending').length} new ·{' '}
-                    {openList.length - errands.filter((e) => e.status === 'pending').length} in hand
-                  </span>
-                </div>
-              </section>
-            </div>
-            <div data-w="">
-              <section className="card kpi-card">
-                <div className="kpi-head">
-                  <span className="kpi-label">Providers online</span>
-                  <span className="kpi-icon">
-                    <Icon name="shield" />
-                  </span>
-                </div>
-                <div className="kpi-value"><CountUp text={`${onlineCount} / ${providerRows.length}`} /></div>
-                <div className="kpi-foot">
-                  <span className="kpi-note">
-                    {pendingVerifications.length} Express review · {blockedCount} blocked
-                  </span>
-                </div>
-              </section>
-            </div>
-            <div data-w="">
-              <section className="card kpi-card">
-                <div className="kpi-head">
-                  <span className="kpi-label">Errand fees · 24 h</span>
-                  <span className="kpi-icon">
-                    <Icon name="money" />
-                  </span>
-                </div>
-                <div className="kpi-value"><span className="cur">KES</span>
-<CountUp text={fmt.n.format(fees24h)} /></div>
-                <div className="kpi-foot">
-                  <span className="kpi-note">{errands24h.length} accepted+ in 24 h</span>
-                </div>
-              </section>
-            </div>
-            <div data-w="">
-              <section className="card kpi-card">
-                <div className="kpi-head">
-                  <span className="kpi-label">Commission outstanding</span>
-                  <span className="kpi-icon">
-                    <Icon name="receipt" />
-                  </span>
-                </div>
-                <div className="kpi-value"><span className="cur">KES</span>
-<CountUp text={fmt.n.format(totalCommissionOwed)} /></div>
-                <div className="kpi-foot">
-                  <span className="kpi-note">
-                    {warnCount} near limit · {blockedCount} blocked
-                  </span>
-                </div>
-              </section>
-            </div>
+      return (
+        <div className="ar-page">
+          <ArHead title="Overview" note="Priority items, live errands and the health of the provider book." eyebrow="Nyeri County · Operations" />
+
+          <div className="ar-tiles" role="group" aria-label="Key figures">
+            <Tile tone="yellow" icon={<ShoppingBag size={22} />} value={<CountUp text={String(openList.length)} />} label="Open errands"
+              sub={`${errands.filter((e) => e.status === 'pending').length} new · ${openList.length - errands.filter((e) => e.status === 'pending').length} in hand`}
+              onClick={() => navigate('/admin/errands')} />
+            <Tile tone="teal" icon={<UsersIcon size={22} />} value={<CountUp text={`${onlineCount} / ${providerRows.length}`} />} label="Providers online"
+              sub={`${pendingVerifications.length} Express review · ${blockedCount} blocked`} onClick={() => navigate('/admin/users')} />
+            <Tile tone="blue" icon={<Activity size={22} />} value={<>KES <CountUp text={fmt.n.format(fees24h)} /></>} label="Errand fees · 24 h"
+              sub={`${errands24h.length} accepted+ in 24 h`} onClick={() => navigate('/admin/insights')} />
+            <Tile tone="coral" icon={<Banknote size={22} />} value={<>KES <CountUp text={fmt.n.format(totalCommissionOwed)} /></>} label="Commission outstanding"
+              sub={`${warnCount} near limit · ${blockedCount} blocked`} onClick={() => navigate('/admin/commissions')} />
           </div>
 
-          <section className="card an-trends" aria-labelledby="h-trends">
-            <div className="an-trends-head">
-              <div className="an-trends-title">
-                <span className="an-teaser-icon" aria-hidden="true">
-                  <Icon name="trend" />
-                </span>
-                <div>
-                  <h2 id="h-trends">Trends</h2>
-                  <p className="sub">Errands per week, last 8 weeks</p>
-                </div>
-              </div>
-              <button type="button" className="btn btn-sm" onClick={() => navigate('/admin/insights')}>
-                View insights <Icon name="arrow" />
-              </button>
-            </div>
-            <div className="an-trends-body">
-              <div className="an-trends-stats">
-                <div className="an-trends-stat">
-                  <div className="an-trends-stat-label">Errands · last 7 days</div>
-                  <div className="an-trends-stat-value">
+          <div className="ar-grid g-chart">
+            <Card title="Trends" id="h-trends" sub="Errands per week, last 8 weeks"
+              action={<button type="button" className="ar-soft" onClick={() => navigate('/admin/insights')}>View insights</button>}>
+              <div className="ar-trend">
+                <div className="ar-kpis">
+                  <div>
+                    <span>Errands · last 7 days</span>
                     <b>{fmt.n.format(thisWeek)}</b>
-                    {trendChange === null ? null : (
-                      <span
-                        className={`an-delta ${
-                          trendChange > 0 ? 'an-delta-up' : trendChange < 0 ? 'an-delta-down' : 'an-delta-flat'
-                        }`}
-                      >
+                    {trendChange !== null && (
+                      <small className={trendChange > 0 ? 'up' : trendChange < 0 ? 'down' : ''}>
                         {trendChange >= 0 ? '▲' : '▼'} {Math.abs(Math.round(trendChange))}% vs previous week
-                      </span>
+                      </small>
                     )}
                   </div>
+                  <div><span>Confirmed · last 7 days</span><b>{fmt.n.format(confirmedThisWeek)}</b></div>
                 </div>
-                <div className="an-trends-stat">
-                  <div className="an-trends-stat-label">Confirmed · last 7 days</div>
-                  <div className="an-trends-stat-value">
-                    <b>{fmt.n.format(confirmedThisWeek)}</b>
-                  </div>
-                </div>
-              </div>
-              <WeeklyTrendChart
-                values={trendCounts}
-                label={`Errands per week, last 8 weeks: ${trendCounts.join(', ')}`}
-              />
-            </div>
-          </section>
-
-          <div className="one-col">
-            {/* Triage */}
-            <section className="card" aria-labelledby="h-triage">
-              <div className="card-head">
-                <div>
-                  <h2 id="h-triage">Needs attention</h2>
-                  <p className="sub">Blocking issues across the marketplace</p>
-                </div>
-                <span className="count">{triage.length}</span>
-              </div>
-              {triage.length > 0 ? (
-                <ul className="triage-list">
-                  {triage.map((item) => (
-                    <li key={item.id} className="triage-row">
-                      <span className={`triage-icon ${item.tone}`}>
-                        <Icon name={item.icon} />
-                      </span>
-                      <div className="triage-copy">
-                        <div>
-                          <span
-                            className={`chip ${item.tone === 'danger' ? 'c-danger' : item.tone === 'warn' ? 'c-warn' : 'c-info'}`}
-                          >
-                            {item.priority}
-                          </span>
-                          <strong>{item.title}</strong>
-                        </div>
-                        <p>{item.detail}</p>
-                      </div>
-                      <span className="triage-age">{item.age}</span>
-                      <button type="button" className="btn btn-sm" onClick={item.onClick}>
-                        {item.action}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="state">
-                  <span className="state-icon">
-                    <Icon name="check" />
-                  </span>
-                  <div>
-                    <strong>The queue is clear</strong>
-                    <p>No blocked providers, open incident reports or pending verifications.</p>
-                  </div>
-                </div>
-              )}
-            </section>
-
-            {/* Live errands */}
-            <section className="card" aria-labelledby="h-live">
-              <div className="card-head">
-                <div>
-                  <h2 id="h-live">Live errands</h2>
-                  <p className="sub">Open work across the marketplace</p>
-                </div>
-                <button type="button" className="link" onClick={() => navigate('/admin/errands')}>
-                  All errands <Icon name="arrow" />
-                </button>
-              </div>
-              {liveErrandSlice.length > 0 ? (
-                <div className="table-wrap">
-                  <table className="table ops-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Errand</th>
-                        <th scope="col">Customer</th>
-                        <th scope="col">Provider</th>
-                        <th scope="col">Status</th>
-                        <th scope="col">Age</th>
-                        <th scope="col">Fee</th>
-                        <th scope="col" />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {liveErrandSlice.map((e) => {
-                        const flag = errandFlagOf(e);
-                        return (
-                          <tr key={e.id}>
-                            <td>
-                              <b>{e.description.slice(0, 46)}</b>
-                              <div className="sub">
-                                {e.id.slice(0, 8).toUpperCase()} · {e.serviceType} · {e.area}
-                                {e.urgency === 'express' ? ' · Express' : ''}
-                              </div>
-                            </td>
-                            <td>
-                              {getCustomerName(e)}
-                              <div className="sub">{getCustomerPhone(e)}</div>
-                            </td>
-                            <td>{getProviderName(e)}</td>
-                            <td>
-                              <StatusChipEl status={e.status} />
-                              {flag && (
-                                <div className="sub" style={{ marginTop: 4 }}>
-                                  {flag}
-                                </div>
-                              )}
-                            </td>
-                            <td>{ageOf(e)}</td>
-                            <td className="num amount">{fmt.kes(e.serviceFee)}</td>
-                            <td>
-                              <button
-                                type="button"
-                                className="btn btn-sm"
-                                onClick={() => navigate(`/admin/errands/${e.id}`)}
-                              >
-                                View
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <div className="page-empty">
-                  <div className="state">
-                    <span className="state-icon">
-                      <Icon name="inbox" />
-                    </span>
-                    <div>
-                      <strong>No live errands</strong>
-                      <p>The marketplace is quiet. New requests will appear here.</p>
+                <div className="ar-wk" role="img" aria-label={`Errands per week, last 8 weeks: ${trendCounts.join(', ')}`}>
+                  {trendCounts.map((v, i) => (
+                    <div key={i} className={`c${i === trendCounts.length - 1 ? ' now' : ''}`} title={`${weekLabel(i)}: ${v} errands`}>
+                      <em>{v}</em>
+                      <span className="bar"><motion.i initial={{ height: 0 }} animate={{ height: `${(v / weekMax) * 100}%` }} transition={{ duration: 0.8, delay: i * 0.04, ease: AR_EASE }} /></span>
+                      <small>{weekLabel(i)}</small>
                     </div>
-                  </div>
+                  ))}
                 </div>
-              )}
-            </section>
-
-            {/* Provider health */}
-            <section className="card" aria-labelledby="h-health">
-              <div className="card-head">
-                <div>
-                  <h2 id="h-health">Provider health</h2>
-                  <p className="sub">Availability, verification and commission</p>
-                </div>
-                <button type="button" className="link" onClick={() => navigate('/admin/users')}>
-                  All providers <Icon name="arrow" />
+              </div>
+            </Card>
+            <Card title="Verification queue" id="h-queue">
+              <div className="ar-rows">
+                <button type="button" className="ar-row" onClick={() => navigate('/admin/verification#ids')}>
+                  <span className="ar-ic blue"><IdCard size={18} /></span>
+                  <span className="m"><b>ID checks</b><small>{idWaiting ? `New runners' IDs waiting · oldest ${timeAgo(idQueue?.oldestSubmittedAt)}` : 'No IDs waiting'}</small></span>
+                  <span className="ar-count">{idWaiting}</span><ChevronRight size={18} className="ar-chev" />
+                </button>
+                <button type="button" className="ar-row" onClick={() => navigate('/admin/verification#express')}>
+                  <span className="ar-ic yellow"><Zap size={18} /></span>
+                  <span className="m"><b>Express requests</b><small>{firstXp ? `${firstXp.name} · ${firstXp.rating.toFixed(1)}★ (${firstXp.ratingCount})${pendingVerifications.length > 1 ? ` · and ${pendingVerifications.length - 1} more` : ''}` : 'No requests waiting'}</small></span>
+                  <span className="ar-count">{pendingVerifications.length}</span><ChevronRight size={18} className="ar-chev" />
+                </button>
+                <button type="button" className="ar-row" onClick={() => navigate('/admin/support#reports')}>
+                  <span className="ar-ic coral"><ShieldAlert size={18} /></span>
+                  <span className="m"><b>Incident reports</b><small>{openReports.length ? `Open to review${lateReports ? ` · ${lateReports} past the 48-hour time` : ''}` : 'Nothing to review'}</small></span>
+                  <span className="ar-count">{openReports.length}</span><ChevronRight size={18} className="ar-chev" />
                 </button>
               </div>
-              {healthSlice.length > 0 ? (
-                <div className="table-wrap">
-                  <table className="table ops-table provider-mini-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Provider</th>
-                        <th scope="col">Status</th>
-                        <th scope="col">Rating</th>
-                        <th scope="col">Commission</th>
-                        <th scope="col" />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {healthSlice.map((p) => (
-                        <tr key={p.id}>
+            </Card>
+          </div>
+
+          <Card id="h-triage" title={<>Needs attention <span className="ar-badge">{triage.length}</span></>} sub="Blocking issues across the marketplace"
+            action={triage.length > 0 && (
+              <Chips id="needs" label="Filter by priority" value={needLevel} onChange={(v) => { setNeedLevel(v); setNeedsAll(false); }}
+                items={[['all', 'All', triage.length], ['Critical', 'Critical', critical], ['Attention', 'Attention', triage.length - critical]]} />
+            )}>
+            {needs.length > 0 ? (
+              <>
+                <div className="ar-needs">
+                  {shownNeeds.map((item, i) => (
+                    <motion.div key={item.id} className="ar-need" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, delay: Math.min(i, 8) * 0.03, ease: AR_EASE }}>
+                      <span className={`ar-need-ic ${item.tone === 'danger' ? 'bad' : 'warn'}`} aria-label={item.priority}>{needIcon(item)}</span>
+                      <span className="m"><b>{item.title}</b><small>{item.detail}</small></span>
+                      <span className="ar-when">{item.age}</span>
+                      <button type="button" className="ar-btn" onClick={item.onClick}>{item.action}</button>
+                    </motion.div>
+                  ))}
+                </div>
+                {needs.length > 6 && <button type="button" className="ar-more" onClick={() => setNeedsAll(!needsAll)}>{needsAll ? 'Show fewer' : `Show all ${needs.length}`}</button>}
+              </>
+            ) : (
+              <div className="ar-empty"><Icon name="check" /><b>The queue is clear</b><span>No blocked providers, open incident reports or pending verifications.</span></div>
+            )}
+          </Card>
+
+          <Card id="h-live" title="Live errands" sub="Open work across the marketplace" className="flush"
+            action={<button type="button" className="ar-soft" onClick={() => navigate('/admin/errands')}>All errands</button>}>
+            {liveErrandSlice.length > 0 ? (
+              <div className="ar-tw">
+                <table className="ar-table plain">
+                  <thead><tr><th>Errand</th><th>Customer</th><th>Provider</th><th>Status</th><th>Age</th><th className="r">Fee</th></tr></thead>
+                  <tbody>
+                    {liveErrandSlice.map((e) => {
+                      const flag = errandFlagOf(e);
+                      return (
+                        <tr key={e.id} className="click" tabIndex={0} onClick={() => navigate(`/admin/errands/${e.id}`)} onKeyDown={(ev) => { if (ev.key === 'Enter') navigate(`/admin/errands/${e.id}`); }}>
                           <td>
-                            <b>{p.name}</b>
-                            <div className="sub">
-                              {p.service} · {p.area}
-                            </div>
+                            <b className="ar-strong">{parseErrandDescription(e).title || e.description.slice(0, 46)}</b>
+                            <small className="ar-sub">{e.serviceType} · {e.area}{e.urgency === 'express' && <span className="ar-xp"><Zap size={11} />Express</span>}</small>
                           </td>
-                          <td>
-                            <div
-                              style={{
-                                display: 'grid',
-                                gridTemplateColumns: '136px auto',
-                                gap: 4,
-                                alignItems: 'center',
-                                justifyItems: 'start',
-                              }}
-                            >
-                              {p.verified ? (
-                                <span className="chip c-ok">
-                                  <Icon name="shield" />
-                                  Admin approved
-                                </span>
-                              ) : p.verificationPending ? (
-                                <span className="chip c-warn">
-                                  <Icon name="clock" />
-                                  Review pending
-                                </span>
-                              ) : p.expressEligible ? (
-                                <span className="chip c-express">
-                                  <Icon name="bolt" />
-                                  Express merit
-                                </span>
-                              ) : (
-                                <span className="chip c-muted">
-                                  <Icon name="shield" />
-                                  Standard
-                                </span>
-                              )}
-                              {p.userStatus === 'suspended' ? (
-                                <span className="chip c-danger">
-                                  <Icon name="x" />
-                                  Suspended
-                                </span>
-                              ) : p.isBlocked ? (
-                                <span className="chip c-danger">
-                                  <Icon name="clock" />
-                                  Paused
-                                </span>
-                              ) : p.online ? (
-                                <span className="chip c-ok">
-                                  <Icon name="check" />
-                                  Online
-                                </span>
-                              ) : (
-                                <span className="chip c-muted">
-                                  <Icon name="clock" />
-                                  Offline
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                          <td>
-                            {p.ratingCount ? (
-                              <>
-                                {p.rating.toFixed(1)}★{' '}
-                                <span className="note">({p.ratingCount})</span>
-                              </>
-                            ) : (
-                              <span className="note">-</span>
-                            )}
-                            {(() => {
-                              const rr = stats?.providerRatings?.find((x) => x.userId === p.id)?.responseRate;
-                              return rr == null ? null : (
-                                <div className="sub" title="Requests answered before they timed out, last 30 days">
-                                  Replies {rr}%
-                                </div>
-                              );
-                            })()}
-                          </td>
-                          <td>
-                            <span className="num amount">{fmt.kes(p.owedKes)}</span>
-                            <div className="sub">
-                              <LevelChipEl isBlocked={p.isBlocked} owedKes={p.owedKes} />
-                            </div>
-                          </td>
-                          <td>
-                            <button
-                              type="button"
-                              className="btn btn-sm"
-                              onClick={() => navigate(`/admin/providers/${p.id}`)}
-                            >
-                              View
-                            </button>
-                          </td>
+                          <td>{getCustomerName(e)}<small className="ar-sub">{getCustomerPhone(e)}</small></td>
+                          <td>{getProviderName(e)}</td>
+                          <td><Status s={e.status} />{flag && <small className="ar-sub ar-bad-t">{flag}</small>}</td>
+                          <td>{ageOf(e)}</td>
+                          <td className="r">{kes(e.serviceFee)}</td>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="ar-empty"><Icon name="inbox" /><b>No live errands</b><span>The marketplace is quiet. New requests will appear here.</span></div>
+            )}
+          </Card>
+
+          <div className="ar-grid g-2">
+            <Card id="h-health" title="Provider health" sub="Availability, verification and commission"
+              action={<button type="button" className="ar-soft" onClick={() => navigate('/admin/users')}>All providers</button>}>
+              {healthSlice.length > 0 ? (
+                <div className="ar-rows">
+                  {healthSlice.map((p) => {
+                    const tier = p.verified ? 'Admin approved' : p.verificationPending ? 'Review pending' : p.expressEligible ? 'Express merit' : 'Standard';
+                    const avail = p.userStatus === 'suspended' ? 'Suspended' : p.isBlocked ? 'Paused' : p.online ? 'Online' : 'Offline';
+                    return (
+                      <button type="button" className="ar-row" key={p.id} onClick={() => navigate(`/admin/providers/${p.id}`)}>
+                        <Avatar name={p.name} url={p.avatarUrl} />
+                        <span className="m"><b>{p.name}</b><small>{tier} · {avail}{p.ratingCount ? ` · ${p.rating.toFixed(1)}★ (${p.ratingCount})` : ''}</small></span>
+                        <span className="ar-amt">{kes(p.owedKes)}</span>
+                        <Tag tone={p.isBlocked ? 'bad' : p.owedKes >= COMMISSION_WARN_KES ? 'warn' : 'ok'}>{p.isBlocked ? 'Blocked' : p.owedKes >= COMMISSION_WARN_KES ? 'Near limit' : 'OK'}</Tag>
+                      </button>
+                    );
+                  })}
                 </div>
               ) : (
                 <EmptyNote>No providers registered yet.</EmptyNote>
               )}
-            </section>
-
-            {/* Recent operations */}
-            <section className="card" aria-labelledby="h-audit">
-              <div className="card-head">
-                <div>
-                  <h2 id="h-audit">Recent operations</h2>
-                  <p className="sub">Live marketplace audit trail</p>
-                </div>
-                <span className="count">{recentAudit.length}</span>
-              </div>
+            </Card>
+            <Card id="h-audit" title="Recent operations" sub="Live marketplace audit trail">
               {recentAudit.length > 0 ? (
-                <ul className="ops-log">
-                  {recentAudit.map((a, idx) => (
-                    <li key={idx}>
-                      <time dateTime={a.at}>{fmt.when(a.at)}</time>
-                      <span>{a.text}</span>
-                    </li>
-                  ))}
-                </ul>
+                <ol className="ar-feed">
+                  {recentAudit.map((a, idx) => {
+                    const [who, ...rest] = a.text.split(' · ');
+                    return (
+                      <li key={idx}><i aria-hidden="true" /><div>{rest.length ? <><b>{who}</b> · {rest.join(' · ')}</> : a.text}<small><time dateTime={a.at}>{fmt.when(a.at)}</time></small></div></li>
+                    );
+                  })}
+                </ol>
               ) : (
                 <EmptyNote>No operations recorded yet.</EmptyNote>
               )}
-            </section>
+            </Card>
           </div>
         </div>
       );
@@ -1868,23 +1604,12 @@ export const AdminWorkspace: React.FC = () => {
     // Warm admin Errands list (from the 5341/5344 previews). The old list is kept below, unused.
     if (routeInfo.route === 'errands') {
       return (
-        <AdminErrandsWarm
+        <ErrandsListPage
           errands={errands}
           customerName={getCustomerName}
           providerName={getProviderName}
           onOpen={(id) => navigate(`/admin/errands/${id}`)}
           flagOf={errandFlagOf}
-          onCancel={async (id, note) => {
-            try {
-              await mockApi.adminCancelErrand(id, note);
-              toast('Errand cancelled. No commission charged.');
-              await loadAdminWorkspace(true);
-              return true;
-            } catch (err) {
-              toast((err as AppError)?.message || 'Could not cancel the errand.', true);
-              return false;
-            }
-          }}
         />
       );
     }
@@ -2039,7 +1764,6 @@ export const AdminWorkspace: React.FC = () => {
         );
       }
 
-      const comm = e.commissionAmount ?? Math.floor((e.serviceFee + 5) / 10);
       const flag = errandFlagOf(e);
       const linkedReport = adminErrandDetail?.report || reports.find((r) => r.errandId === e.id);
       const ratingInfo = adminErrandDetail?.rating || e.rating || null;
@@ -2047,401 +1771,74 @@ export const AdminWorkspace: React.FC = () => {
       const customerPhoneDisplay =
         adminErrandDetail?.customer?.phone || getCustomerPhone(e);
       const providerDisplay = adminErrandDetail?.provider?.name || getProviderName(e);
-      const parsedBrief = parseErrandDescription(e);
-
       return (
-        <>
-          <div className="page-head">
-            <div>
-              <div className="eyebrow">Errand detail</div>
-              <h1 className="page-title" tabIndex={-1} id="page-h">
-                {e.serviceType} · {e.area}
-              </h1>
-              <p className="masthead-sub">
-                {customerDisplay} · {providerDisplay} · {e.id.slice(0, 8).toUpperCase()}
-              </p>
-            </div>
-            <button type="button" className="btn" onClick={() => navigate('/admin/errands')}>
-              Back to errands
-            </button>
-          </div>
-
-          <div className="stack job-detail-stack">
-            <section className="card" aria-labelledby="job-summary">
-              <div className="card-head">
-                <div>
-                  <h2 id="job-summary">{fullErrandTitle(e, parsedBrief) || 'Errand brief'}</h2>
-                  {parsedBrief.summary !== fullErrandTitle(e, parsedBrief) && (
-                    <p className="sub">{parsedBrief.summary}</p>
-                  )}
-                </div>
-                <div className="detail-badges">
-                  <StatusChipEl status={e.status} />
-                  {e.urgency === 'express' && (
-                    <span className="chip c-express">
-                      <Icon name="bolt" />
-                      Express
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {flag && (
-                <div className="notice warn">
-                  <span className="notice-icon">
-                    <Icon name="alert" />
-                  </span>
-                  <div className="notice-body">
-                    <strong>{flag}</strong>
-                    <p>Review provider compliance or linked incident reports below.</p>
-                  </div>
-                </div>
-              )}
-
-              <dl className="job-detail-info">
-                <div>
-                  <dt>Customer</dt>
-                  <dd>
-                    {customerDisplay} · <span className="num">{customerPhoneDisplay}</span>
-                  </dd>
-                </div>
-                <div>
-                  <dt>Provider</dt>
-                  <dd>
-                    {e.providerId ? (
-                      <a
-                        className="link"
-                        href={`/admin/providers/${e.providerId}`}
-                        onClick={(ev) => {
-                          ev.preventDefault();
-                          navigate(`/admin/providers/${e.providerId}`);
-                        }}
-                      >
-                        {providerDisplay} <Icon name="arrow" />
-                      </a>
-                    ) : (
-                      <span className="note">Unassigned</span>
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Service &amp; zone</dt>
-                  <dd>
-                    {e.serviceType} · {e.area}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Appointment</dt>
-                  <dd>{e.scheduledFor ? fmt.when(e.scheduledFor) : 'Immediate'}</dd>
-                </div>
-                <div>
-                  <dt>Auto-confirmed</dt>
-                  <dd>{e.autoConfirmed ? 'Yes (48h rule)' : 'No'}</dd>
-                </div>
-                <div>
-                  <dt>Request received</dt>
-                  <dd>
-                    <time dateTime={e.createdAt}>{fmt.when(e.createdAt)}</time>
-                  </dd>
-                </div>
-              </dl>
-
-              {parsedBrief.hasStructuredItems && (
-                <section className="detail-section" aria-labelledby="job-items">
-                  <h3 id="job-items">Items &amp; stops</h3>
-                  <ul className="detail-items">
-                    {parsedBrief.items.map(([name, qty, note], idx) => (
-                      <li key={idx}>
-                        <div>
-                          <b>{name}</b>
-                          <p className="note">{note}</p>
-                        </div>
-                        <span className="detail-qty">{qty}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-
-              <section className="detail-section" aria-labelledby="job-fees">
-                <h3 id="job-fees">Fee split</h3>
-                <dl className="detail-fees">
-                  <div>
-                    <dt>Errand fee</dt>
-                    <dd className="num">{fmt.kes(e.serviceFee)}</dd>
-                  </div>
-                  <div>
-                    <dt>Commission (10%)</dt>
-                    <dd className="num">{fmt.kes(comm)}</dd>
-                  </div>
-                  <div>
-                    <dt>Provider receives</dt>
-                    <dd className="num">
-                      <strong>{fmt.kes(e.serviceFee - comm)}</strong>
-                    </dd>
-                  </div>
-                  {parsedBrief.budgetKes != null && (
-                    <div>
-                      <dt>Purchase budget</dt>
-                      <dd className="num">{fmt.kes(parsedBrief.budgetKes)}</dd>
-                    </div>
-                  )}
-                </dl>
-              </section>
-
-              {linkedReport && (
-                <div className="detail-actions">
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => navigate(`/admin/support/${linkedReport.id}`)}
-                  >
-                    <Icon name="support" />
-                    Open incident report
-                  </button>
-                </div>
-              )}
-            </section>
-
-            {ratingInfo && (
-              <section className="card" aria-labelledby="job-rating">
-                <div className="card-head">
-                  <div>
-                    <h2 id="job-rating">Customer rating</h2>
-                    <p className="sub">Submitted after handover confirmation</p>
-                  </div>
-                  <span className="chip c-ok">
-                    <Icon name="star" />
-                    {ratingInfo.score}★ / 5
-                  </span>
-                </div>
-                {ratingInfo.comment ? (
-                  <p style={{ margin: 0 }}>{ratingInfo.comment}</p>
-                ) : (
-                  <p className="note" style={{ margin: 0 }}>
-                    No written review comment attached.
-                  </p>
-                )}
-              </section>
-            )}
-
-            {e.proofUrl && (
-              <section className="card" aria-labelledby="job-proof">
-                <div className="card-head">
-                  <h2 id="job-proof">Handover proof</h2>
-                </div>
-                <img className="job-proof" src={e.proofUrl} alt="Handover proof" />
-              </section>
-            )}
-
-            <section className="card" aria-labelledby="job-timeline">
-              <div className="card-head">
-                <h2 id="job-timeline">Timeline</h2>
-              </div>
-              <ol className="job-timeline">
-                <li>
-                  <b>Request created</b>
-                  <time dateTime={e.createdAt}>{fmt.when(e.createdAt)}</time>
-                </li>
-                {e.completedAt && (
-                  <li>
-                    <b>Handover completed</b>
-                    <time dateTime={e.completedAt}>{fmt.when(e.completedAt)}</time>
-                  </li>
-                )}
-              </ol>
-            </section>
-          </div>
-        </>
+        <AdminErrandPage
+          e={e}
+          customer={customerDisplay}
+          customerPhone={customerPhoneDisplay}
+          runner={providerDisplay}
+          flag={flag}
+          linkedReportId={linkedReport?.id || null}
+          rating={ratingInfo}
+          onBack={() => navigate('/admin/errands')}
+          onOpenRunner={e.providerId ? () => navigate(`/admin/providers/${e.providerId}`) : null}
+          onOpenReport={linkedReport ? () => navigate(`/admin/support/${linkedReport.id}`) : null}
+          onCancel={async (note) => {
+            try {
+              await mockApi.adminCancelErrand(e.id, note);
+              toast('Errand cancelled. No commission charged.');
+              await loadAdminWorkspace(true);
+              return true;
+            } catch (err) {
+              toast((err as AppError)?.message || 'Could not cancel the errand.', true);
+              return false;
+            }
+          }}
+        />
       );
     }
 
     /* ==================== 4. PROVIDERS & USERS ==================== */
-    if (routeInfo.route === 'providers') {
-      const counts = {
-        all: allRunnerRows.length,
-        online: allRunnerRows.filter((p) => p.online && !p.isBlocked).length,
-        pending: allRunnerRows.filter((p) => p.idCheck === 'pending').length,
-        risk: allRunnerRows.filter((p) => p.owedKes >= COMMISSION_WARN_KES || p.isBlocked).length,
-        customers: users.filter((u) => u.role === 'customer').length,
-      };
-      // Runner filters; customers have their own side of the Runners / Customers switch.
-      const runnerFilters: Exclude<AdminProviderFilter, 'customers'>[] = ['all', 'online', 'pending', 'risk'];
-      const labels: Record<Exclude<AdminProviderFilter, 'customers'>, string> = {
-        all: 'All',
-        online: 'Online',
-        pending: 'Verifying',
-        risk: 'At risk',
-      };
-      const showCustomers = pFilter === 'customers';
-
+    if (routeInfo.route === 'providers' || routeInfo.route === 'customers') {
+      const runnersCount = allRunnerRows.length;
+      const customers = users.filter((u) => u.role === 'customer');
+      if (routeInfo.route === 'customers') {
+        return (
+          <AdminCustomersPage
+            users={customers}
+            runnersCount={runnersCount}
+            busyKey={busyKey}
+            joinedLabel={formatMonthYear}
+            onToggleStatus={(u) => handleToggleUserStatus(u.id, u.name, u.status)}
+            onExport={(rows) => {
+              const csv = [
+                'Name,Email,Phone,Status,Joined',
+                ...rows.map((u) => [u.name, u.email, u.phone || '', u.status, u.createdAt].map(csvCell).join(',')),
+              ].join('\n');
+              downloadTextFile('nyeri-customers.csv', csv, 'text/csv;charset=utf-8');
+            }}
+          />
+        );
+      }
       return (
-        <>
-          <div className="page-head">
-            <div>
-              <div className="eyebrow">Marketplace</div>
-              <h1 className="page-title" tabIndex={-1} id="page-h">
-                Users
-              </h1>
-              <p className="masthead-sub">
-                {showCustomers
-                  ? 'Every customer account: contact details, date joined and account standing.'
-                  : 'Availability, verification, account standing and commission across the book.'}
-              </p>
-            </div>
-          </div>
-
-          <div className="seg users-switch" role="group" aria-label="Show runners or customers">
-            <button
-              type="button"
-              aria-pressed={!showCustomers}
-              onClick={() => {
-                if (showCustomers) setPFilter('all');
-              }}
-            >
-              Runners
-              <span className="seg-count">{counts.all}</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={showCustomers}
-              onClick={() => setPFilter('customers')}
-            >
-              Customers
-              <span className="seg-count">{counts.customers}</span>
-            </button>
-          </div>
-
-          <div className="ops-toolbar">
-            {!showCustomers && (
-              <div className="seg" role="group" aria-label="Filter runners">
-                {runnerFilters.map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    aria-pressed={k === pFilter}
-                    onClick={() => setPFilter(k)}
-                  >
-                    {labels[k]}
-                    <span className="seg-count">{counts[k]}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-            <div className="ops-tools">
-              <input
-                className="input search-input"
-                type="search"
-                placeholder="Search names, services, areas, emails…"
-                value={providerQuery}
-                onChange={(ev) => setProviderQuery(ev.target.value)}
-                aria-label="Search directory"
-              />
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  if (pFilter === 'customers') {
-                    const csv = [
-                      'Name,Email,Phone,Status,Joined',
-                      ...customerUsers.map((u) =>
-                        [u.name, u.email, u.phone || '', u.status, u.createdAt]
-                          .map(csvCell)
-                          .join(','),
-                      ),
-                    ].join('\n');
-                    downloadTextFile('nyeri-customers.csv', csv, 'text/csv;charset=utf-8');
-                    return;
-                  }
-                  const csv = [
-                    'Name,Service,Area,ID check,Status,Rating,Owed KES,Completed',
-                    ...filteredProviders.map((p) =>
-                      [
-                        p.name,
-                        p.hasListing ? p.service : 'No listing yet',
-                        p.area,
-                        p.idCheck ?? '',
-                        p.userStatus,
-                        p.rating,
-                        p.owedKes,
-                        p.completed,
-                      ]
-                        .map(csvCell)
-                        .join(','),
-                    ),
-                  ].join('\n');
-                  downloadTextFile('nyeri-providers.csv', csv, 'text/csv;charset=utf-8');
-                }}
-              >
-                <Icon name="receipt" />
-                Export CSV
-              </button>
-            </div>
-          </div>
-
-          {pFilter === 'customers' ? (
-            <section className="card users-card" aria-labelledby="h-customers">
-              <div className="card-head">
-                <div>
-                  <h2 id="h-customers">Customer accounts</h2>
-                  <p className="sub">{customerUsers.length} registered customers</p>
-                </div>
-                <span className="count">{customerUsers.length}</span>
-              </div>
-              {customerUsers.length > 0 ? (
-                <AdminCustomersList
-                  users={customerUsers}
-                  busyKey={busyKey}
-                  joinedLabel={formatMonthYear}
-                  onToggleStatus={(u) => handleToggleUserStatus(u.id, u.name, u.status)}
-                />
-              ) : (
-                <EmptyNote>No customer accounts match your search.</EmptyNote>
-              )}
-            </section>
-          ) : (
-            <section className="card users-card" aria-labelledby="h-providers">
-              <div className="card-head">
-                <div>
-                  <h2 id="h-providers">
-                    {pFilter === 'all'
-                      ? 'All providers'
-                      : pFilter === 'online'
-                        ? 'Online providers'
-                        : pFilter === 'pending'
-                          ? 'Waiting for ID check'
-                          : 'Providers at risk'}
-                  </h2>
-                  <p className="sub">
-                    {filteredProviders.length} of {allRunnerRows.length} runners
-                  </p>
-                </div>
-                <span className="count">{filteredProviders.length}</span>
-              </div>
-
-              {filteredProviders.length > 0 ? (
-                <AdminProvidersList
-                  rows={filteredProviders}
-                  warnKes={COMMISSION_WARN_KES}
-                  blockKes={COMMISSION_BLOCK_LIMIT_KES}
-                  onOpen={(id) => navigate(`/admin/providers/${id}`)}
-                />
-              ) : (
-                <div className="page-empty">
-                  <div className="state">
-                    <span className="state-icon">
-                      <Icon name="shield" />
-                    </span>
-                    <div>
-                      <strong>No providers in this view</strong>
-                      <p>Clear the search or try another filter.</p>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </section>
-          )}
-        </>
+        <AdminRunnersPage
+          rows={allRunnerRows}
+          customersCount={customers.length}
+          warnKes={COMMISSION_WARN_KES}
+          blockKes={COMMISSION_BLOCK_LIMIT_KES}
+          onOpen={(id) => navigate(`/admin/providers/${id}`)}
+          onExport={(rows) => {
+            const csv = [
+              'Name,Service,Area,ID check,Status,Rating,Owed KES,Completed',
+              ...rows.map((p) =>
+                [p.name, p.hasListing ? p.service : 'No listing yet', p.area, p.idCheck ?? '', p.userStatus, p.rating, p.owedKes, p.completed]
+                  .map(csvCell)
+                  .join(','),
+              ),
+            ].join('\n');
+            downloadTextFile('nyeri-providers.csv', csv, 'text/csv;charset=utf-8');
+          }}
+        />
       );
     }
 
@@ -2506,7 +1903,7 @@ export const AdminWorkspace: React.FC = () => {
               <p className="masthead-sub">This provider could not be found.</p>
             </div>
             <button type="button" className="btn" onClick={() => navigate('/admin/users')}>
-              Back to users
+              Back to runners
             </button>
           </div>
         );
@@ -2531,7 +1928,7 @@ export const AdminWorkspace: React.FC = () => {
               </p>
             </div>
             <button type="button" className="btn" onClick={() => navigate('/admin/users')}>
-              Back to users
+              Back to runners
             </button>
           </div>
 
@@ -2993,11 +2390,12 @@ export const AdminWorkspace: React.FC = () => {
 
     /* ==================== 8. SUPPORT / INCIDENT REPORTS ==================== */
     if (routeInfo.route === 'support') {
+      const supportTab: 'tickets' | 'reports' = location.hash === '#reports' ? 'reports' : 'tickets';
+      const setSupportTab = (t: 'tickets' | 'reports') =>
+        navigate({ pathname: '/admin/support', hash: t === 'reports' ? '#reports' : '' }, { replace: true });
       const openCount = supportTickets.filter((t) => t.status === 'open').length;
       const reviewCount = supportTickets.filter((t) => t.status === 'in_progress').length;
       const resolvedCount = supportTickets.filter((t) => t.status === 'resolved').length;
-      const fromCustomers = supportTickets.filter((t) => t.requesterRole !== 'provider').length;
-      const fromProviders = supportTickets.length - fromCustomers;
       const ticketTime = (t: SupportTicket) => Date.parse(t.lastMessageAt || t.updatedAt);
       const q = supportQuery.trim().toLowerCase();
       const visibleTickets = supportTickets
@@ -3020,10 +2418,6 @@ export const AdminWorkspace: React.FC = () => {
             ticketTime(b) - ticketTime(a),
         );
       const shownTickets = visibleTickets.slice(0, supportShown);
-      const waiting = supportTickets
-        .filter((t) => t.status !== 'resolved')
-        .sort((a, b) => ticketTime(a) - ticketTime(b))
-        .slice(0, 4);
       // Open reports first, nearest 48-hour deadline first; decided ones newest decision first.
       const sortedReports = reports
         .slice()
@@ -3048,18 +2442,6 @@ export const AdminWorkspace: React.FC = () => {
         in_progress: ['soft', 'In review'],
         resolved: ['off', 'Resolved'],
       };
-      const stats: Array<{ label: string; value: number; note: string; icon: keyof typeof I; tone: string }> = [
-        { label: 'Open tickets', value: openCount, note: 'need a reply', icon: 'support', tone: openCount ? 'warn' : 'muted' },
-        { label: 'In review', value: reviewCount, note: 'being handled', icon: 'pulse', tone: 'muted' },
-        { label: 'Resolved', value: resolvedCount, note: 'closed', icon: 'check', tone: 'muted' },
-        {
-          label: 'Incident reports',
-          value: openReports.length,
-          note: openReports.length ? 'open to review' : `${reports.length} filed in total`,
-          icon: 'alert',
-          tone: openReports.length ? 'warn' : 'muted',
-        },
-      ];
 
       return (
         <div className="sd-page sd-admin">
@@ -3078,27 +2460,30 @@ export const AdminWorkspace: React.FC = () => {
             </button>
           </div>
 
-          <section className="card sd-stats" role="group" aria-label="Support summary">
-            {stats.map((st) => (
-              <div key={st.label} className="sd-stat">
-                <span className={`sd-stat-icon t-${st.tone}`} aria-hidden="true">
-                  <Icon name={st.icon} />
-                </span>
-                <div className="sd-stat-copy">
-                  <span className="sd-stat-label">{st.label}</span>
-                  <span className="sd-stat-value">
-                    <b>
-                      <CountUp text={String(st.value)} />
-                    </b>
-                    <small>{st.note}</small>
-                  </span>
-                </div>
-              </div>
-            ))}
-          </section>
+          <div className="ar-tiles" role="group" aria-label="Support summary">
+            <Tile tone="yellow" icon={<MessageSquare size={22} />} value={<CountUp text={String(openCount)} />} label="Open tickets" sub="need a reply"
+              onClick={() => { setSupportTab('tickets'); setSupportStatus('open'); setSupportShown(8); }} />
+            <Tile tone="blue" icon={<Activity size={22} />} value={<CountUp text={String(reviewCount)} />} label="In review" sub="being handled"
+              onClick={() => { setSupportTab('tickets'); setSupportStatus('in_progress'); setSupportShown(8); }} />
+            <Tile tone="teal" icon={<CheckCircle2 size={22} />} value={<CountUp text={String(resolvedCount)} />} label="Resolved" sub="closed"
+              onClick={() => { setSupportTab('tickets'); setSupportStatus('resolved'); setSupportShown(8); }} />
+            <Tile tone="coral" icon={<ShieldAlert size={22} />} value={<CountUp text={String(openReports.length)} />} label="Incident reports"
+              sub={openReports.length ? 'open to review' : `${reports.length} filed in total`}
+              onClick={() => { setSupportTab('reports'); setReportView('review'); }} />
+          </div>
 
-          <div className="sd-grid">
+          <div className="seg ar-support-tabs" role="group" aria-label="Support pages">
+            <button type="button" aria-pressed={supportTab === 'tickets'} onClick={() => setSupportTab('tickets')}>
+              Support tickets <span className="seg-count">{supportTickets.length}</span>
+            </button>
+            <button type="button" aria-pressed={supportTab === 'reports'} onClick={() => setSupportTab('reports')}>
+              Incident reports <span className="seg-count">{openReports.length}</span>
+            </button>
+          </div>
+
+          <div className="sd-grid ar-sd-one">
             <div className="sd-main">
+              {supportTab === 'tickets' && (
               <section className="card sd-tickets" aria-labelledby="h-support-tickets">
                 <div className="sd-tickets-head">
                   <h2 id="h-support-tickets">Support tickets</h2>
@@ -3245,7 +2630,9 @@ export const AdminWorkspace: React.FC = () => {
                   </div>
                 )}
               </section>
+              )}
 
+              {supportTab === 'reports' && (
               <section className="card sd-tickets ir-panel" aria-labelledby="h-support-reports">
                 <div className="sd-tickets-head">
                   <div>
@@ -3349,60 +2736,9 @@ export const AdminWorkspace: React.FC = () => {
                   </div>
                 )}
               </section>
+              )}
             </div>
 
-            <aside className="sd-side">
-              <section className="card sd-compose" aria-labelledby="h-support-waiting">
-                <h2 id="h-support-waiting">Waiting longest</h2>
-                <p className="sd-sub">Unresolved tickets, oldest activity first</p>
-                {waiting.length > 0 ? (
-                  <ul className="sd-wait">
-                    {waiting.map((t) => {
-                      const late = Date.now() - ticketTime(t) > MS_DAY;
-                      return (
-                        <li key={t.id}>
-                          <button type="button" onClick={() => navigate(`/admin/support/tickets/${t.id}`)}>
-                            <span>
-                              <strong>{t.subject}</strong>
-                              <small>
-                                {t.requesterName} · {t.requesterRole === 'provider' ? 'Provider' : 'Customer'}
-                              </small>
-                            </span>
-                            <em className={late ? 'is-late' : undefined}>{timeAgo(t.lastMessageAt || t.updatedAt)}</em>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : (
-                  <p className="note sd-note">Nothing waiting. Every ticket is resolved.</p>
-                )}
-
-                <dl className="sd-split">
-                  <div>
-                    <dt>From customers</dt>
-                    <dd>{fromCustomers}</dd>
-                  </div>
-                  <div>
-                    <dt>From providers</dt>
-                    <dd>{fromProviders}</dd>
-                  </div>
-                </dl>
-
-                <div className="sd-rules">
-                  <h3>Desk rules</h3>
-                  <p>
-                    <Icon name="clock" /> Reply within a day so trustworthy runners keep clear standing.
-                  </p>
-                  <p>
-                    <Icon name="receipt" /> Check the errand timeline, M-Pesa codes and handover proof first.
-                  </p>
-                  <p>
-                    <Icon name="check" /> Upholding a report about a runner: Minor warns, Standard adds a strike, Severe suspends.
-                  </p>
-                </div>
-              </section>
-            </aside>
           </div>
         </div>
       );
@@ -3739,7 +3075,7 @@ export const AdminWorkspace: React.FC = () => {
             <h1 className="page-title">Report not found</h1>
             <p className="masthead-sub">This report could not be found.</p>
           </div>
-          <button type="button" className="btn" onClick={() => navigate('/admin/support')}>
+          <button type="button" className="btn" onClick={() => navigate('/admin/support#reports')}>
             Back to support
           </button>
         </div>
@@ -3768,7 +3104,7 @@ export const AdminWorkspace: React.FC = () => {
               #{report.id.slice(0, 8).toUpperCase()}
             </p>
           </div>
-          <button type="button" className="btn" onClick={() => navigate('/admin/support')}>
+          <button type="button" className="btn" onClick={() => navigate('/admin/support#reports')}>
             Back to support
           </button>
         </div>
@@ -3921,7 +3257,7 @@ export const AdminWorkspace: React.FC = () => {
   };
 
   return (
-    <div className="nec-workspace nec-admin">
+    <div className="nec-workspace nec-admin ard">
       <a className="skip" href="#main">
         Skip to content
       </a>
@@ -3965,49 +3301,35 @@ export const AdminWorkspace: React.FC = () => {
               <Icon name="x" />
             </button>
           </div>
-          <p className="rail-label">Operations</p>
           <div id="side-links">
-            {navItems.map((n) => (
-              <button
-                key={n.id}
-                type="button"
-                className="nav-btn"
-                aria-current={n.id === parentNav ? 'page' : undefined}
-                onClick={() => {
-                  closeDrawer();
-                  navigate(n.path);
-                }}
-              >
-                <Icon name={n.icon} />
-                <span>{n.label}</span>
-                {Boolean(n.count) && (
-                  <span className="nav-count" aria-label={`${n.count} items`}>
-                    {n.count}
-                  </span>
-                )}
-              </button>
+            {navGroups.map((g, gi) => (
+              <div key={gi} className="ar-nav-g" role="group" aria-label={g.label || 'Home'}>
+                {g.label && <span className="ar-nav-h">{g.label}</span>}
+                {g.items.map((n) => (
+                  <button
+                    key={n.id}
+                    type="button"
+                    className="nav-btn"
+                    aria-current={n.current ? 'page' : undefined}
+                    onClick={() => {
+                      closeDrawer();
+                      navigate(n.path);
+                    }}
+                  >
+                    {n.current && <motion.span layoutId="ar-nav-on" className="ar-nav-bg" transition={{ duration: 0.55, ease: AR_EASE }} />}
+                    <n.icon size={18} strokeWidth={1.8} />
+                    <span>{n.label}</span>
+                    {Boolean(n.count) && (
+                      <span className="nav-count" aria-label={`${n.count} items`}>
+                        {n.count}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
             ))}
           </div>
           <div className="rail-spacer" />
-          <div className="rail-card">
-            <p className="kicker">Policy reminder</p>
-            <p>
-              Admin approval grants Express access before 5 rated errands. Commission blocks lift automatically upon M-Pesa settlement.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                closeDrawer();
-                setConfirmModal({
-                  title: 'Operations governance checklist',
-                  body: '1. Review provider phone & track record before granting Express access.\n2. Commission cap pauses listings at KES 500.\n3. Uphold reports as Minor (warning), Standard (strike) or Severe (suspend).',
-                  infoOnly: true,
-                });
-              }}
-            >
-              Read the checklist <Icon name="arrow" />
-            </button>
-          </div>
           <div className="rail-who">
             <div className="avatar" id="rail-avatar" aria-hidden="true">
               <AvatarContent name={adminUser?.name || 'Admin'} avatarUrl={adminUser?.avatarUrl} />
@@ -4075,31 +3397,7 @@ export const AdminWorkspace: React.FC = () => {
                   <span className="sample-pill">
                     <i /> Ops workspace
                   </span>
-                  <NotificationsDropdown
-                    items={noticeItems}
-                    serverNotifications={notifications.filter(
-                      (n) =>
-                        n.kind !== 'verification_requested' &&
-                        n.kind !== 'errand_reported' &&
-                        n.kind !== 'id_check_submitted',
-                    )}
-                    onMarkServerRead={(id) => {
-                      mockApi.markNotificationRead(id).catch(() => { });
-                      setNotifications((prev) =>
-                        prev.map((n) => (n.id === id ? { ...n, readAt: new Date().toISOString() } : n)),
-                      );
-                    }}
-                    onSelectServerNotification={(n) => {
-                      if (
-                        n.kind === 'support_ticket_created' ||
-                        n.kind === 'support_ticket_reply'
-                      ) {
-                        navigate('/admin/support');
-                      } else if (n.errandId) {
-                        navigate(`/admin/errands/${n.errandId}`);
-                      }
-                    }}
-                  />
+                  <AdminBell items={bellItems} onMarkAll={markAllBell} />
                   <ThemePickerDropdown themeId={themeId} onSelect={setThemeId} />
                   <FontPickerDropdown />
                   <TextSizeDropdown />
