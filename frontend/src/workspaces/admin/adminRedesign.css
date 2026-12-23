@@ -602,7 +602,7 @@ html[data-nec-workspace='true'] .nec-admin.ard main .vf-tabs.ar-hide:not(:focus-
 /* phones: stack the page note under the title, and let wide tables scroll sideways */
 @media (max-width: 720px) {
   .nec-admin.ard .ar-note-row { flex-direction: column; align-items: flex-start; gap: 6px; }
-  .nec-admin.ard .ar-ex-table { min-width: 860px; }
+  .nec-admin.ard .ar-ex-table { min-width: 960px; }
 }
 
 /* errand state: expired reply window replaces the status; other problems sit under it as a red line */
@@ -843,3 +843,6 @@ html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip { grid-template-c
   .nec-admin.ard .ar-pp-err button { flex-wrap: wrap; }
   .nec-admin.ard .ar-pp-err-r { flex-direction: row; align-items: center; }
 }
+
+/* Errands: Customer and Runner in their own columns, one line each */
+.nec-admin.ard .ar-ex-table .ar-ex-two b { white-space: nowrap; }
