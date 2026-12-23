@@ -337,91 +337,33 @@ html[data-nec-workspace="true"] .theme-swatch[data-sample="paper-slate"] {
   --ch-neutral: #9C9C9C;
 }
 
-/* Nyeri Coffee - Cream paper, roasted coffee & caramel */
-html[data-nec-workspace="true"][data-theme="nyeri-coffee"],
-html[data-nec-workspace="true"] .theme-swatch[data-sample="nyeri-coffee"] {
-  color-scheme: light;
-  --canvas: #EAE6E4;
-  --canvas-deep: #E6E1DD;
-  --surface: #FAF8F6;
-  --surface-raised: #FFFFFF;
-  --forest: #FCFBFA;
-  --forest-deep: #F8F6F3;
-  --line: #CECBC8;
-  --line-soft: #E1DFDD;
-  --line-strong: #B2ADA8;
-  --ink: #1A1718;
-  --ink-soft: #3D342D;
-  --muted: #675647;
-  --muted-2: #7C6854;
-  --primary: #6F4321;
-  --pop: #4E2F17;
-  --pop-text: #4E2F17;
-  --forest-mid: #623B1D;
-  --rail-ink: #1A1718;
-  --rail-muted: #3D342D;
-  --rail-subtle: #675647;
-  --rail-hover: #F3EFEB;
-  --rail-current: #E8E1DB;
-  --rail-line: #CECBC8;
-  --rail-tint: #F1ECE9;
-  --rail-accent: #6F4321;
-  --lime: #6F4321;
-  --lime-soft: #F1ECE9;
-  --pop-soft: #ECE8E5;
-  --chart: #6F4321;
-  --amber: #B45309;
-  --amber-soft: #FEF3C7;
-  --amber-ink: #78350F;
-  --danger: #BE123C;
-  --danger-soft: #FFE4E6;
-  --danger-on: #FFFFFF;
-  --ok: #047857;
-  --ok-soft: #D1FAE5;
-  --info: #1D4ED8;
-  --info-soft: #DBEAFE;
-  --shadow-card: 0 1px 2px rgba(26, 23, 24, 0.1), 0 3px 10px -2px rgba(26, 23, 24, 0.09);
-  --shadow-float: 0 20px 44px -12px rgba(26, 23, 24, 0.22);
-  --primary-ink: #FFFFFF;
-  --lime-ink: #FFFFFF;
-  --pop-ink: #FFFFFF;
-  --chart-2: #B7A190;
-  --ch-s1: #C8B8AB;
-  --ch-s2: #A68A75;
-  --ch-s3: #503018;
-  --ch-s5: #DED4CC;
-  --ch-s4: #6F4321;
-  --ch-neutral: #9C9187;
-}
-
-
 /* Warm: the exact palette and type of the Warm preview (port 5341) */
 html[data-nec-workspace="true"][data-theme="warm"],
 html[data-nec-workspace="true"] .theme-swatch[data-sample="warm"] {
   color-scheme: light;
-  --canvas: #FBF6EE;
-  --canvas-deep: #F5ECDF;
-  --surface: #FFFDF9;
+  --canvas: #F7F8F7;
+  --canvas-deep: #EFF1EF;
+  --surface: #FFFFFF;
   --surface-raised: #FFFFFF;
-  --forest: #FFFDF9;
-  --forest-deep: #F6EEE3;
-  --line: #E4D8C8;
-  --line-soft: #EFE6DA;
-  --line-strong: #D2C1AC;
-  --ink: #2B1F17;
-  --ink-soft: #5B4737;
-  --muted: #7E6957;
-  --muted-2: #8A7462;
+  --forest: #FFFFFF;
+  --forest-deep: #F3F5F3;
+  --line: #E2E6E3;
+  --line-soft: #ECEFED;
+  --line-strong: #C8CEC9;
+  --ink: #1B211E;
+  --ink-soft: #3D4842;
+  --muted: #5D6862;
+  --muted-2: #67726C;
   --primary: #1F6B46;
   --pop: #175236;
   --pop-text: #175236;
   --forest-mid: #1F6B46;
-  --rail-ink: #2B1F17;
-  --rail-muted: #5B4737;
-  --rail-subtle: #8A7462;
-  --rail-hover: #F6EEE3;
+  --rail-ink: #1B211E;
+  --rail-muted: #3D4842;
+  --rail-subtle: #67726C;
+  --rail-hover: #F2F4F2;
   --rail-current: #E3EFE5;
-  --rail-line: #EFE6DA;
+  --rail-line: #ECEFED;
   --rail-tint: #EEF5EF;
   --rail-accent: #1F6B46;
   --lime: #1F6B46;
@@ -438,8 +380,8 @@ html[data-nec-workspace="true"] .theme-swatch[data-sample="warm"] {
   --ok-soft: #E3EFE5;
   --info: #2C6E9B;
   --info-soft: #E2EDF5;
-  --shadow-card: 0 1px 2px rgba(70, 45, 20, 0.05), 0 10px 30px -18px rgba(70, 45, 20, 0.28);
-  --shadow-float: 0 30px 70px -30px rgba(70, 45, 20, 0.45);
+  --shadow-card: 0 1px 2px rgba(20, 30, 25, 0.05), 0 10px 30px -18px rgba(20, 30, 25, 0.22);
+  --shadow-float: 0 30px 70px -30px rgba(20, 30, 25, 0.35);
   --primary-ink: #FFFFFF;
   --lime-ink: #FFFFFF;
   --pop-ink: #FFFFFF;
@@ -449,7 +391,7 @@ html[data-nec-workspace="true"] .theme-swatch[data-sample="warm"] {
   --ch-s3: #175236;
   --ch-s5: #E3EFE5;
   --ch-s4: #1F6B46;
-  --ch-neutral: #A8937F;
+  --ch-neutral: #9AA49E;
   --font-display: 'Nunito Variable', 'Nunito', 'Figtree Variable', system-ui, sans-serif;
   --font-body: 'Figtree Variable', 'Figtree', system-ui, -apple-system, sans-serif;
 }
@@ -1536,367 +1478,6 @@ html[data-nec-workspace="true"] .theme-swatch[data-sample="white-forest-lime"] {
   --ch-s4: #52751B;
   --ch-neutral: #8D9592;
 }
-/* @generated-themes:end */
-
-/* ======================================================================================
-   Cream + white cards themes (hand-written, kept outside the generated region so
-   `npm run themes:generate` does not remove them). Cream page, pure white cards with a soft
-   shadow, warm brown text, one main colour. Card shape rules are at the end of cleanSharp.css.
-   ====================================================================================== */
-/* Cream & Green - Cream page, white cards & green */
-html[data-nec-workspace="true"][data-theme="cream-green"],
-html[data-nec-workspace="true"] .theme-swatch[data-sample="cream-green"] {
-  color-scheme: light;
-  --canvas: #FBF6EE;
-  --canvas-deep: #F5ECDF;
-  --surface: #FFFFFF;
-  --surface-raised: #FFFFFF;
-  --forest: #FFFFFF;
-  --forest-deep: #F6EEE3;
-  --line: #E4D8C8;
-  --line-soft: #EFE6DA;
-  --line-strong: #D2C1AC;
-  --ink: #2B1F17;
-  --ink-soft: #5B4737;
-  --muted: #7E6957;
-  --muted-2: #8A7462;
-  --primary: #1F6B46;
-  --pop: #175236;
-  --pop-text: #175236;
-  --forest-mid: #1F6B46;
-  --rail-ink: #2B1F17;
-  --rail-muted: #5B4737;
-  --rail-subtle: #8A7462;
-  --rail-hover: #F6EEE3;
-  --rail-current: #E1E5DA;
-  --rail-line: #EFE6DA;
-  --rail-tint: #EDF3F0;
-  --rail-accent: #1F6B46;
-  --lime: #1F6B46;
-  --lime-soft: #E4EDE9;
-  --pop-soft: #E4EDE9;
-  --chart: #1F6B46;
-  --amber: #B7791F;
-  --amber-soft: #FCF0D2;
-  --amber-ink: #7F5100;
-  --danger: #C2412D;
-  --danger-soft: #FBE4DF;
-  --danger-on: #FFFFFF;
-  --ok: #2F8F5B;
-  --ok-soft: #E3EFE5;
-  --info: #2C6E9B;
-  --info-soft: #E2EDF5;
-  --shadow-card: 0 1px 2px rgba(70, 45, 20, 0.05), 0 10px 30px -18px rgba(70, 45, 20, 0.28);
-  --shadow-float: 0 30px 70px -30px rgba(70, 45, 20, 0.45);
-  --primary-ink: #FFFFFF;
-  --lime-ink: #FFFFFF;
-  --pop-ink: #FFFFFF;
-  --chart-2: #8FB5A2;
-  --ch-s1: #BCD3C8;
-  --ch-s2: #62977E;
-  --ch-s3: #175236;
-  --ch-s5: #E4EDE9;
-  --ch-s4: #1F6B46;
-  --ch-neutral: #A8937F;
-  --font-display: 'Nunito Variable', 'Nunito', 'Figtree Variable', system-ui, sans-serif;
-  --font-body: 'Figtree Variable', 'Figtree', system-ui, -apple-system, sans-serif;
-}
-
-/* Cream & Cobalt - Cream page, white cards & cobalt blue */
-html[data-nec-workspace="true"][data-theme="cream-cobalt"],
-html[data-nec-workspace="true"] .theme-swatch[data-sample="cream-cobalt"] {
-  color-scheme: light;
-  --canvas: #FBF6EE;
-  --canvas-deep: #F5ECDF;
-  --surface: #FFFFFF;
-  --surface-raised: #FFFFFF;
-  --forest: #FFFFFF;
-  --forest-deep: #F6EEE3;
-  --line: #E4D8C8;
-  --line-soft: #EFE6DA;
-  --line-strong: #D2C1AC;
-  --ink: #2B1F17;
-  --ink-soft: #5B4737;
-  --muted: #7E6957;
-  --muted-2: #8A7462;
-  --primary: #1D4ED8;
-  --pop: #143797;
-  --pop-text: #143797;
-  --forest-mid: #1D4ED8;
-  --rail-ink: #2B1F17;
-  --rail-muted: #5B4737;
-  --rail-subtle: #8A7462;
-  --rail-hover: #F6EEE3;
-  --rail-current: #E0E2EB;
-  --rail-line: #EFE6DA;
-  --rail-tint: #EDF1FC;
-  --rail-accent: #1D4ED8;
-  --lime: #1D4ED8;
-  --lime-soft: #E4EAFA;
-  --pop-soft: #E4EAFA;
-  --chart: #1D4ED8;
-  --amber: #B7791F;
-  --amber-soft: #FCF0D2;
-  --amber-ink: #7F5100;
-  --danger: #C2412D;
-  --danger-soft: #FBE4DF;
-  --danger-on: #FFFFFF;
-  --ok: #2F8F5B;
-  --ok-soft: #E3EFE5;
-  --info: #2C6E9B;
-  --info-soft: #E2EDF5;
-  --shadow-card: 0 1px 2px rgba(70, 45, 20, 0.05), 0 10px 30px -18px rgba(70, 45, 20, 0.28);
-  --shadow-float: 0 30px 70px -30px rgba(70, 45, 20, 0.45);
-  --primary-ink: #FFFFFF;
-  --lime-ink: #FFFFFF;
-  --pop-ink: #FFFFFF;
-  --chart-2: #8EA6EC;
-  --ch-s1: #BBCAF3;
-  --ch-s2: #6183E4;
-  --ch-s3: #143797;
-  --ch-s5: #E4EAFA;
-  --ch-s4: #1D4ED8;
-  --ch-neutral: #A8937F;
-  --font-display: 'Nunito Variable', 'Nunito', 'Figtree Variable', system-ui, sans-serif;
-  --font-body: 'Figtree Variable', 'Figtree', system-ui, -apple-system, sans-serif;
-}
-
-/* Cream & Crimson - Cream page, white cards & crimson red */
-html[data-nec-workspace="true"][data-theme="cream-crimson"],
-html[data-nec-workspace="true"] .theme-swatch[data-sample="cream-crimson"] {
-  color-scheme: light;
-  --canvas: #FBF6EE;
-  --canvas-deep: #F5ECDF;
-  --surface: #FFFFFF;
-  --surface-raised: #FFFFFF;
-  --forest: #FFFFFF;
-  --forest-deep: #F6EEE3;
-  --line: #E4D8C8;
-  --line-soft: #EFE6DA;
-  --line-strong: #D2C1AC;
-  --ink: #2B1F17;
-  --ink-soft: #5B4737;
-  --muted: #7E6957;
-  --muted-2: #8A7462;
-  --primary: #B91C1C;
-  --pop: #821414;
-  --pop-text: #821414;
-  --forest-mid: #B91C1C;
-  --rail-ink: #2B1F17;
-  --rail-muted: #5B4737;
-  --rail-subtle: #8A7462;
-  --rail-hover: #F6EEE3;
-  --rail-current: #F3DCD5;
-  --rail-line: #EFE6DA;
-  --rail-tint: #F9EDED;
-  --rail-accent: #B91C1C;
-  --lime: #B91C1C;
-  --lime-soft: #F7E4E4;
-  --pop-soft: #F7E4E4;
-  --chart: #B91C1C;
-  --amber: #B7791F;
-  --amber-soft: #FCF0D2;
-  --amber-ink: #7F5100;
-  --danger: #C2412D;
-  --danger-soft: #FBE4DF;
-  --danger-on: #FFFFFF;
-  --ok: #2F8F5B;
-  --ok-soft: #E3EFE5;
-  --info: #2C6E9B;
-  --info-soft: #E2EDF5;
-  --shadow-card: 0 1px 2px rgba(70, 45, 20, 0.05), 0 10px 30px -18px rgba(70, 45, 20, 0.28);
-  --shadow-float: 0 30px 70px -30px rgba(70, 45, 20, 0.45);
-  --primary-ink: #FFFFFF;
-  --lime-ink: #FFFFFF;
-  --pop-ink: #FFFFFF;
-  --chart-2: #DC8E8E;
-  --ch-s1: #EABBBB;
-  --ch-s2: #CE6060;
-  --ch-s3: #821414;
-  --ch-s5: #F7E4E4;
-  --ch-s4: #B91C1C;
-  --ch-neutral: #A8937F;
-  --font-display: 'Nunito Variable', 'Nunito', 'Figtree Variable', system-ui, sans-serif;
-  --font-body: 'Figtree Variable', 'Figtree', system-ui, -apple-system, sans-serif;
-}
-
-/* Cream & Violet - Cream page, white cards & violet */
-html[data-nec-workspace="true"][data-theme="cream-violet"],
-html[data-nec-workspace="true"] .theme-swatch[data-sample="cream-violet"] {
-  color-scheme: light;
-  --canvas: #FBF6EE;
-  --canvas-deep: #F5ECDF;
-  --surface: #FFFFFF;
-  --surface-raised: #FFFFFF;
-  --forest: #FFFFFF;
-  --forest-deep: #F6EEE3;
-  --line: #E4D8C8;
-  --line-soft: #EFE6DA;
-  --line-strong: #D2C1AC;
-  --ink: #2B1F17;
-  --ink-soft: #5B4737;
-  --muted: #7E6957;
-  --muted-2: #8A7462;
-  --primary: #6D28D9;
-  --pop: #4C1C98;
-  --pop-text: #4C1C98;
-  --forest-mid: #6D28D9;
-  --rail-ink: #2B1F17;
-  --rail-muted: #5B4737;
-  --rail-subtle: #8A7462;
-  --rail-hover: #F6EEE3;
-  --rail-current: #EADDEB;
-  --rail-line: #EFE6DA;
-  --rail-tint: #F3EEFC;
-  --rail-accent: #6D28D9;
-  --lime: #6D28D9;
-  --lime-soft: #EDE5FA;
-  --pop-soft: #EDE5FA;
-  --chart: #6D28D9;
-  --amber: #B7791F;
-  --amber-soft: #FCF0D2;
-  --amber-ink: #7F5100;
-  --danger: #C2412D;
-  --danger-soft: #FBE4DF;
-  --danger-on: #FFFFFF;
-  --ok: #2F8F5B;
-  --ok-soft: #E3EFE5;
-  --info: #2C6E9B;
-  --info-soft: #E2EDF5;
-  --shadow-card: 0 1px 2px rgba(70, 45, 20, 0.05), 0 10px 30px -18px rgba(70, 45, 20, 0.28);
-  --shadow-float: 0 30px 70px -30px rgba(70, 45, 20, 0.45);
-  --primary-ink: #FFFFFF;
-  --lime-ink: #FFFFFF;
-  --pop-ink: #FFFFFF;
-  --chart-2: #B694EC;
-  --ch-s1: #D3BEF4;
-  --ch-s2: #9969E4;
-  --ch-s3: #4C1C98;
-  --ch-s5: #EDE5FA;
-  --ch-s4: #6D28D9;
-  --ch-neutral: #A8937F;
-  --font-display: 'Nunito Variable', 'Nunito', 'Figtree Variable', system-ui, sans-serif;
-  --font-body: 'Figtree Variable', 'Figtree', system-ui, -apple-system, sans-serif;
-}
-
-/* Cream & Terracotta - Cream page, white cards & terracotta orange */
-html[data-nec-workspace="true"][data-theme="cream-terracotta"],
-html[data-nec-workspace="true"] .theme-swatch[data-sample="cream-terracotta"] {
-  color-scheme: light;
-  --canvas: #FBF6EE;
-  --canvas-deep: #F5ECDF;
-  --surface: #FFFFFF;
-  --surface-raised: #FFFFFF;
-  --forest: #FFFFFF;
-  --forest-deep: #F6EEE3;
-  --line: #E4D8C8;
-  --line-soft: #EFE6DA;
-  --line-strong: #D2C1AC;
-  --ink: #2B1F17;
-  --ink-soft: #5B4737;
-  --muted: #7E6957;
-  --muted-2: #8A7462;
-  --primary: #B23B0B;
-  --pop: #7D2908;
-  --pop-text: #7D2908;
-  --forest-mid: #B23B0B;
-  --rail-ink: #2B1F17;
-  --rail-muted: #5B4737;
-  --rail-subtle: #8A7462;
-  --rail-hover: #F6EEE3;
-  --rail-current: #F2E0D3;
-  --rail-line: #EFE6DA;
-  --rail-tint: #F9EFEB;
-  --rail-accent: #B23B0B;
-  --lime: #B23B0B;
-  --lime-soft: #F6E7E2;
-  --pop-soft: #F6E7E2;
-  --chart: #B23B0B;
-  --amber: #B7791F;
-  --amber-soft: #FCF0D2;
-  --amber-ink: #7F5100;
-  --danger: #C2412D;
-  --danger-soft: #FBE4DF;
-  --danger-on: #FFFFFF;
-  --ok: #2F8F5B;
-  --ok-soft: #E3EFE5;
-  --info: #2C6E9B;
-  --info-soft: #E2EDF5;
-  --shadow-card: 0 1px 2px rgba(70, 45, 20, 0.05), 0 10px 30px -18px rgba(70, 45, 20, 0.28);
-  --shadow-float: 0 30px 70px -30px rgba(70, 45, 20, 0.45);
-  --primary-ink: #FFFFFF;
-  --lime-ink: #FFFFFF;
-  --pop-ink: #FFFFFF;
-  --chart-2: #D89D85;
-  --ch-s1: #E8C4B6;
-  --ch-s2: #C97654;
-  --ch-s3: #7D2908;
-  --ch-s5: #F6E7E2;
-  --ch-s4: #B23B0B;
-  --ch-neutral: #A8937F;
-  --font-display: 'Nunito Variable', 'Nunito', 'Figtree Variable', system-ui, sans-serif;
-  --font-body: 'Figtree Variable', 'Figtree', system-ui, -apple-system, sans-serif;
-}
-
-/* Cream & Teal - Cream page, white cards & teal */
-html[data-nec-workspace="true"][data-theme="cream-teal"],
-html[data-nec-workspace="true"] .theme-swatch[data-sample="cream-teal"] {
-  color-scheme: light;
-  --canvas: #FBF6EE;
-  --canvas-deep: #F5ECDF;
-  --surface: #FFFFFF;
-  --surface-raised: #FFFFFF;
-  --forest: #FFFFFF;
-  --forest-deep: #F6EEE3;
-  --line: #E4D8C8;
-  --line-soft: #EFE6DA;
-  --line-strong: #D2C1AC;
-  --ink: #2B1F17;
-  --ink-soft: #5B4737;
-  --muted: #7E6957;
-  --muted-2: #8A7462;
-  --primary: #0E7470;
-  --pop: #0A514E;
-  --pop-text: #0A514E;
-  --forest-mid: #0E7470;
-  --rail-ink: #2B1F17;
-  --rail-muted: #5B4737;
-  --rail-subtle: #8A7462;
-  --rail-hover: #F6EEE3;
-  --rail-current: #DFE6DF;
-  --rail-line: #EFE6DA;
-  --rail-tint: #ECF4F4;
-  --rail-accent: #0E7470;
-  --lime: #0E7470;
-  --lime-soft: #E2EEEE;
-  --pop-soft: #E2EEEE;
-  --chart: #0E7470;
-  --amber: #B7791F;
-  --amber-soft: #FCF0D2;
-  --amber-ink: #7F5100;
-  --danger: #C2412D;
-  --danger-soft: #FBE4DF;
-  --danger-on: #FFFFFF;
-  --ok: #2F8F5B;
-  --ok-soft: #E3EFE5;
-  --info: #2C6E9B;
-  --info-soft: #E2EDF5;
-  --shadow-card: 0 1px 2px rgba(70, 45, 20, 0.05), 0 10px 30px -18px rgba(70, 45, 20, 0.28);
-  --shadow-float: 0 30px 70px -30px rgba(70, 45, 20, 0.45);
-  --primary-ink: #FFFFFF;
-  --lime-ink: #FFFFFF;
-  --pop-ink: #FFFFFF;
-  --chart-2: #86BAB8;
-  --ch-s1: #B7D5D4;
-  --ch-s2: #569E9B;
-  --ch-s3: #0A514E;
-  --ch-s5: #E2EEEE;
-  --ch-s4: #0E7470;
-  --ch-neutral: #A8937F;
-  --font-display: 'Nunito Variable', 'Nunito', 'Figtree Variable', system-ui, sans-serif;
-  --font-body: 'Figtree Variable', 'Figtree', system-ui, -apple-system, sans-serif;
-}
-
 
 html[data-nec-workspace="true"] *,
 html[data-nec-workspace="true"] *::before,
@@ -6708,7 +6289,6 @@ html[data-nec-workspace="true"] .state.state-inline .btn {
   }
 }
 
-
 /* Test workspace: keep tools in their existing routes. */
 html[data-nec-workspace="true"] .profile-avatar-img {
   display: block;
@@ -7280,7 +6860,6 @@ html[data-nec-workspace="true"] .statement-error {
     font-size: 14px
   }
 }
-
 
 /* ============================================================
    NYERI ERRANDS - WORKSPACE CHARTS
@@ -7992,8 +7571,6 @@ html[data-nec-workspace="true"] .ch-tip[hidden] {
   }
 }
 
-
-
 /* Customer workspace additions */
 html[data-nec-workspace="true"] .cust-desk {
   min-width: 0;
@@ -8298,8 +7875,6 @@ html[data-nec-workspace="true"] .pay-table .r-actions {
     width: 100%
   }
 }
-
-
 
 /* Admin workspace additions */
 html[data-nec-workspace="true"] .ops-desk {
@@ -8926,8 +8501,6 @@ html[data-nec-workspace="true"] .fin-table td:last-child {
     content: none
   }
 }
-
-
 
 html[data-nec-workspace="true"] .rail-who>div {
   min-width: 0;
@@ -10289,7 +9862,6 @@ html[data-nec-workspace="true"] .theme-mini-card::after {
   border-radius: 99px;
 }
 
-
 /* ===================== Support desk (hub) ===================== */
 html[data-nec-workspace="true"] .sd-page {
   display: grid;
@@ -11574,11 +11146,23 @@ html[data-nec-workspace="true"] .seg.users-switch button {
 /* Users page (Warm theme): white card lifted off the cream page, like the Warm preview's People table */
 html[data-nec-workspace='true'][data-theme='warm'] .card.users-card {
   background: #ffffff;
-  border: 1px solid rgba(70, 45, 20, 0.1);
+  border: 1px solid rgba(20, 30, 25, 0.1);
   border-radius: 24px;
-  box-shadow: 0 1px 2px rgba(70, 45, 20, 0.05), 0 10px 30px -18px rgba(70, 45, 20, 0.28);
+  box-shadow: 0 1px 2px rgba(20, 30, 25, 0.05), 0 10px 30px -18px rgba(20, 30, 25, 0.28);
   overflow: hidden;
 }
 html[data-nec-workspace='true'][data-theme='warm'] .card.users-card .ac-table tbody tr:hover td {
-  background: #f6eee3;
+  background: #f3f5f3;
+}
+
+/* ---------------------------------------------------------------- responsiveness (Dec 2026) */
+/* Runner top bar: the Available / Express switch takes room, so below 1280px the Themes, Fonts and
+   Text size buttons show their icons only (same as on phones) and nothing is pushed off-screen. */
+@media (max-width: 1279px) {
+  html[data-nec-workspace="true"] .topbar:has(.presence) .theme-trigger { width: 34px; justify-content: center; padding: 0; }
+  html[data-nec-workspace="true"] .topbar:has(.presence) .theme-trigger-label { display: none; }
+}
+/* Phones: the second line of an overview row may wrap, so amounts at the end are never cut off. */
+@media (max-width: 520px) {
+  html[data-nec-workspace='true'][data-nec-workspace] .ow-copy small { white-space: normal; overflow: visible; }
 }

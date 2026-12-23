@@ -716,10 +716,13 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
       </MemoryRouter>,
     );
 
-    // The warning sits on the row as a small labelled flag; the actions live on the errand page.
+    // An expired reply window changes the errand's status itself (no extra icon); actions live on the errand page.
     await waitFor(() => {
-      expect(screen.getAllByLabelText(/problem: Reply window expired/i).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/^Reply window expired$/i).length).toBeGreaterThan(0);
     });
+    const expiredRow = screen.getByText(/Deliver urgent legal envelope in CBD/i).closest('tr')!;
+    expect(within(expiredRow).getByText(/^Reply window expired$/i)).toHaveClass('ar-st', 'late');
+    expect(within(expiredRow).queryByText(/^Awaiting reply$/i)).toBeNull();
     unmount();
 
     // Errand detail renders customer rating & review note
@@ -1204,12 +1207,12 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
       </MemoryRouter>,
     );
 
-    // The Errands list marks problems with a small labelled flag on the row; this errand must not get one.
+    // The Errands list shows problems in the status cell; this errand must not get one.
     await waitFor(() => {
       expect(screen.getByText(/Completed 4h ago awaiting confirmation/i)).toBeInTheDocument();
     });
     const oldRow = screen.getByText(/Completed 4h ago awaiting confirmation/i).closest('tr')!;
-    expect(oldRow.querySelector('.ar-ex-flag')).toBeNull();
+    expect(oldRow.querySelector('.ar-es-note, .ar-st.late')).toBeNull();
     expect(screen.queryByText(/Awaiting confirm ·/i)).toBeNull();
     unmountAdminErrands();
 

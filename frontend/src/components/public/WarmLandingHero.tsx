@@ -31,7 +31,7 @@ function MaskText({ text, className, as = 'div', delay = 0 }: { text: string; cl
   );
 }
 
-const AV_BG = ['#f3d9b1', '#cfe3d3', '#f6cdbf', '#d8d0ee', '#cfe0ec', '#f2e2a8'];
+const AV_BG = ['#f3d9b1', '#cfe3d3', '#f6cdbf', '#d8d0ee', '#cfe0ec', '#f6e7b0'];
 function Av({ name, url, size = '' }: { name: string; url?: string | null; size?: '' | 'sm' }) {
   const h = name.split('').reduce((a, c) => a + c.charCodeAt(0), 0);
   const ini = name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();

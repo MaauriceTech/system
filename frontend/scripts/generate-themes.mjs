@@ -82,7 +82,6 @@ const THEMES = [
     },
   },
   // Nyeri / Kenya-inspired set
-  { id: 'nyeri-coffee', name: 'Nyeri Coffee', tone: 'Cream paper, roasted coffee & caramel', group: 'light', base: '#A68A6D', primary: '#6F4321' },
   { id: 'aberdare-forest', name: 'Aberdare Forest', tone: 'Night forest, moss & fresh leaf', group: 'dusk', main: '#08140F', second: '#123D2A', loud: '#4ADE80' },
   { id: 'mt-kenya-dawn', name: 'Mt Kenya Dawn', tone: 'Morning sky & sunrise orange', group: 'light', base: '#8AA6C8', primary: '#C2410C' },
   { id: 'maasai-red', name: 'Maasai Red', tone: 'Black, shuka red & ember', group: 'oled', main: '#000000', second: '#5E1013', loud: '#FF4F45' },
@@ -116,7 +115,8 @@ const RETIRED = {
 
 // Retired theme ids → closest current theme, so saved preferences keep working.
 const LEGACY_SOURCE = {
-  // 'nyeri-coffee' and 'mt-kenya-dawn' are current themes again (Dec 2026 set), so they are not mapped.
+  // 'mt-kenya-dawn' is a current theme again (Dec 2026 set), so it is not mapped. Nyeri Coffee and the
+  // cream themes were removed (Dec 2026) and are mapped in themeCatalog.ts.
   // Previous set (replaced)
   'aberdare-mist': 'avocado-noir',
   'graphite-signal': 'jacaranda-dusk',

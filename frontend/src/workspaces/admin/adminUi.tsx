@@ -1,7 +1,7 @@
 /**
  * Admin redesign building blocks (ported from the 5356 admin preview, the user's PDF mockups).
  * Every colour comes from the workspace theme variables (adminRedesign.css), so the admin
- * follows whichever of the 32 themes is picked, light or dark.
+ * follows whichever of the 25 themes is picked, light or dark.
  */
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -104,9 +104,22 @@ export const DETAIL_WORD: Record<ErrandStatus, string> = {
 const ST_CLASS: Record<ErrandStatus, string> = {
   pending: 'open', accepted: 'book', in_progress: 'prog', completed: 'chk', confirmed: 'done', rejected: 'disp', cancelled: 'off',
 };
-export const Status = ({ s, label }: { s: ErrandStatus; label?: string }) => (
-  <span className={`ar-st ${ST_CLASS[s] || 'off'}`}><i aria-hidden="true" />{label || STATUS_WORD[s] || s}</span>
+export const Status = ({ s, label, cls }: { s: ErrandStatus; label?: string; cls?: string }) => (
+  <span className={`ar-st ${cls || ST_CLASS[s] || 'off'}`}><i aria-hidden="true" />{label || STATUS_WORD[s] || s}</span>
 );
+
+/* The reply window running out IS the errand's state, so it replaces "Awaiting reply".
+   Other problems (an open report, a blocked runner) sit as a short red line under the normal status. */
+export const EXPIRED_FLAG = 'Reply window expired';
+export const ErrandState = ({ s, flag, label }: { s: ErrandStatus; flag?: string | null; label?: string }) => {
+  if (flag === EXPIRED_FLAG) return <span className="ar-es"><Status s={s} cls="late" label={EXPIRED_FLAG} /></span>;
+  return (
+    <span className="ar-es">
+      <Status s={s} label={label} />
+      {flag && <small className="ar-es-note">{flag}</small>}
+    </span>
+  );
+};
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'info' | 'mute';
 export const Tag = ({ tone, children }: { tone: Tone; children: ReactNode }) => <span className={`ar-tag ${tone}`}>{children}</span>;
