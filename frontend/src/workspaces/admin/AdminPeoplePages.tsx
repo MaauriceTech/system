@@ -1,6 +1,6 @@
 /**
  * Admin Runners and Customers pages (5356 design). Real rows, real filters, real CSV export;
- * a runner row opens the real provider profile, Suspend / Reactivate uses the real confirm.
+ * a runner row opens the provider profile panel (AdminProviderPanel) over this list, Suspend / Reactivate uses the real confirm.
  */
 import { useState } from 'react';
 import { Check, Clock, Download, X, Zap } from 'lucide-react';
@@ -14,16 +14,16 @@ export interface RunnerRow {
   userStatus: 'active' | 'suspended'; idCheck?: IdCheckStatus;
 }
 
-type RunnerStatus = 'Active' | 'Near limit' | 'Commission blocked' | 'Hidden · strikes' | 'Suspended';
-const runnerStatus = (p: RunnerRow, warnKes: number): RunnerStatus =>
+export type RunnerStatus = 'Active' | 'Near limit' | 'Commission blocked' | 'Hidden · strikes' | 'Suspended';
+export const runnerStatus = (p: Pick<RunnerRow, 'userStatus' | 'isBlocked' | 'strikePaused' | 'owedKes'>, warnKes: number): RunnerStatus =>
   p.userStatus === 'suspended' ? 'Suspended' : p.isBlocked ? 'Commission blocked' : p.strikePaused ? 'Hidden · strikes' : p.owedKes >= warnKes ? 'Near limit' : 'Active';
 const STATUS_NOTE = (warnKes: number): Record<RunnerStatus, string> => ({
   Active: 'Good standing', 'Near limit': `Warning from ${kes(warnKes)}`, 'Commission blocked': 'Listing paused',
   'Hidden · strikes': 'Hidden from customers', Suspended: 'Cannot sign in',
 });
-const RunnerStatusPill = ({ s, warnKes }: { s: RunnerStatus; warnKes: number }) => (
+export const RunnerStatusPill = ({ s, warnKes, note = true }: { s: RunnerStatus; warnKes: number; note?: boolean }) => (
   <span className={`ar-rs ${s === 'Active' ? 'ok' : s === 'Near limit' ? 'warn' : 'bad'}`}>
-    <span className="ar-rs-pill"><i aria-hidden="true" />{s}</span><small>{STATUS_NOTE(warnKes)[s]}</small>
+    <span className="ar-rs-pill"><i aria-hidden="true" />{s}</span>{note && <small>{STATUS_NOTE(warnKes)[s]}</small>}
   </span>
 );
 
