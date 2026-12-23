@@ -7,7 +7,7 @@ import { AlertTriangle, Check, ChevronLeft, ChevronRight, Clock, FileText, Star,
 import { AREAS } from '../../data/constants';
 import type { Errand, ErrandStatus } from '../../types';
 import { fmt, fullErrandTitle, parseErrandDescription, REPLY_WINDOW_MIN, AUTO_CONFIRM_HOURS, MS_HOUR, timeAgo } from '../workspaceCore';
-import { ArHead, Card, Chips, DETAIL_WORD, Modal, SearchBox, Status, SvcIcon, Tag, kes } from './adminUi';
+import { ArHead, Card, Chips, DETAIL_WORD, EXPIRED_FLAG, ErrandState, Modal, SearchBox, SvcIcon, Tag, kes } from './adminUi';
 
 const GROUP: Record<'live' | 'done' | 'off', ErrandStatus[]> = {
   live: ['pending', 'accepted', 'in_progress', 'completed'],
@@ -58,7 +58,7 @@ export function AdminErrandsList({ errands, customerName, providerName, flagOf, 
           <span>{list.length.toLocaleString('en-KE')} {list.length === 1 ? 'errand' : 'errands'} · newest first · click an errand to open it</span>
         </div>
         <div className="ar-tw">
-        <table className="ar-ex-table">
+        <table className="ar-ex-table ar-stack">
           <colgroup><col style={{ width: '38%' }} /><col style={{ width: '23%' }} /><col style={{ width: '11%' }} /><col style={{ width: '11%' }} /><col /></colgroup>
           <thead><tr><th>Errand</th><th>Customer → Runner</th><th>Posted</th><th className="r">Fee</th><th>Status</th></tr></thead>
           <tbody>
@@ -66,7 +66,7 @@ export function AdminErrandsList({ errands, customerName, providerName, flagOf, 
               const flag = flagOf(e);
               return (
                 <tr key={e.id} tabIndex={0} onClick={() => onOpen(e.id)} onKeyDown={(ev) => { if (ev.key === 'Enter') onOpen(e.id); }}>
-                  <td>
+                  <td className="ar-cell-main">
                     <span className="ar-ex-errand">
                       <SvcIcon s={e.serviceType} size={38} />
                       <span>
@@ -75,13 +75,12 @@ export function AdminErrandsList({ errands, customerName, providerName, flagOf, 
                       </span>
                     </span>
                   </td>
-                  <td><span className="ar-ex-two"><b>{customerName(e)}</b><small>→ {providerName(e)}</small></span></td>
-                  <td className="ar-ex-dim">{timeAgo(e.createdAt)}</td>
-                  <td className="r">{kes(e.serviceFee)}</td>
-                  <td>
+                  <td data-label="Customer → Runner"><span className="ar-ex-two"><b>{customerName(e)}</b><small>→ {providerName(e)}</small></span></td>
+                  <td className="ar-ex-dim" data-label="Posted">{timeAgo(e.createdAt)}</td>
+                  <td className="r" data-label="Fee">{kes(e.serviceFee)}</td>
+                  <td className="ar-cell-wide" data-label="Status">
                     <span className="ar-ex-st">
-                      <Status s={e.status} />
-                      {flag ? <span className="ar-ex-flag" title={flag} aria-label={`Problem: ${flag}`}><AlertTriangle size={12} /></span> : <span aria-hidden="true" />}
+                      <ErrandState s={e.status} flag={flag} />
                       <ChevronRight size={16} className="ar-ex-go" aria-hidden="true" />
                     </span>
                   </td>
@@ -202,12 +201,20 @@ export function AdminErrandPage({ e, customer, customerPhone, runner, flag, link
                 {brief.summary && brief.summary !== title && <p>{brief.summary}</p>}
               </div>
               <div className="ar-brief-tags">
-                <Status s={e.status} label={DETAIL_WORD[e.status]} />
+                <ErrandState s={e.status} flag={flag === EXPIRED_FLAG ? flag : null} label={DETAIL_WORD[e.status]} />
                 {e.urgency === 'express' && <span className="ar-xp big"><Zap size={12} />Express</span>}
               </div>
             </div>
             {flag && (
-              <div className="ar-warn" role="note"><AlertTriangle size={18} aria-hidden="true" /><div><b>{flag}</b><span>Review provider compliance or linked incident reports below.</span></div></div>
+              <div className="ar-warn" role="note"><AlertTriangle size={18} aria-hidden="true" /><div><b>{flag}</b><span>{
+                flag === EXPIRED_FLAG
+                  ? `${runner} did not reply within ${e.urgency === 'express' ? '15 min' : '1 h 30 min'}. The customer can choose another runner.`
+                  : flag === 'Open incident report'
+                    ? 'A report about this errand is waiting for a decision.'
+                    : flag === 'Provider commission blocked'
+                      ? 'The runner owes KES 500 or more in commission, so their listing is paused until they pay.'
+                      : 'Check the runner and any linked report below.'
+              }</span></div></div>
             )}
             <div className="ar-kv">
               <div><span>Customer</span><b>{customer} · {customerPhone}</b></div>

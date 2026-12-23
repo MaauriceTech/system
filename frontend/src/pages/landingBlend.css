@@ -39,20 +39,6 @@ html[data-nec-public="true"][data-theme="warm"] .wl-page {
   --l-sh-lg: 0 30px 70px -30px rgba(0, 0, 0, 0.45);
 }
 
-/* Cream + white cards themes: Warm's cream page and warm shadows, with the theme's own colour */
-html[data-nec-public="true"][data-theme^="cream-"] .wl-page {
-  --l-bg: #ffffff;
-  --l-panel: #ffffff;
-  --l-band: #f5f5f4;
-  --l-ink: #1c1c1a;
-  --l-ink-2: #4a4a47;
-  --l-muted: #8a8a86;
-  --l-hair: rgba(0, 0, 0, 0.1);
-  --l-hair-2: rgba(0, 0, 0, 0.18);
-  --l-sh: 0 1px 2px rgba(0, 0, 0, 0.05), 0 10px 30px -18px rgba(0, 0, 0, 0.28);
-  --l-sh-lg: 0 30px 70px -30px rgba(0, 0, 0, 0.45);
-}
-
 /* ---------- type: same families as the hero (respecting the Fonts picker) ---------- */
 html[data-nec-public="true"]:not([data-font]) .wl-page,
 html[data-nec-public="true"]:not([data-font]) .wl-page .pub-header {
@@ -131,7 +117,7 @@ html[data-nec-public="true"] .wl-page main :is(.pub-btn-outline, .pub-btn-soft):
 html[data-nec-public="true"] .wl-page .pub-tabs { background: color-mix(in srgb, var(--l-ink) 8%, var(--l-panel)); border: 0; }
 html[data-nec-public="true"] .wl-page .pub-tab { color: var(--l-muted); font-weight: 700; }
 html[data-nec-public="true"] .wl-page .pub-tab[aria-selected="true"] {
-  background: var(--l-panel); color: var(--l-ink); box-shadow: 0 2px 8px -2px rgba(70, 45, 20, 0.25);
+  background: var(--l-panel); color: var(--l-ink); box-shadow: 0 2px 8px -2px rgba(20, 30, 25, 0.25);
 }
 html[data-nec-public="true"] .wl-page .pub-filter-pill {
   border: 1px solid var(--l-hair-2); background: var(--l-panel); color: var(--l-ink-2); font-weight: 650;

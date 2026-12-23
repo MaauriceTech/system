@@ -1,7 +1,7 @@
 /* =====================================================================================
    Admin redesign (from the 5356 preview / the user's PDF admin mockups), on the real admin.
    No fixed colours: everything maps to the workspace theme variables so the admin blends
-   with all 32 themes (light, white, cream, mono, dusk and true-black OLED).
+   with all 25 themes (light, white, mono, dusk and true-black OLED).
      PDF yellow  → --amber      PDF teal → --ok      PDF blue → --info      PDF coral → --danger
      PDF navy    → --primary    page bg  → --canvas  card     → --surface   lines    → --line*
    ===================================================================================== */
@@ -327,7 +327,6 @@ html[data-nec-workspace='true'] .nec-admin.ard .topbar { background: color-mix(i
 .nec-admin.ard .ar-ex-st { display: flex; align-items: center; gap: 8px; }
 .nec-admin.ard .ar-ex-go { color: var(--muted-2); margin-left: auto; flex: none; transition: transform 0.2s, color 0.2s; }
 .nec-admin.ard .ar-ex-table tbody tr:hover .ar-ex-go { transform: translateX(2px); color: var(--ink); }
-.nec-admin.ard .ar-ex-flag { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: var(--ar-coral); color: var(--danger); flex: none; }
 .nec-admin.ard .ar-ex-foot { font-size: 12.5px; color: var(--muted); padding: 10px 10px 8px; border-top: 1px solid var(--line-soft); }
 .nec-admin.ard .ar-ex-empty { text-align: center; color: var(--muted) !important; font-weight: 500 !important; height: 80px !important; }
 
@@ -594,9 +593,6 @@ html[data-nec-workspace='true'] .nec-admin.ard main .vf-tabs.ar-hide:not(:focus-
 .nec-admin.ard .ar-page { padding-top: 22px; }
 /* workspace.css makes svgs block-level; inline icons inside text lines stay inline here */
 .nec-admin.ard .ar-sub svg, .nec-admin.ard .ar-xp svg, .nec-admin.ard .ar-ok svg { display: inline-block; vertical-align: -1px; flex: none; }
-/* status cell: pill · warning slot · arrow, so the arrow lines up on every row */
-.nec-admin.ard .ar-ex-st { display: grid; grid-template-columns: auto 22px 1fr; align-items: center; gap: 8px; min-width: 196px; }
-.nec-admin.ard .ar-ex-st .ar-ex-go { justify-self: end; }
 
 /* Support: one column, tickets / incident reports toggle (5356) */
 .nec-admin.ard .ar-support-tabs { margin: 4px 0 18px; }
@@ -607,4 +603,94 @@ html[data-nec-workspace='true'] .nec-admin.ard main .vf-tabs.ar-hide:not(:focus-
 @media (max-width: 720px) {
   .nec-admin.ard .ar-note-row { flex-direction: column; align-items: flex-start; gap: 6px; }
   .nec-admin.ard .ar-ex-table { min-width: 860px; }
+}
+
+/* errand state: expired reply window replaces the status; other problems sit under it as a red line */
+.nec-admin.ard .ar-st.late { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 50%, transparent); background: var(--ar-coral); }
+.nec-admin.ard .ar-es { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.nec-admin.ard .ar-es-note { color: var(--danger); font-size: 12px; font-weight: 600; line-height: 1.25; }
+.nec-admin.ard .ar-ex-st { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.nec-admin.ard .ar-ex-st .ar-ex-go { flex: none; }
+
+/* ---------------------------------------------------------------- narrow tables become cards */
+/* The Errands, Runners, Customers, Finance and Overview tables turn each row into a card when the
+   space they get is narrow (a phone, a tablet, a laptop with the side menu open, or large text):
+   the main item on top, then the other columns as small labelled cells. Nothing scrolls sideways.
+   Container queries measure the table's own space, not the screen. */
+.nec-admin.ard .ar-tw:has(> .ar-stack), .nec-admin.ard .table-wrap:has(> .ar-stack) { container-type: inline-size; }
+@container (max-width: 900px) {
+  .nec-admin.ard table.ar-stack { min-width: 0 !important; table-layout: auto; display: block; width: 100%; }
+  .nec-admin.ard table.ar-stack colgroup { display: none; }
+  .nec-admin.ard table.ar-stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .nec-admin.ard table.ar-stack tbody { display: block; }
+  .nec-admin.ard table.ar-stack tbody tr {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px;
+    padding: 16px 4px; border-top: 1px solid var(--line-soft);
+  }
+  .nec-admin.ard table.ar-stack tbody tr:first-child { border-top: 0; }
+  .nec-admin.ard table.ar-stack tbody tr:hover td { background: transparent; }
+  .nec-admin.ard table.ar-stack tbody td {
+    display: block; padding: 0 !important; border: 0 !important; min-width: 0; text-align: left !important;
+    overflow-wrap: anywhere;
+  }
+  .nec-admin.ard table.ar-stack td[data-label]::before {
+    content: attr(data-label); display: block; margin-bottom: 3px;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted);
+  }
+  .nec-admin.ard table.ar-stack td.ar-cell-main, .nec-admin.ard table.ar-stack td.ar-cell-wide { grid-column: 1 / -1; }
+  .nec-admin.ard table.ar-stack td[colspan] { grid-column: 1 / -1; text-align: center !important; }
+  .nec-admin.ard table.ar-stack td.ar-cell-act .ar-btn { width: 100%; justify-content: center; }
+  .nec-admin.ard table.ar-stack td.ar-cell-hide { display: none; }
+  /* Errands: full titles (no cut-off) and the status with its arrow on one line */
+  .nec-admin.ard .ar-ex-table.ar-stack .ar-ex-errand b { white-space: normal; overflow: visible; text-overflow: clip; }
+  .nec-admin.ard .ar-ex-table.ar-stack td { height: auto; white-space: normal; overflow: visible; }
+  .nec-admin.ard .ar-ex-table.ar-stack .ar-ex-errand small { overflow: visible; white-space: normal; }
+  .nec-admin.ard .ar-ex-table.ar-stack .ar-ex-st { width: 100%; }
+}
+/* medium space (600–900px): the detail cells sit in one row under the main item */
+@container (min-width: 600px) and (max-width: 900px) {
+  .nec-admin.ard table.ar-stack tbody tr { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 16px 8px; }
+  .nec-admin.ard table.ar-stack tbody tr:has(> td[data-label="Verification"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .nec-admin.ard table.ar-stack tbody tr:has(> td[data-label="Age"]) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .nec-admin.ard table.ar-stack tbody tr:has(> td[data-label="Last payment"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .nec-admin.ard table.ar-stack td.ar-cell-wide { grid-column: auto; }
+  .nec-admin.ard table.ar-stack td.ar-cell-act { align-self: center; }
+  .nec-admin.ard table.ar-stack td.ar-cell-act .ar-btn { width: auto; }
+}
+/* small space (under 600px): errand cards show title, status, customer → runner, then posted | fee */
+@container (max-width: 599px) {
+  .nec-admin.ard .ar-ex-table.ar-stack td.ar-cell-wide { order: 1; }
+  .nec-admin.ard .ar-ex-table.ar-stack td.ar-cell-wide::before { display: none; }
+  .nec-admin.ard .ar-ex-table.ar-stack td[data-label="Customer → Runner"] { order: 2; grid-column: 1 / -1; }
+  .nec-admin.ard .ar-ex-table.ar-stack td[data-label="Posted"] { order: 3; }
+  .nec-admin.ard .ar-ex-table.ar-stack td[data-label="Fee"] { order: 4; }
+  .nec-admin.ard .ar-ex-table.ar-stack .ar-ex-two { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
+  .nec-admin.ard .ar-ex-table.ar-stack .ar-ex-two small { margin-top: 0; font-size: 14px; }
+  .nec-admin.ard .ar-ex-table.ar-stack tbody tr { gap: 10px 16px; }
+}
+/* phones */
+@media (max-width: 720px) {
+  /* Errand page: tags drop under the title so the title keeps the full width */
+  .nec-admin.ard .ar-brief { flex-wrap: wrap; }
+  .nec-admin.ard .ar-brief .m { flex: 1 1 calc(100% - 64px); }
+  .nec-admin.ard .ar-brief-tags { order: 3; flex-basis: 100%; justify-content: flex-start; padding-left: 62px; }
+  /* Notifications: the bell sits left of centre on phones, so the panel spans the screen under the top bar */
+  .nec-admin.ard .ar-nt { position: fixed; left: 12px; right: 12px; top: 68px; width: auto; max-height: calc(100dvh - 84px); overflow-y: auto; transform-origin: top center; }
+  /* Support: filter chips wrap instead of running off the edge */
+  .nec-admin.ard .sd-filters, .nec-admin.ard .sd-seg { flex-wrap: wrap; overflow-x: visible; max-width: 100%; }
+}
+
+/* Insights KPI cards: flexible columns so the wider admin gap never pushes the last card off-screen */
+html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1180px) { html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip { grid-template-columns: minmax(0, 1fr); } }
+
+/* mid-width tables: the Status column takes the width its pill needs; long titles shorten instead */
+@container (min-width: 901px) and (max-width: 1120px) {
+  .nec-admin.ard .ar-ex-table { table-layout: auto; min-width: 0; }
+  .nec-admin.ard .ar-ex-table col { width: auto !important; }
+  .nec-admin.ard .ar-ex-table td:first-child, .nec-admin.ard .ar-ex-table th:first-child { width: 60%; max-width: 0; }
+  .nec-admin.ard .ar-ex-table td:nth-child(2) { max-width: 180px; }
+  .nec-admin.ard .ar-ex-table .ar-ex-two b, .nec-admin.ard .ar-ex-table .ar-ex-two small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nec-admin.ard .ar-ex-table .ar-ex-st { gap: 8px; }
 }

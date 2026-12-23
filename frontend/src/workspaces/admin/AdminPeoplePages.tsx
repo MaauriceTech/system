@@ -71,7 +71,7 @@ export function AdminRunnersPage({ rows, customersCount, warnKes, blockKes, onOp
         <p className="ar-cap">{list.length} of {rows.length} runners</p>
         {list.length ? (
           <div className="ar-tw">
-            <table className="ar-table">
+            <table className="ar-table ar-stack">
               <thead><tr><th>Provider</th><th>Verification</th><th>Availability</th><th>Rating</th><th className="r">Commission</th><th className="r">Errands</th><th>Status</th></tr></thead>
               <tbody>
                 {list.map((p) => {
@@ -79,17 +79,17 @@ export function AdminRunnersPage({ rows, customersCount, warnKes, blockKes, onOp
                   const paused = p.isBlocked || p.strikePaused;
                   return (
                     <tr key={p.id} className="click" tabIndex={0} onClick={() => onOpen(p.id)} onKeyDown={(e) => { if (e.key === 'Enter') onOpen(p.id); }}>
-                      <td><span className="ar-person"><Avatar name={p.name} url={p.avatarUrl} /><span><b className="ar-strong">{p.name}</b><small className="ar-sub">{p.hasListing ? `${p.service} · ${p.area}` : 'No listing yet'}</small></span></span></td>
-                      <td><IdCell s={p.idCheck} />{xp && <small className="ar-sub"><Zap size={11} /> {xp}</small>}</td>
-                      <td>
+                      <td className="ar-cell-main"><span className="ar-person"><Avatar name={p.name} url={p.avatarUrl} /><span><b className="ar-strong">{p.name}</b><small className="ar-sub">{p.hasListing ? `${p.service} · ${p.area}` : 'No listing yet'}</small></span></span></td>
+                      <td data-label="Verification"><IdCell s={p.idCheck} />{xp && <small className="ar-sub"><Zap size={11} /> {xp}</small>}</td>
+                      <td data-label="Availability">
                         {p.userStatus === 'suspended' ? <span className="ar-avail"><i />Offline</span>
                           : paused ? <span className="ar-avail pause"><i />Paused</span>
                           : <span className={`ar-avail${p.online ? ' on' : ''}`}><i />{p.online ? 'Online' : 'Offline'}</span>}
                       </td>
-                      <td>{p.ratingCount ? <>{p.rating.toFixed(1)} ★ <span className="ar-dim">({p.ratingCount})</span></> : <span className="ar-dim">No ratings</span>}</td>
-                      <td className="r"><b className={`ar-strong${p.owedKes >= blockKes ? ' ar-bad-t' : ''}`}>{kes(p.owedKes)}</b></td>
-                      <td className="r">{p.completed}</td>
-                      <td><RunnerStatusPill s={runnerStatus(p, warnKes)} warnKes={warnKes} /></td>
+                      <td data-label="Rating">{p.ratingCount ? <>{p.rating.toFixed(1)} ★ <span className="ar-dim">({p.ratingCount})</span></> : <span className="ar-dim">No ratings</span>}</td>
+                      <td className="r" data-label="Commission"><b className={`ar-strong${p.owedKes >= blockKes ? ' ar-bad-t' : ''}`}>{kes(p.owedKes)}</b></td>
+                      <td className="r" data-label="Errands">{p.completed}</td>
+                      <td data-label="Status"><RunnerStatusPill s={runnerStatus(p, warnKes)} warnKes={warnKes} /></td>
                     </tr>
                   );
                 })}
@@ -123,18 +123,18 @@ export function AdminCustomersPage({ users, runnersCount, busyKey, joinedLabel, 
           <span className="ar-cap" style={{ margin: 0 }}>{list.length} of {users.length} customers</span>
         </div>
         <div className="ar-tw">
-          <table className="ar-table">
+          <table className="ar-table ar-stack">
             <thead><tr><th>Customer</th><th>Phone</th><th>Status</th><th>Joined</th><th className="r"><span className="sr-only">Action</span></th></tr></thead>
             <tbody>
               {list.map((c) => {
                 const sus = c.status === 'suspended';
                 return (
                   <tr key={c.id}>
-                    <td><span className="ar-person"><Avatar name={c.name} url={c.avatarUrl} /><span><b className="ar-strong">{c.name}</b><small className="ar-sub">{c.email}</small></span></span></td>
-                    <td>{c.phone || <span className="ar-dim">-</span>}</td>
-                    <td><Tag tone={sus ? 'bad' : 'ok'}>{sus ? 'Suspended' : 'Active'}</Tag></td>
-                    <td>{joinedLabel(c.createdAt)}</td>
-                    <td className="r">
+                    <td className="ar-cell-main"><span className="ar-person"><Avatar name={c.name} url={c.avatarUrl} /><span><b className="ar-strong">{c.name}</b><small className="ar-sub">{c.email}</small></span></span></td>
+                    <td data-label="Phone">{c.phone || <span className="ar-dim">-</span>}</td>
+                    <td data-label="Status"><Tag tone={sus ? 'bad' : 'ok'}>{sus ? 'Suspended' : 'Active'}</Tag></td>
+                    <td data-label="Joined">{joinedLabel(c.createdAt)}</td>
+                    <td className="r ar-cell-wide ar-cell-act">
                       <button type="button" className={`ar-btn sm${sus ? '' : ' danger'}`} disabled={busyKey === `usr-${c.id}`} onClick={() => onToggleStatus(c)}>
                         {sus ? 'Reactivate' : 'Suspend'}
                       </button>

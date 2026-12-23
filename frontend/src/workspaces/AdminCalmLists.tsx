@@ -391,7 +391,7 @@ export const AdminBalancesList: React.FC<{
   onOpen: (id: string) => void;
 }> = ({ rows, warnKes, blockKes, onOpen }) => (
   <div className="table-wrap ac-wrap">
-    <table className="ac-table">
+    <table className="ac-table ar-stack">
       <thead>
         <tr>
           <th scope="col">Provider</th>
@@ -411,7 +411,7 @@ export const AdminBalancesList: React.FC<{
           const near = !blocked && p.owedKes >= warnKes;
           return (
             <tr key={p.id} onClick={(ev) => go(ev, () => onOpen(p.id))}>
-              <td>
+              <td className="ar-cell-main">
                 <div className="ac-who">
                   <span className="avatar ac-ava" aria-hidden="true">
                     <AvatarContent name={p.name} avatarUrl={p.avatarUrl} />
@@ -432,7 +432,7 @@ export const AdminBalancesList: React.FC<{
                   </span>
                 </div>
               </td>
-              <td>
+              <td data-label="Standing">
                 {blocked ? (
                   <Dot tone="bad">Blocked</Dot>
                 ) : near ? (
@@ -443,12 +443,12 @@ export const AdminBalancesList: React.FC<{
                   <Dot tone="off">Clear</Dot>
                 )}
               </td>
-              <td className="is-num">
+              <td className="is-num" data-label="Outstanding">
                 <span className={`num${blocked ? ' ac-bad' : p.owedKes ? '' : ' ac-mute'}`}>
                   {fmt.kes(p.owedKes)}
                 </span>
               </td>
-              <td className="is-num">
+              <td className="is-num ar-cell-wide" data-label="Last payment">
                 {p.lastPaymentAt ? (
                   <>
                     <span className="num">{fmt.kes(p.lastPaymentKes)}</span>{' '}
@@ -458,7 +458,7 @@ export const AdminBalancesList: React.FC<{
                   <span className="ac-mute">None yet</span>
                 )}
               </td>
-              <td className="ac-go" aria-hidden="true">
+              <td className="ac-go ar-cell-hide" aria-hidden="true">
                 <Icon name="chevron" />
               </td>
             </tr>
@@ -501,7 +501,7 @@ export const AdminSettlementsList: React.FC<{
   return (
     <>
       <div className="table-wrap ac-wrap">
-        <table className="ac-table is-static">
+        <table className="ac-table is-static ar-stack">
           <thead>
             <tr>
               <th scope="col">Provider</th>
@@ -518,7 +518,7 @@ export const AdminSettlementsList: React.FC<{
               const [tone, label] = SETTLE_STATE[s.status] || ['off', s.status];
               return (
                 <tr key={s.id} className={s.status === 'failed' ? 'is-failed' : undefined}>
-                  <td className="ac-one">
+                  <td className="ac-one ar-cell-main">
                     <a
                       className="ac-plain"
                       href={`/admin/providers/${s.providerId}`}
@@ -530,12 +530,12 @@ export const AdminSettlementsList: React.FC<{
                       {providerName(s)}
                     </a>
                   </td>
-                  <td>
+                  <td data-label="Result">
                     <Dot tone={tone}>{label}</Dot>
                   </td>
-                  <td className="ac-ref">{s.mpesaReceipt || s.checkoutRequestId || '–'}</td>
-                  <td className="ac-mute">{settleDate.format(new Date(s.createdAt))}</td>
-                  <td className={`is-num num${s.status === 'success' ? '' : ' ac-mute'}`}>
+                  <td className="ac-ref" data-label="Reference">{s.mpesaReceipt || s.checkoutRequestId || '–'}</td>
+                  <td className="ac-mute" data-label="Date">{settleDate.format(new Date(s.createdAt))}</td>
+                  <td className={`is-num num${s.status === 'success' ? '' : ' ac-mute'}`} data-label="Amount">
                     {fmt.kes(s.amount)}
                   </td>
                 </tr>

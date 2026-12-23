@@ -75,7 +75,7 @@ import './idCheckLock.css';
 import { AdminVerification } from './AdminVerification';
 import { AdminErrandPage, AdminErrandsList as ErrandsListPage } from './admin/AdminErrandsPages';
 import { AdminCustomersPage, AdminRunnersPage } from './admin/AdminPeoplePages';
-import { AdminBell, ArHead, Avatar, BellItem, Card, Chips, Status, Tag, Tile, kes, useReadAlerts, EASE as AR_EASE } from './admin/adminUi';
+import { AdminBell, ArHead, Avatar, BellItem, Card, Chips, ErrandState, Tag, Tile, kes, useReadAlerts, EASE as AR_EASE } from './admin/adminUi';
 import { motion } from 'framer-motion';
 import {
   Activity, AlertTriangle, CheckCircle2, BarChart3, Banknote, ChevronRight, Clock, House, IdCard, List, MessageSquare, ShieldAlert,
@@ -1532,22 +1532,22 @@ export const AdminWorkspace: React.FC = () => {
             action={<button type="button" className="ar-soft" onClick={() => navigate('/admin/errands')}>All errands</button>}>
             {liveErrandSlice.length > 0 ? (
               <div className="ar-tw">
-                <table className="ar-table plain">
+                <table className="ar-table plain ar-stack">
                   <thead><tr><th>Errand</th><th>Customer</th><th>Provider</th><th>Status</th><th>Age</th><th className="r">Fee</th></tr></thead>
                   <tbody>
                     {liveErrandSlice.map((e) => {
                       const flag = errandFlagOf(e);
                       return (
                         <tr key={e.id} className="click" tabIndex={0} onClick={() => navigate(`/admin/errands/${e.id}`)} onKeyDown={(ev) => { if (ev.key === 'Enter') navigate(`/admin/errands/${e.id}`); }}>
-                          <td>
+                          <td className="ar-cell-main">
                             <b className="ar-strong">{parseErrandDescription(e).title || e.description.slice(0, 46)}</b>
                             <small className="ar-sub">{e.serviceType} · {e.area}{e.urgency === 'express' && <span className="ar-xp"><Zap size={11} />Express</span>}</small>
                           </td>
-                          <td>{getCustomerName(e)}<small className="ar-sub">{getCustomerPhone(e)}</small></td>
-                          <td>{getProviderName(e)}</td>
-                          <td><Status s={e.status} />{flag && <small className="ar-sub ar-bad-t">{flag}</small>}</td>
-                          <td>{ageOf(e)}</td>
-                          <td className="r">{kes(e.serviceFee)}</td>
+                          <td data-label="Customer">{getCustomerName(e)}<small className="ar-sub">{getCustomerPhone(e)}</small></td>
+                          <td data-label="Provider">{getProviderName(e)}</td>
+                          <td data-label="Status"><ErrandState s={e.status} flag={flag} /></td>
+                          <td data-label="Age">{ageOf(e)}</td>
+                          <td className="r" data-label="Fee">{kes(e.serviceFee)}</td>
                         </tr>
                       );
                     })}

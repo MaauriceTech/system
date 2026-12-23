@@ -8,7 +8,7 @@ import {
 } from './themeCatalog';
 
 describe('theme catalogue', () => {
-  it('offers Warm (default) first, the 13 earlier themes, the 12 white themes, then the 6 cream + white card themes', () => {
+  it('offers Warm (default) first, the 12 earlier themes, then the 12 white themes (no cream themes)', () => {
     expect(THEME_CATALOG.map((t) => t.id)).toEqual([
       'warm',
       'flamingo-wine',
@@ -16,7 +16,6 @@ describe('theme catalogue', () => {
       'mono-rose',
       'cornflower-field',
       'paper-slate',
-      'nyeri-coffee',
       'aberdare-forest',
       'mt-kenya-dawn',
       'maasai-red',
@@ -36,12 +35,6 @@ describe('theme catalogue', () => {
       'white-black-green',
       'white-navy-sky',
       'white-forest-lime',
-      'cream-green',
-      'cream-cobalt',
-      'cream-crimson',
-      'cream-violet',
-      'cream-terracotta',
-      'cream-teal',
     ]);
     expect(THEME_CATALOG.find((t) => t.id === 'cisco')?.primary).toBe('#00BCEB');
     expect(THEME_CATALOG[0].id).toBe('warm');
@@ -51,7 +44,7 @@ describe('theme catalogue', () => {
       (acc, t) => ({ ...acc, [t.group]: (acc[t.group] ?? 0) + 1 }),
       {},
     );
-    expect(groups).toEqual({ oled: 2, dusk: 4, mono: 1, light: 7, white: 9, whitebar: 3, cream: 6 });
+    expect(groups).toEqual({ oled: 2, dusk: 4, mono: 1, light: 6, white: 9, whitebar: 3 });
   });
 
   it('gives every theme a primary and a distinct matching secondary accent', () => {
@@ -64,12 +57,14 @@ describe('theme catalogue', () => {
 
   it('maps every retired theme id to a current theme so saved choices keep working', () => {
     const ids = new Set(THEME_CATALOG.map((t) => t.id));
-    expect(Object.keys(LEGACY_THEME_IDS)).toHaveLength(91);
+    expect(Object.keys(LEGACY_THEME_IDS)).toHaveLength(98);
     for (const target of Object.values(LEGACY_THEME_IDS)) expect(ids.has(target)).toBe(true);
     expect(resolveThemeId('flamingo-wine', PUBLIC_DEFAULT_THEME)).toBe('flamingo-wine');
     expect(resolveThemeId('flamingo-noir', PUBLIC_DEFAULT_THEME)).toBe('flamingo-wine');
-    // Old saved 'nyeri-coffee' / 'mt-kenya-dawn' now open the new themes of the same name.
-    expect(resolveThemeId('nyeri-coffee', WORKSPACE_DEFAULT_THEME)).toBe('nyeri-coffee');
+    // Cream themes were removed: saved choices open the closest theme without cream.
+    expect(resolveThemeId('nyeri-coffee', WORKSPACE_DEFAULT_THEME)).toBe('warm');
+    expect(resolveThemeId('cream-cobalt', WORKSPACE_DEFAULT_THEME)).toBe('white-cobalt');
+    expect(THEME_CATALOG.some((t) => /cream/i.test(t.id) || /cream/i.test(t.tone))).toBe(false);
     expect(resolveThemeId('mt-kenya-dawn', PUBLIC_DEFAULT_THEME)).toBe('mt-kenya-dawn');
     // Themes removed in the cull resolve to the closest kept theme.
     expect(resolveThemeId('volt-noir', WORKSPACE_DEFAULT_THEME)).toBe('cisco');

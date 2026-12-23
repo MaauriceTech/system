@@ -100,7 +100,7 @@ export function Seg<T extends string>({ value, onChange, options }: { value: T; 
 }
 
 /* ------------------------------------------------------------------ small pieces (from Warm lib.tsx) */
-const AV = ['#f3d9b1', '#cfe3d3', '#f6cdbf', '#d8d0ee', '#cfe0ec', '#f2e2a8'];
+const AV = ['#f3d9b1', '#cfe3d3', '#f6cdbf', '#d8d0ee', '#cfe0ec', '#f6e7b0'];
 const initials = (n?: string | null) => (n || '?').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 function Av({ name, url, size = '' }: { name?: string | null; url?: string | null; size?: '' | 'lg' | 'xl' }) {
   const h = (name || '').split('').reduce((a, c) => a + c.charCodeAt(0), 0);
