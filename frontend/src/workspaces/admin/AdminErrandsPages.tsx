@@ -61,8 +61,8 @@ export function AdminErrandsList({ errands, customerName, providerName, flagOf, 
         </div>
         <div className="ar-tw">
         <table className="ar-ex-table ar-stack">
-          <colgroup><col style={{ width: '38%' }} /><col style={{ width: '23%' }} /><col style={{ width: '11%' }} /><col style={{ width: '11%' }} /><col /></colgroup>
-          <thead><tr><th>Errand</th><th>Customer → Runner</th><th>Posted</th><th className="r">Fee</th><th>Status</th></tr></thead>
+          <colgroup><col style={{ width: '31%' }} /><col style={{ width: '15%' }} /><col style={{ width: '15%' }} /><col style={{ width: '10%' }} /><col style={{ width: '10%' }} /><col /></colgroup>
+          <thead><tr><th>Errand</th><th>Customer</th><th>Runner</th><th>Posted</th><th className="r">Fee</th><th>Status</th></tr></thead>
           <tbody>
             {list.slice(0, shown).map((e) => {
               const flag = flagOf(e);
@@ -77,7 +77,8 @@ export function AdminErrandsList({ errands, customerName, providerName, flagOf, 
                       </span>
                     </span>
                   </td>
-                  <td data-label="Customer → Runner"><span className="ar-ex-two"><b>{customerName(e)}</b><small>→ {providerName(e)}</small></span></td>
+                  <td data-label="Customer"><span className="ar-ex-two"><b>{customerName(e)}</b></span></td>
+                  <td data-label="Runner"><span className="ar-ex-two"><b>{providerName(e)}</b></span></td>
                   <td className="ar-ex-dim" data-label="Posted">{timeAgo(e.createdAt)}</td>
                   <td className="r" data-label="Fee">{kes(e.serviceFee)}</td>
                   <td className="ar-cell-wide" data-label="Status">
@@ -89,7 +90,7 @@ export function AdminErrandsList({ errands, customerName, providerName, flagOf, 
                 </tr>
               );
             })}
-            {!list.length && <tr><td colSpan={5} className="ar-ex-empty">No errands match.</td></tr>}
+            {!list.length && <tr><td colSpan={6} className="ar-ex-empty">No errands match.</td></tr>}
           </tbody>
         </table>
         </div>
