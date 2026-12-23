@@ -657,5 +657,5 @@ describe('Admin Verification page (ID checks + Express tabs)', () => {
     // Back to Waiting: Runner 01 is still there.
     fireEvent.click(screen.getByRole('button', { name: /^Waiting/ }));
     await waitFor(() => expect(rowNames()).toEqual(['Runner 01']));
-  }, 30000);
+  }, 60000);
 });

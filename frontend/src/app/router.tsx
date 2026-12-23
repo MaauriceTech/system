@@ -387,6 +387,14 @@ export const router = createBrowserRouter([
       ),
     },
     {
+      path: '/admin/customers',
+      element: (
+        <RoleGuard allowedRoles={['admin']}>
+          <SharedWorkspaceRoute />
+        </RoleGuard>
+      ),
+    },
+    {
       path: '/admin/providers',
       element: (
         <RoleGuard allowedRoles={['admin']}>

@@ -716,12 +716,10 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
       </MemoryRouter>,
     );
 
-    // The warning now lives in the row's ⋮ menu: the button carries it, and opening the menu shows it.
+    // The warning sits on the row as a small labelled flag; the actions live on the errand page.
     await waitFor(() => {
-      expect(screen.getAllByRole('button', { name: /problem: Reply window expired/i }).length).toBeGreaterThan(0);
+      expect(screen.getAllByLabelText(/problem: Reply window expired/i).length).toBeGreaterThan(0);
     });
-    fireEvent.click(screen.getAllByRole('button', { name: /problem: Reply window expired/i })[0]);
-    expect(screen.getAllByText(/Reply window expired/i).length).toBeGreaterThan(0);
     unmount();
 
     // Errand detail renders customer rating & review note
@@ -739,22 +737,17 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
     });
     unmountDetail();
 
-    // Customers directory tab on /admin/users
+    // Customers have their own page in the side menu (/admin/customers)
     render(
-      <MemoryRouter initialEntries={['/admin/users']}>
+      <MemoryRouter initialEntries={['/admin/customers']}>
         <Routes>
-          <Route path="/admin/users" element={<AdminWorkspace />} />
+          <Route path="/admin/customers" element={<AdminWorkspace />} />
         </Routes>
       </MemoryRouter>,
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Customers/i })).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: /Customers/i }));
-
-    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Customers' })).toBeInTheDocument();
       expect(screen.getByText('John Mwangi')).toBeInTheDocument();
       expect(screen.getByText('customer1@gmail.com')).toBeInTheDocument();
     });
@@ -1211,12 +1204,12 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
       </MemoryRouter>,
     );
 
-    // The Warm Errands list marks problems with a red dot on the row's ⋮ button; this errand must not get one.
+    // The Errands list marks problems with a small labelled flag on the row; this errand must not get one.
     await waitFor(() => {
       expect(screen.getByText(/Completed 4h ago awaiting confirmation/i)).toBeInTheDocument();
     });
     const oldRow = screen.getByText(/Completed 4h ago awaiting confirmation/i).closest('tr')!;
-    expect(oldRow.querySelector('.wz-et-more.has-flag')).toBeNull();
+    expect(oldRow.querySelector('.ar-ex-flag')).toBeNull();
     expect(screen.queryByText(/Awaiting confirm ·/i)).toBeNull();
     unmountAdminErrands();
 
@@ -1234,7 +1227,7 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
     unmountAdminOverview();
 
     render(
-      <MemoryRouter initialEntries={['/admin/verification']}>
+      <MemoryRouter initialEntries={['/admin/verification#express']}>
         <Routes>
           <Route path="/admin/verification" element={<AdminWorkspace />} />
         </Routes>
@@ -1408,7 +1401,7 @@ describe('Integrated Profiles Workspaces (Customer, Provider, Admin)', () => {
     }));
 
     const { unmount } = render(
-      <MemoryRouter initialEntries={['/admin/support']}>
+      <MemoryRouter initialEntries={['/admin/support#reports']}>
         <Routes>
           <Route path="/admin/support" element={<AdminWorkspace />} />
         </Routes>

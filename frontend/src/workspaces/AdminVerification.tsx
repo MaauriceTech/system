@@ -78,9 +78,13 @@ export const AdminVerification: React.FC<{
         <div>
           <div className="eyebrow">Trust &amp; safety</div>
           <h1 className="page-title" tabIndex={-1} id="page-h">
-            Verification
+            {tab === 'ids' ? 'ID checks' : 'Express requests'}
           </h1>
-          <p className="masthead-sub">New runners' IDs and Express requests. Pick a tab.</p>
+          <p className="masthead-sub">
+            {tab === 'ids'
+              ? "New runners' IDs. Open one, compare the photos, then decide."
+              : 'Runners asking for Express dispatch. Approve to grant it manually.'}
+          </p>
         </div>
         {tab === 'express' && (
           <button type="button" className="btn" onClick={() => onShowPolicy('Express approval checklist', EXPRESS_POLICY)}>
@@ -90,7 +94,7 @@ export const AdminVerification: React.FC<{
         )}
       </div>
 
-      <div className="vf-tabs" role="tablist" aria-label="Verification pages">
+      <div className="vf-tabs ar-hide" role="tablist" aria-label="Verification pages">
         <button
           type="button"
           role="tab"
