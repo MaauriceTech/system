@@ -60,7 +60,6 @@ import {
   WorkspaceNoticeItem,
   WorkspaceToastRegion,
   EmptyNote,
-  PageSkeleton,
 } from './workspaceCore';
 import { AdminErrandsList } from './AdminCalmLists';
 import './workspace.css';
@@ -69,6 +68,7 @@ import { AdminVerification } from './AdminVerification';
 import { AdminErrandPage, AdminErrandsList as ErrandsListPage } from './admin/AdminErrandsPages';
 import { AdminCustomersPage, AdminRunnersPage } from './admin/AdminPeoplePages';
 import { AdminFinancePage } from './admin/AdminFinancePage';
+import { AdminSkeleton, type AdminSkeletonKind } from './admin/AdminSkeleton';
 import { AdminProviderPanel } from './admin/AdminProviderPanel';
 import { AdminBell, ArHead, Avatar, BellItem, Card, Chips, ErrandState, Tag, Tile, kes, useReadAlerts, EASE as AR_EASE } from './admin/adminUi';
 import { motion } from 'framer-motion';
@@ -1226,18 +1226,13 @@ export const AdminWorkspace: React.FC = () => {
 
   const renderMain = () => {
     if (loading) {
-      return (
-        <>
-          <div className="page-head">
-            <div>
-              <div className="eyebrow">Operations</div>
-              <h1 className="page-title">{crumbLabels[routeInfo.route]}</h1>
-              <p className="masthead-sub">Loading marketplace operations…</p>
-            </div>
-          </div>
-          <PageSkeleton />
-        </>
-      );
+      const r = routeInfo.route;
+      const kind: AdminSkeletonKind =
+        r === 'overview' || r === 'insights' ? 'overview'
+          : r === 'finance' ? 'finance'
+            : r === 'errand' || r === 'thread' ? 'detail'
+              : 'list';
+      return <AdminSkeleton kind={kind} title={crumbLabels[r]} />;
     }
 
     if (error) {
@@ -1772,11 +1767,7 @@ export const AdminWorkspace: React.FC = () => {
     if (routeInfo.route === 'errand') {
       const cachedErrand = errands.find((x) => x.id === routeInfo.key);
       if (adminErrandLoading && !cachedErrand && !adminErrandDetail) {
-        return (
-          <section className="card" style={{ marginTop: 24 }}>
-            <div className="skel" style={{ height: 220 }} />
-          </section>
-        );
+        return <AdminSkeleton kind="detail" title="errand" />;
       }
       const e = adminErrandDetail?.errand || cachedErrand;
       if (!e) {
@@ -2309,25 +2300,7 @@ export const AdminWorkspace: React.FC = () => {
         supportTickets.find((x) => x.id === routeInfo.key);
 
       if (ticketDetailLoading && !ticket) {
-        return (
-          <>
-            <div className="page-head">
-              <div>
-                <div className="eyebrow">Support ticket</div>
-                <h1 className="page-title" tabIndex={-1} id="page-h">
-                  Loading ticket
-                </h1>
-              </div>
-              <button type="button" className="btn" onClick={() => navigate('/admin/support')}>
-                Back to support
-              </button>
-            </div>
-            <div className="card">
-              <div className="skel h1" />
-              <div className="skel line" style={{ marginTop: 12 }} />
-            </div>
-          </>
-        );
+        return <AdminSkeleton kind="detail" title="support ticket" />;
       }
 
       if (!ticket) {
