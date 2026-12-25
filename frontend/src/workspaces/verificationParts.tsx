@@ -103,11 +103,15 @@ export const SearchBox: React.FC<{ value: string; onChange: (v: string) => void;
   </label>
 );
 
-export const EmptyState: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
+export const EmptyState: React.FC<{ title: string; children: React.ReactNode; loading?: boolean }> = ({
+  title,
+  children,
+  loading = false,
+}) => (
   <div className="page-empty">
-    <div className="state">
-      <span className="state-icon">
-        <Icon name="check" />
+    <div className="state" role={loading ? 'status' : undefined} aria-busy={loading || undefined}>
+      <span className={loading ? 'state-icon state-icon-loading' : 'state-icon'}>
+        {loading ? <span className="state-spinner" aria-hidden="true" /> : <Icon name="check" />}
       </span>
       <div>
         <strong>{title}</strong>

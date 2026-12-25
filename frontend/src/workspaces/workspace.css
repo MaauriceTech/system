@@ -11166,3 +11166,25 @@ html[data-nec-workspace='true'][data-theme='warm'] .card.users-card .ac-table tb
 @media (max-width: 520px) {
   html[data-nec-workspace='true'][data-nec-workspace] .ow-copy small { white-space: normal; overflow: visible; }
 }
+
+/* Loading states: a spinning ring instead of the "done" tick. */
+html[data-nec-workspace="true"] .state-icon.state-icon-loading {
+  background: transparent;
+}
+
+html[data-nec-workspace="true"] .state-spinner {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 3px solid color-mix(in srgb, var(--forest-mid) 22%, transparent);
+  border-top-color: var(--forest-mid);
+  animation: nec-state-spin 0.8s linear infinite;
+}
+
+@keyframes nec-state-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-nec-workspace="true"] .state-spinner { animation-duration: 2.4s; }
+}
