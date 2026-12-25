@@ -36,6 +36,8 @@ export const AdminVerification: React.FC<{
   /** IDs waiting, from the page's summary (the tab badge). */
   idWaiting: number;
   expressPending: ExpressRequestRow[];
+  /** True while the Express list is being fetched. */
+  expressLoading?: boolean;
   expressEligibleCount: number;
   openReportsCount: number;
   busyKey: string | null;
@@ -47,6 +49,7 @@ export const AdminVerification: React.FC<{
 }> = ({
   idWaiting,
   expressPending,
+  expressLoading = false,
   expressEligibleCount,
   openReportsCount,
   busyKey,
@@ -137,6 +140,7 @@ export const AdminVerification: React.FC<{
         <div role="tabpanel" id="vf-panel-express" aria-labelledby="vf-tab-express">
           <ExpressTab
             pending={expressPending}
+            loading={expressLoading}
             eligibleCount={expressEligibleCount}
             openReportsCount={openReportsCount}
             busyKey={busyKey}
@@ -155,11 +159,12 @@ const isRated = (r: ExpressRequestRow) => r.ratingCount > 0 && r.rating >= 4;
 
 const ExpressTab: React.FC<{
   pending: ExpressRequestRow[];
+  loading: boolean;
   eligibleCount: number;
   openReportsCount: number;
   busyKey: string | null;
   onReview: (row: ExpressRequestRow, outcome: 'approve' | 'decline') => void;
-}> = ({ pending, eligibleCount, openReportsCount, busyKey, onReview }) => {
+}> = ({ pending, loading, eligibleCount, openReportsCount, busyKey, onReview }) => {
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<ExpressFilter>('all');
@@ -203,7 +208,7 @@ const ExpressTab: React.FC<{
   return (
     <>
       <div className="kpi-strip vf-kpis" style={{ marginBottom: 16 }} role="group" aria-label="Express summary">
-        <Kpi label="Requests waiting" icon="clock" value={pending.length} note={oldest ? `Oldest waiting ${waitLabel(oldest)}` : 'Queue clear'} />
+        <Kpi label="Requests waiting" icon="clock" value={pending.length} note={oldest ? `Oldest waiting ${waitLabel(oldest)}` : loading ? 'Checking…' : 'Queue clear'} />
         <Kpi label="Rated 4.0★ or more" icon="star" value={counts.rated} note="Of the requests waiting" />
         <Kpi label="Express eligible" icon="bolt" value={eligibleCount} note="4.0★+ merit or admin approved" />
         <Kpi label="Open reports" icon="alert" value={openReportsCount} note="2+ strikes turn Express off" />
@@ -297,6 +302,8 @@ const ExpressTab: React.FC<{
               </div>
             ))}
           </div>
+        ) : loading && !pending.length ? (
+          <EmptyState title="Loading" loading>Getting the runners asking for Express.</EmptyState>
         ) : pending.length ? (
           <EmptyState title="No matches">
             Nothing matches this search or filter.{' '}

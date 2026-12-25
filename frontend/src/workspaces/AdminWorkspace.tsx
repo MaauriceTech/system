@@ -479,6 +479,22 @@ export const AdminWorkspace: React.FC = () => {
     };
   }, [loadAdminWorkspace]);
 
+  /* Express requests: fetch fresh on open and show a loader until the list is back,
+     instead of jumping straight to "All caught up". */
+  const onExpressTab = routeInfo.route === 'verification' && location.hash === '#express';
+  const [expressLoading, setExpressLoading] = useState(false);
+  useEffect(() => {
+    if (!onExpressTab) return;
+    let cancelled = false;
+    setExpressLoading(true);
+    loadAdminWorkspace(true).finally(() => {
+      if (!cancelled) setExpressLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [onExpressTab, loadAdminWorkspace]);
+
   // Report detail: show the runner's active strikes next to the decision.
   const reportRunnerId =
     routeInfo.route === 'thread' && routeInfo.threadKind === 'report'
@@ -1899,6 +1915,7 @@ export const AdminWorkspace: React.FC = () => {
         <AdminVerification
           idWaiting={idWaiting}
           expressPending={pendingVerifications}
+          expressLoading={expressLoading}
           expressEligibleCount={providerRows.filter((p) => p.expressEligible).length}
           openReportsCount={openReports.length}
           busyKey={busyKey}
