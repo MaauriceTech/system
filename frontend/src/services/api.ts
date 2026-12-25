@@ -83,10 +83,26 @@ function syncUserToStore(updatedUser: User): void {
   }));
 }
 
-const API_BASE_URL =
+const CONFIGURED_API_BASE_URL =
   (typeof import.meta !== 'undefined' &&
     (import.meta as unknown as { env?: { VITE_API_BASE_URL?: string } }).env?.VITE_API_BASE_URL) ||
   DEFAULT_API_BASE_URL;
+
+/**
+ * Some networks block *.vercel.app. When the site is opened through another address
+ * (e.g. the Cloudflare Worker mirror at *.workers.dev, which forwards /api to the API),
+ * call the API on the same address so the browser never contacts vercel.app.
+ */
+function resolveApiBaseUrl(configured: string): string {
+  if (typeof window === 'undefined' || !window.location) return configured;
+  const host = window.location.hostname;
+  const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '';
+  if (isLocal || host.endsWith('.vercel.app')) return configured;
+  if (!/^https:\/\/[^/]+\.vercel\.app\//.test(configured)) return configured;
+  return `${window.location.origin}/api`;
+}
+
+const API_BASE_URL = resolveApiBaseUrl(CONFIGURED_API_BASE_URL);
 
 function getStoredToken(): string | null {
   const session = useAppStore.getState().currentSession;
