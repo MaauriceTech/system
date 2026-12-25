@@ -114,14 +114,25 @@ html[data-nec-workspace='true'] .nec-admin.ard .topbar { background: color-mix(i
 }
 .nec-admin.ard .ar-tile-l { font-weight: 650; font-size: 15px; margin-top: 8px; color: var(--ink); }
 .nec-admin.ard .ar-tile-s { font-size: 13.5px; color: var(--ink-soft); margin-top: 2px; opacity: 0.9; }
-.nec-admin.ard .ar-tile.yellow { background: var(--ar-yellow); border-color: color-mix(in srgb, var(--amber) 22%, transparent); }
-.nec-admin.ard .ar-tile.yellow .ar-tile-ic { color: var(--amber); }
-.nec-admin.ard .ar-tile.teal { background: var(--ar-teal); border-color: color-mix(in srgb, var(--ok) 22%, transparent); }
-.nec-admin.ard .ar-tile.teal .ar-tile-ic { color: var(--ok); }
-.nec-admin.ard .ar-tile.blue { background: var(--ar-blue); border-color: color-mix(in srgb, var(--info) 22%, transparent); }
-.nec-admin.ard .ar-tile.blue .ar-tile-ic { color: var(--info); }
-.nec-admin.ard .ar-tile.coral { background: var(--ar-coral); border-color: color-mix(in srgb, var(--danger) 22%, transparent); }
-.nec-admin.ard .ar-tile.coral .ar-tile-ic { color: var(--danger); }
+/* Stat tiles follow the active theme: a light tint of the theme colour, icon in the theme colour
+   (no fixed peach / green / blue / pink). The tone classes stay on the markup but share one look. */
+.nec-admin.ard .ar-tile.yellow,
+.nec-admin.ard .ar-tile.teal,
+.nec-admin.ard .ar-tile.blue,
+.nec-admin.ard .ar-tile.coral {
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 62%),
+    color-mix(in srgb, var(--primary) 5%, var(--surface));
+  border-color: color-mix(in srgb, var(--primary) 22%, transparent);
+}
+.nec-admin.ard .ar-tile.yellow .ar-tile-ic,
+.nec-admin.ard .ar-tile.teal .ar-tile-ic,
+.nec-admin.ard .ar-tile.blue .ar-tile-ic,
+.nec-admin.ard .ar-tile.coral .ar-tile-ic {
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+}
+.nec-admin.ard button.ar-tile:hover { border-color: color-mix(in srgb, var(--primary) 40%, transparent); }
 
 /* ---------------------------------------------------------------- cards & grids */
 .nec-admin.ard .ar-grid { display: grid; gap: 16px; align-items: stretch; }
