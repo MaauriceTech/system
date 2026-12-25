@@ -188,7 +188,7 @@ export const ReviewedIds: React.FC<{
           ))}
         </div>
       ) : loading && !data ? (
-        <EmptyState title="Loading">Getting reviewed IDs.</EmptyState>
+        <EmptyState title="Loading" loading>Getting reviewed IDs.</EmptyState>
       ) : counts.all ? (
         <EmptyState title="No matches">
           Nothing matches this search or filter.{' '}

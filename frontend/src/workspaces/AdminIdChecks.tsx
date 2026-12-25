@@ -428,7 +428,7 @@ export const IdChecksTab: React.FC<{
             ))}
           </div>
         ) : loading && !data ? (
-          <EmptyState title="Loading">Getting the runners waiting for an ID check.</EmptyState>
+          <EmptyState title="Loading" loading>Getting the runners waiting for an ID check.</EmptyState>
         ) : counts.all ? (
           <EmptyState title="No matches">
             Nothing matches this search or filter.{' '}
