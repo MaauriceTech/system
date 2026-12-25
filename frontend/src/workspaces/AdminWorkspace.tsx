@@ -1,10 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { BrandLogo } from '../components/common/BrandLogo';
-import {
-  LazyAdminAnalyticsDashboard,
-  LazyCommissionTrendChart,
-} from '../components/analytics/LazyDashboards';
+import { LazyAdminAnalyticsDashboard } from '../components/analytics/LazyDashboards';
 import { lastNWeekStarts, weeklyVolume } from '../services/rules/analytics';
 import { mockApi } from '../services/mockApi';
 import { realtime } from '../services/realtime';
@@ -65,16 +62,13 @@ import {
   EmptyNote,
   PageSkeleton,
 } from './workspaceCore';
-import {
-  AdminBalancesList,
-  AdminErrandsList,
-  AdminSettlementsList,
-} from './AdminCalmLists';
+import { AdminErrandsList } from './AdminCalmLists';
 import './workspace.css';
 import './idCheckLock.css';
 import { AdminVerification } from './AdminVerification';
 import { AdminErrandPage, AdminErrandsList as ErrandsListPage } from './admin/AdminErrandsPages';
 import { AdminCustomersPage, AdminRunnersPage } from './admin/AdminPeoplePages';
+import { AdminFinancePage } from './admin/AdminFinancePage';
 import { AdminProviderPanel } from './admin/AdminProviderPanel';
 import { AdminBell, ArHead, Avatar, BellItem, Card, Chips, ErrandState, Tag, Tile, kes, useReadAlerts, EASE as AR_EASE } from './admin/adminUi';
 import { motion } from 'framer-motion';
@@ -1933,176 +1927,22 @@ export const AdminWorkspace: React.FC = () => {
 
     /* ==================== 7. FINANCE ==================== */
     if (routeInfo.route === 'finance') {
-      const sortedBalances = providerRows
-        .slice()
-        .sort((a, b) => Number(b.isBlocked) - Number(a.isBlocked) || b.owedKes - a.owedKes);
-      const owingList = sortedBalances.filter((p) => p.owedKes > 0);
-      const blockedCount = providerRows.filter((p) => p.isBlocked).length;
-      const warnCount = providerRows.filter(
-        (p) => p.owedKes >= COMMISSION_WARN_KES && !p.isBlocked,
-      ).length;
-      const weekSettlements = payments.filter(
-        (s) => Date.now() - Date.parse(s.createdAt) < 7 * MS_DAY,
-      ).length;
-
       return (
-        <>
-          <div className="page-head">
-            <div>
-              <div className="eyebrow">Money</div>
-              <h1 className="page-title" tabIndex={-1} id="page-h">
-                Finance
-              </h1>
-              <p className="masthead-sub">
-                Commission owed by providers, weekly revenue ledger and M-Pesa STK Push settlements.
-              </p>
-            </div>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                const csv = [
-                  'Provider,Service,Area,Owed KES,Blocked,Last Payment KES',
-                  ...sortedBalances.map((p) =>
-                    [
-                      p.name,
-                      p.service,
-                      p.area,
-                      p.owedKes,
-                      p.isBlocked,
-                      p.lastPaymentKes,
-                    ]
-                      .map(csvCell)
-                      .join(','),
-                  ),
-                ].join('\n');
-                downloadTextFile('nyeri-commission.csv', csv, 'text/csv;charset=utf-8');
-              }}
-            >
-              <Icon name="receipt" />
-              Export CSV
-            </button>
-          </div>
-
-          <div className="kpi-strip" role="group" aria-label="Finance summary">
-            <div data-w="">
-              <section className="card kpi-card">
-                <div className="kpi-head">
-                  <span className="kpi-label">Outstanding commission</span>
-                  <span className="kpi-icon">
-                    <Icon name="money" />
-                  </span>
-                </div>
-                <div className="kpi-value"><span className="cur">KES</span>
-<CountUp text={fmt.n.format(totalCommissionOwed)} /></div>
-                <div className="kpi-foot">
-                  <span className="kpi-note">{owingList.length} providers owing</span>
-                </div>
-              </section>
-            </div>
-            <div data-w="">
-              <section className="card kpi-card">
-                <div className="kpi-head">
-                  <span className="kpi-label">Collected total</span>
-                  <span className="kpi-icon">
-                    <Icon name="receipt" />
-                  </span>
-                </div>
-                <div className="kpi-value"><span className="cur">KES</span>
-<CountUp text={fmt.n.format(totalCommissionCollected)} /></div>
-                <div className="kpi-foot">
-                  <span className="kpi-note">Confirmed M-Pesa settlements</span>
-                </div>
-              </section>
-            </div>
-            <div data-w="">
-              <section className="card kpi-card">
-                <div className="kpi-head">
-                  <span className="kpi-label">Blocked listings</span>
-                  <span className="kpi-icon">
-                    <Icon name="alert" />
-                  </span>
-                </div>
-                <div className="kpi-value"><CountUp text={String(blockedCount)} /></div>
-                <div className="kpi-foot">
-                  <span className="kpi-note">{warnCount} near the KES 500 limit</span>
-                </div>
-              </section>
-            </div>
-            <div data-w="">
-              <section className="card kpi-card">
-                <div className="kpi-head">
-                  <span className="kpi-label">Settlements this week</span>
-                  <span className="kpi-icon">
-                    <Icon name="check" />
-                  </span>
-                </div>
-                <div className="kpi-value"><CountUp text={String(weekSettlements)} /></div>
-                <div className="kpi-foot">
-                  <span className="kpi-note">STK Push attempts</span>
-                </div>
-              </section>
-            </div>
-          </div>
-
-          <section className="card" aria-labelledby="h-balances" style={{ marginTop: 16 }}>
-            <div className="card-head">
-              <div>
-                <h2 id="h-balances">Provider balances</h2>
-                <p className="sub">10% commission accrued on confirmed errands</p>
-              </div>
-              <span className="count">{providerRows.length}</span>
-            </div>
-            {providerRows.length > 0 ? (
-              <AdminBalancesList
-                rows={sortedBalances}
-                warnKes={COMMISSION_WARN_KES}
-                blockKes={COMMISSION_BLOCK_LIMIT_KES}
-                onOpen={(id) => navigate(`/admin/providers/${id}`)}
-              />
-            ) : (
-              <EmptyNote>No providers registered yet.</EmptyNote>
-            )}
-          </section>
-
-          <div style={{ marginTop: 16 }}>
-            <LazyCommissionTrendChart
-              title="Weekly ledger"
-              subtitle="10% commission accrued on confirmed errands vs. M-Pesa settlements · last 8 weeks"
-              data={
-                stats?.weeklyCommission?.length
-                  ? stats.weeklyCommission
-                  : analyticsData.commissionRows.map((r) => ({
-                      weekLabel: r.label,
-                      amount: r.value,
-                    }))
-              }
-            />
-          </div>
-
-          <section className="card" aria-labelledby="h-settlements" style={{ marginTop: 16 }}>
-            <div className="card-head">
-              <div>
-                <h2 id="h-settlements">Settlement attempts</h2>
-                <p className="sub">M-Pesa STK Push payment log</p>
-              </div>
-              <span className="count">{payments.length}</span>
-            </div>
-            {payments.length > 0 ? (
-              <AdminSettlementsList
-                payments={payments}
-                providerName={(s) =>
-                  s.providerName ||
-                  providerRows.find((p) => p.id === s.providerId)?.name ||
-                  'Provider'
-                }
-                onOpenProvider={(id) => navigate(`/admin/providers/${id}`)}
-              />
-            ) : (
-              <EmptyNote>No settlement attempts recorded yet.</EmptyNote>
-            )}
-          </section>
-        </>
+        <AdminFinancePage
+          runners={providerRows}
+          payments={payments}
+          weekly={
+            stats?.weeklyCommission?.length
+              ? stats.weeklyCommission
+              : analyticsData.commissionRows.map((r) => ({ weekLabel: r.label, amount: r.value }))
+          }
+          totalOwed={totalCommissionOwed}
+          totalCollected={totalCommissionCollected}
+          warnKes={COMMISSION_WARN_KES}
+          blockKes={COMMISSION_BLOCK_LIMIT_KES}
+          runnerName={(s) => s.providerName || providerRows.find((p) => p.id === s.providerId)?.name || 'Runner'}
+          onOpenRunner={(id) => navigate(`/admin/providers/${id}`)}
+        />
       );
     }
 
