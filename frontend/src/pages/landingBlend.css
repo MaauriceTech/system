@@ -23,21 +23,6 @@ html[data-nec-public="true"] .wl-page {
   --l-ease: cubic-bezier(0.22, 1, 0.36, 1);
   background: var(--l-bg);
 }
-html[data-nec-public="true"][data-theme="warm"] .wl-page {
-  --l-bg: #ffffff;
-  --l-panel: #ffffff;
-  --l-band: #f5f5f4;
-  --l-ink: #1c1c1a;
-  --l-ink-2: #4a4a47;
-  --l-muted: #62625e;
-  --l-hair: rgba(0, 0, 0, 0.1);
-  --l-hair-2: rgba(0, 0, 0, 0.18);
-  --l-em: #1f6b46;
-  --l-em-ink: #ffffff;
-  --l-em-soft: #e3efe5;
-  --l-sh: 0 1px 2px rgba(0, 0, 0, 0.05), 0 10px 30px -18px rgba(0, 0, 0, 0.28);
-  --l-sh-lg: 0 30px 70px -30px rgba(0, 0, 0, 0.45);
-}
 
 /* ---------- type: same families as the hero (respecting the Fonts picker) ---------- */
 html[data-nec-public="true"]:not([data-font]) .wl-page,
