@@ -23,19 +23,6 @@ html[data-nec-public="true"] .wl {
   color: var(--l-ink);
   padding-top: 64px; /* clears the fixed public header */
 }
-html[data-nec-public="true"][data-theme="warm"] .wl {
-  --l-bg: #ffffff;
-  --l-panel: #ffffff;
-  --l-ink: #1c1c1a;
-  --l-ink-2: #4a4a47;
-  --l-muted: #62625e;
-  --l-hair-2: rgba(0, 0, 0, 0.18);
-  --l-em: #1f6b46;
-  --l-em-ink: #ffffff;
-  --l-gold-soft: #fcf0d2;
-  --l-gold-ink: #7f5100;
-  --l-sh-lg: 0 30px 70px -30px rgba(20, 30, 25, 0.45);
-}
 
 html[data-nec-public="true"] .wl-hero { max-width: 1200px; margin: 0 auto; padding: 48px 28px 30px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 48px; box-sizing: border-box; }
 html[data-nec-public="true"] .wl-copy { display: flex; flex-direction: column; gap: 22px; align-items: flex-start; min-width: 0; }

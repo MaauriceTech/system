@@ -7,12 +7,6 @@ html[data-nec-workspace="true"] .wz {
   --w-vi: #7656b0; --w-vi-soft: color-mix(in srgb, #7656b0 14%, var(--w-panel)); --w-vi-ink: color-mix(in srgb, #7656b0 75%, var(--w-ink));
   --w-red-ink: color-mix(in srgb, var(--w-red) 80%, var(--w-ink));
 }
-html[data-nec-workspace="true"][data-theme="warm"] .wz {
-  --w-pe-soft: #f8e3d8; --w-pe-ink: #94401f;
-  --w-sky-soft: #e2edf5; --w-sky-ink: #1f5378;
-  --w-vi-soft: #ede6f7; --w-vi-ink: #573c8c;
-  --w-red-ink: #9b2f1e;
-}
 
 html[data-nec-workspace="true"] .wz-errands { max-width: 1200px; }
 html[data-nec-workspace="true"] .wz-ask.wz-ask-wide { width: min(380px, 100%); }
