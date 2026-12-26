@@ -30,11 +30,11 @@ describe('theme catalogue', () => {
       'white-red',
       'white-purple',
       'white-teal',
-      'mix-lemon-grape',
-      'mix-mint-berry',
-      'mix-sky-tomato',
-      'mix-bubblegum-navy',
-      'mix-lilac-lime',
+      'glow-aurora',
+      'glow-sunset',
+      'glow-ocean-dawn',
+      'glow-rose-gold',
+      'glow-pastel-sky',
     ]);
     expect(THEME_CATALOG[0].id).toBe('midnight-gold');
     expect(WORKSPACE_DEFAULT_THEME).toBe('midnight-gold');
@@ -43,7 +43,7 @@ describe('theme catalogue', () => {
       (acc, t) => ({ ...acc, [t.group]: (acc[t.group] ?? 0) + 1 }),
       {},
     );
-    expect(groups).toEqual({ dusk: 5, oled: 5, deep: 5, white: 5, mix: 5 });
+    expect(groups).toEqual({ dusk: 5, oled: 5, deep: 5, white: 5, glow: 5 });
     expect(THEME_CATALOG.some((t) => /cream/i.test(t.id) || /cream/i.test(t.tone))).toBe(false);
   });
 
@@ -57,7 +57,7 @@ describe('theme catalogue', () => {
 
   it('maps every retired theme id to a new theme so saved choices keep working', () => {
     const ids = new Set(THEME_CATALOG.map((t) => t.id));
-    expect(Object.keys(LEGACY_THEME_IDS)).toHaveLength(134);
+    expect(Object.keys(LEGACY_THEME_IDS)).toHaveLength(139);
     for (const target of Object.values(LEGACY_THEME_IDS)) expect(ids.has(target)).toBe(true);
     expect(resolveThemeId('black-sky', PUBLIC_DEFAULT_THEME)).toBe('black-sky');
     expect(resolveThemeId('warm-night', WORKSPACE_DEFAULT_THEME)).toBe('midnight-gold');
