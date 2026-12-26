@@ -7,7 +7,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { csvCell, downloadTextFile } from '../workspaceCore';
 import type { CommissionPayment, WeeklyCommissionPoint } from '../../types';
-import { ArHead, Chips, SearchBox, Tag, kes, type Tone } from './adminUi';
+import { Banknote, CalendarCheck, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { ArHead, Chips, SearchBox, Tag, Tile, kes, type Tone } from './adminUi';
 
 const MS_DAY = 86_400_000;
 const BAL_PAGE = 8;
@@ -205,27 +206,11 @@ export function AdminFinancePage({
         <button type="button" className="ar-fin-primary" onClick={exportBalances}>Export CSV</button>
       </ArHead>
 
-      <div className="ar-fin-kpis" role="group" aria-label="Finance summary">
-        <div className="ar-fin-kpi k-owed">
-          <span>Outstanding</span>
-          <b>{kes(totalOwed)}</b>
-          <small>{plural(owing.length, 'runner owing', 'runners owing')}</small>
-        </div>
-        <div className="ar-fin-kpi k-paid">
-          <span>Collected in total</span>
-          <b>{kes(totalCollected)}</b>
-          <small>M-Pesa confirmed</small>
-        </div>
-        <div className={`ar-fin-kpi k-block${blocked.length ? ' is-bad' : ''}`}>
-          <span>Blocked listings</span>
-          <b>{blocked.length}</b>
-          <small>{near.length} near the {kes(blockKes)} limit</small>
-        </div>
-        <div className="ar-fin-kpi k-week">
-          <span>Settled this week</span>
-          <b>{kes(settledWeekKes)}</b>
-          <small>{plural(settledWeek.length, 'payment', 'payments')}</small>
-        </div>
+      <div className="ar-tiles" role="group" aria-label="Finance summary">
+        <Tile tone="yellow" icon={<Banknote size={22} />} value={kes(totalOwed)} label="Outstanding" sub={plural(owing.length, 'runner owing', 'runners owing')} />
+        <Tile tone="teal" icon={<CheckCircle2 size={22} />} value={kes(totalCollected)} label="Collected in total" sub="M-Pesa confirmed" />
+        <Tile tone="coral" icon={<ShieldAlert size={22} />} value={blocked.length} label="Blocked listings" sub={`${near.length} near the ${kes(blockKes)} limit`} />
+        <Tile tone="blue" icon={<CalendarCheck size={22} />} value={kes(settledWeekKes)} label="Settled this week" sub={plural(settledWeek.length, 'payment', 'payments')} />
       </div>
 
       <div className="ar-fin-row">
