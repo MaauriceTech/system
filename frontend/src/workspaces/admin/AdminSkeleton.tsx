@@ -73,7 +73,7 @@ export function AdminSkeleton({ kind, title }: { kind: AdminSkeletonKind; title:
 
       {kind === 'finance' && (
         <>
-          <Tiles tall />
+          <Tiles />
           <div className="ar-sk-grid g-chart">
             <div className="ar-sk-card"><Sk w="40%" h={18} /><Chart h={230} /></div>
             <div className="ar-sk-card"><Sk w="45%" h={18} /><Rows n={3} /></div>

@@ -16,6 +16,10 @@
   --ar-soft-2: color-mix(in srgb, var(--primary) 15%, var(--surface));
   --ar-field: color-mix(in srgb, var(--ink) 3%, var(--surface));
   --ar-hover: color-mix(in srgb, var(--ink) 4%, transparent);
+  /* one look for every stat card in the admin: a light tint of the theme colour */
+  --ar-tile-bg: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 62%), color-mix(in srgb, var(--primary) 5%, var(--surface));
+  --ar-tile-line: color-mix(in srgb, var(--primary) 22%, transparent);
+  --ar-tile-ic: color-mix(in srgb, var(--primary) 12%, var(--surface));
   --ar-r: 18px;
   --ar-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -120,17 +124,15 @@ html[data-nec-workspace='true'] .nec-admin.ard .topbar { background: color-mix(i
 .nec-admin.ard .ar-tile.teal,
 .nec-admin.ard .ar-tile.blue,
 .nec-admin.ard .ar-tile.coral {
-  background:
-    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 62%),
-    color-mix(in srgb, var(--primary) 5%, var(--surface));
-  border-color: color-mix(in srgb, var(--primary) 22%, transparent);
+  background: var(--ar-tile-bg);
+  border-color: var(--ar-tile-line);
 }
 .nec-admin.ard .ar-tile.yellow .ar-tile-ic,
 .nec-admin.ard .ar-tile.teal .ar-tile-ic,
 .nec-admin.ard .ar-tile.blue .ar-tile-ic,
 .nec-admin.ard .ar-tile.coral .ar-tile-ic {
   color: var(--primary);
-  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+  background: var(--ar-tile-ic);
 }
 .nec-admin.ard button.ar-tile:hover { border-color: color-mix(in srgb, var(--primary) 40%, transparent); }
 
@@ -537,18 +539,11 @@ html[data-nec-workspace='true'] .nec-admin.ard main .card h2 { font-size: 18px; 
 /* figure cards → coloured tiles, in the PDF order yellow · teal · blue · coral */
 html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip { gap: 16px; }
 html[data-nec-workspace='true'] .nec-admin.ard main .kpi-card { border-radius: var(--ar-r); padding: 18px 20px; box-shadow: none; }
-html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip > :nth-child(4n + 1) .kpi-card,
-html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip > .kpi-card:nth-child(4n + 1) { background: var(--ar-yellow) !important; border-color: color-mix(in srgb, var(--amber) 22%, transparent); }
-html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip > :nth-child(4n + 2) .kpi-card,
-html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip > .kpi-card:nth-child(4n + 2) { background: var(--ar-teal) !important; border-color: color-mix(in srgb, var(--ok) 22%, transparent); }
-html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip > :nth-child(4n + 3) .kpi-card,
-html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip > .kpi-card:nth-child(4n + 3) { background: var(--ar-blue) !important; border-color: color-mix(in srgb, var(--info) 22%, transparent); }
-html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip > :nth-child(4n + 4) .kpi-card,
-html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip > .kpi-card:nth-child(4n + 4) { background: var(--ar-coral) !important; border-color: color-mix(in srgb, var(--danger) 22%, transparent); }
+html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip .kpi-card { background: var(--ar-tile-bg) !important; border: 1px solid var(--ar-tile-line) !important; }
 html[data-nec-workspace='true'] .nec-admin.ard main .kpi-card .kpi-value { font-size: clamp(26px, 2.2vw, 32px); font-weight: 750; color: var(--ink); }
 html[data-nec-workspace='true'] .nec-admin.ard main .kpi-card .kpi-label { font-size: 14px; font-weight: 650; color: var(--ink); }
 html[data-nec-workspace='true'] .nec-admin.ard main .kpi-card .kpi-note { color: var(--ink-soft); }
-html[data-nec-workspace='true'] .nec-admin.ard main .kpi-card .kpi-icon { background: color-mix(in srgb, var(--surface) 70%, transparent); border: 0; border-radius: 11px; }
+html[data-nec-workspace='true'] .nec-admin.ard main .kpi-card .kpi-icon { background: var(--ar-tile-ic); color: var(--primary); border: 0; border-radius: 11px; }
 
 /* chips → rounded pills */
 html[data-nec-workspace='true'] .nec-admin.ard main .chip { border-radius: 99px; height: 24px; padding: 0 10px; font-size: 12px; font-weight: 700; }
@@ -873,25 +868,6 @@ html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip { grid-template-c
 .nec-admin.ard .ar-fin-soft { height: 34px; padding: 0 12px; border-radius: 10px; border: 0; background: var(--ar-soft-2); color: var(--primary); font-size: 13px; }
 .nec-admin.ard .ar-fin-soft:hover { background: color-mix(in srgb, var(--primary) 22%, var(--surface)); }
 
-/* figure cards: white card, a coloured bar along the top (theme colour; red only when listings are blocked) */
-.nec-admin.ard .ar-fin-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-.nec-admin.ard .ar-fin-kpi {
-  --bar: var(--primary);
-  position: relative; display: flex; flex-direction: column; gap: 4px; padding: 22px 20px 18px; border-radius: var(--ar-r); overflow: hidden;
-  background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-card); min-width: 0;
-}
-.nec-admin.ard .ar-fin-kpi::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 5px; background: var(--bar); }
-.nec-admin.ard .ar-fin-kpi.k-paid { --bar: color-mix(in srgb, var(--primary) 70%, var(--surface)); }
-.nec-admin.ard .ar-fin-kpi.k-week { --bar: color-mix(in srgb, var(--primary) 45%, var(--surface)); }
-.nec-admin.ard .ar-fin-kpi.k-block { --bar: color-mix(in srgb, var(--primary) 30%, var(--surface)); }
-.nec-admin.ard .ar-fin-kpi.k-block.is-bad { --bar: var(--danger); }
-.nec-admin.ard .ar-fin-kpi > span { font-size: 14px; font-weight: 650; color: var(--ink); }
-.nec-admin.ard .ar-fin-kpi > b {
-  font-family: var(--font-display); font-size: clamp(24px, 2.2vw, 30px); font-weight: 750; letter-spacing: -0.015em; line-height: 1.2; color: var(--ink);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.nec-admin.ard .ar-fin-kpi > small { font-size: 13px; color: var(--ink-soft); }
-
 /* cards */
 .nec-admin.ard .ar-fin-card {
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--ar-r); padding: 22px 20px 18px; box-shadow: var(--shadow-card); min-width: 0;
@@ -943,11 +919,9 @@ html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip { grid-template-c
 .nec-admin.ard .ar-fin-pager > div { display: flex; gap: 8px; }
 
 @container arfin (max-width: 980px) {
-  .nec-admin.ard .ar-fin-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .nec-admin.ard .ar-fin-row { grid-template-columns: minmax(0, 1fr); }
 }
 @container arfin (max-width: 520px) {
-  .nec-admin.ard .ar-fin-kpis { grid-template-columns: minmax(0, 1fr); }
   .nec-admin.ard .ar-fin-chart { padding-left: 38px; }
   .nec-admin.ard .ar-fin-grid { left: 38px; }
   .nec-admin.ard .ar-fin-wk small { font-size: 10px; }
@@ -991,3 +965,30 @@ html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip { grid-template-c
   .nec-admin.ard .ar-head-r > .ar-sk { width: 100% !important; }
 }
 @media (prefers-reduced-motion: reduce) { .nec-admin.ard .ar-sk { animation: none; } }
+
+/* ---------------------------------------------------------------- stat cards on ID checks, Express and Insights:
+   the same layout as the Overview tiles (icon box, big number, label, note) */
+html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip .kpi-card {
+  display: flex; flex-direction: column; gap: 0; min-height: 0; padding: 18px 20px 17px; border-radius: var(--ar-r); box-shadow: none;
+}
+html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip .kpi-head { display: contents; }
+html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip .kpi-icon {
+  order: 0; align-self: flex-start; display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; margin-bottom: 10px;
+  background: var(--ar-tile-ic); color: var(--primary); border: 0;
+}
+html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip .kpi-icon svg { width: 20px; height: 20px; }
+html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip .kpi-value {
+  order: 1; font-family: var(--font-display); font-size: clamp(26px, 2.3vw, 34px); font-weight: 750; line-height: 1.12; letter-spacing: -0.015em; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip .kpi-label { order: 2; margin-top: 8px; font-size: 15px; font-weight: 650; color: var(--ink); }
+html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip .kpi-foot { order: 3; margin-top: 2px; display: flex; align-items: center; justify-content: flex-start; gap: 8px; flex-wrap: wrap; }
+html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip .kpi-note { font-size: 13.5px; color: var(--ink-soft); opacity: 0.9; }
+html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip .vf-kpi-warn .kpi-value { color: var(--amber); }
+@media (max-width: 640px) {
+  html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip .kpi-card { padding: 14px 16px !important; }
+  html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip .kpi-icon { display: inline-grid; width: 32px; height: 32px; margin-bottom: 8px; }
+  html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip .kpi-value { font-size: 24px; }
+  html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip .kpi-label { font-size: 13.5px; margin-top: 6px; }
+  html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip .kpi-note { font-size: 12px; }
+}
