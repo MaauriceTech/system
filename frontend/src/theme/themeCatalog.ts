@@ -1,6 +1,6 @@
 /* Theme catalogue: 25 themes in 5 groups (5 each). No cream. */
 
-export type ThemeGroup = 'dusk' | 'oled' | 'deep' | 'white' | 'whitebar';
+export type ThemeGroup = 'dusk' | 'oled' | 'deep' | 'white' | 'mix';
 
 export const THEME_CATALOG = [
   { id: 'midnight-gold', name: 'Midnight Gold', tone: 'Midnight navy & warm gold', group: 'dusk', primary: '#F5C542', primaryInk: '#231A02', pop: '#FFE08A' },
@@ -23,11 +23,11 @@ export const THEME_CATALOG = [
   { id: 'white-red', name: 'White & Red', tone: 'Pure white with bold red', group: 'white', primary: '#C81E1E', primaryInk: '#FFFFFF', pop: '#7F1D1D' },
   { id: 'white-purple', name: 'White & Purple', tone: 'Pure white with purple', group: 'white', primary: '#7C3AED', primaryInk: '#FFFFFF', pop: '#4C1D95' },
   { id: 'white-teal', name: 'White & Teal', tone: 'Pure white with deep teal', group: 'white', primary: '#0F766E', primaryInk: '#FFFFFF', pop: '#134E4A' },
-  { id: 'bar-navy-sky', name: 'Navy & Sky', tone: 'White, navy sidebar & sky blue', group: 'whitebar', primary: '#0369A1', primaryInk: '#FFFFFF', pop: '#0F1E3D' },
-  { id: 'bar-black-green', name: 'Black & Green', tone: 'White, black sidebar & green', group: 'whitebar', primary: '#15803D', primaryInk: '#FFFFFF', pop: '#18181B' },
-  { id: 'bar-plum-pink', name: 'Plum & Pink', tone: 'White, plum sidebar & pink', group: 'whitebar', primary: '#BE185D', primaryInk: '#FFFFFF', pop: '#2A0E30' },
-  { id: 'bar-forest-gold', name: 'Forest & Gold', tone: 'White, forest sidebar & gold', group: 'whitebar', primary: '#A16207', primaryInk: '#FFFFFF', pop: '#0F2E20' },
-  { id: 'bar-indigo-orange', name: 'Indigo & Orange', tone: 'White, indigo sidebar & orange', group: 'whitebar', primary: '#C2410C', primaryInk: '#FFFFFF', pop: '#1E1B4B' },
+  { id: 'mix-lemon-grape', name: 'Lemon & Grape', tone: 'Lemon page, grape sidebar & pink', group: 'mix', primary: '#6D28D9', primaryInk: '#FFFFFF', pop: '#BE185D' },
+  { id: 'mix-mint-berry', name: 'Mint & Berry', tone: 'Mint page, berry sidebar & blue', group: 'mix', primary: '#BE185D', primaryInk: '#FFFFFF', pop: '#1D4ED8' },
+  { id: 'mix-sky-tomato', name: 'Sky & Tomato', tone: 'Sky page, tomato sidebar & blue', group: 'mix', primary: '#1D4ED8', primaryInk: '#FFFFFF', pop: '#047857' },
+  { id: 'mix-bubblegum-navy', name: 'Bubblegum & Navy', tone: 'Pink page, navy sidebar & teal', group: 'mix', primary: '#0E7490', primaryInk: '#FFFFFF', pop: '#1E3A8A' },
+  { id: 'mix-lilac-lime', name: 'Lilac & Lime', tone: 'Lilac page, olive sidebar & lime', group: 'mix', primary: '#4D7C0F', primaryInk: '#FFFFFF', pop: '#9D174D' },
 ] as const satisfies ReadonlyArray<{
   id: string;
   name: string;
@@ -140,19 +140,19 @@ export const LEGACY_THEME_IDS: Readonly<Record<string, ThemeId>> = {
   'wine-teal': 'graphite-blue',
   'plum-orange': 'graphite-blue',
   'pine-rose': 'graphite-blue',
-  'mono-tangerine': 'bar-plum-pink',
-  'mono-crimson': 'bar-plum-pink',
-  'mono-emerald': 'bar-plum-pink',
-  'mono-cobalt': 'bar-plum-pink',
-  'mono-violet': 'bar-plum-pink',
-  'mono-fuchsia': 'bar-plum-pink',
-  'mono-teal': 'bar-plum-pink',
-  'mono-amber': 'bar-plum-pink',
-  'mono-sky': 'bar-plum-pink',
+  'mono-tangerine': 'white-red',
+  'mono-crimson': 'white-red',
+  'mono-emerald': 'white-red',
+  'mono-cobalt': 'white-red',
+  'mono-violet': 'white-red',
+  'mono-fuchsia': 'white-red',
+  'mono-teal': 'white-red',
+  'mono-amber': 'white-red',
+  'mono-sky': 'white-red',
   'warm-night': 'midnight-gold',
   'flamingo-wine': 'slate-rose',
   'cisco': 'black-sky',
-  'mono-rose': 'bar-plum-pink',
+  'mono-rose': 'white-red',
   'cornflower-night': 'graphite-blue',
   'slate-noir': 'graphite-blue',
   'aberdare-forest': 'pine-mint',
@@ -171,9 +171,14 @@ export const LEGACY_THEME_IDS: Readonly<Record<string, ThemeId>> = {
   'white-navy-gold': 'white-red',
   'white-teal-coral': 'white-red',
   'white-purple-pink': 'white-red',
-  'white-black-green': 'bar-black-green',
-  'white-navy-sky': 'bar-navy-sky',
-  'white-forest-lime': 'bar-forest-gold',
+  'white-black-green': 'white-teal',
+  'white-navy-sky': 'white-teal',
+  'white-forest-lime': 'white-green',
+  'bar-navy-sky': 'white-blue',
+  'bar-black-green': 'white-green',
+  'bar-plum-pink': 'white-red',
+  'bar-forest-gold': 'white-green',
+  'bar-indigo-orange': 'white-purple',
 };
 
 export const THEME_GROUPS: ReadonlyArray<{ group: ThemeGroup; title: string; ariaLabel: string }> = [
@@ -181,7 +186,7 @@ export const THEME_GROUPS: ReadonlyArray<{ group: ThemeGroup; title: string; ari
   { group: 'oled', title: 'True black', ariaLabel: 'True black themes' },
   { group: 'deep', title: 'Deep colour', ariaLabel: 'Deep colour themes' },
   { group: 'white', title: 'White + colour', ariaLabel: 'White themes with one colour' },
-  { group: 'whitebar', title: 'White + dark sidebar', ariaLabel: 'White themes with a dark sidebar' },
+  { group: 'mix', title: 'Colour mix · no rules', ariaLabel: 'Colour mix themes with a coloured page, sidebar and buttons' },
 ];
 
 /** Resolve any stored or URL theme id (including retired ones) to a current theme id. */
