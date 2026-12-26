@@ -1,6 +1,6 @@
 /* Theme catalogue: 25 themes in 5 groups (5 each). No cream. */
 
-export type ThemeGroup = 'dusk' | 'oled' | 'deep' | 'white' | 'mix';
+export type ThemeGroup = 'dusk' | 'oled' | 'deep' | 'white' | 'glow';
 
 export const THEME_CATALOG = [
   { id: 'midnight-gold', name: 'Midnight Gold', tone: 'Midnight navy & warm gold', group: 'dusk', primary: '#F5C542', primaryInk: '#231A02', pop: '#FFE08A' },
@@ -23,11 +23,11 @@ export const THEME_CATALOG = [
   { id: 'white-red', name: 'White & Red', tone: 'Pure white with bold red', group: 'white', primary: '#C81E1E', primaryInk: '#FFFFFF', pop: '#7F1D1D' },
   { id: 'white-purple', name: 'White & Purple', tone: 'Pure white with purple', group: 'white', primary: '#7C3AED', primaryInk: '#FFFFFF', pop: '#4C1D95' },
   { id: 'white-teal', name: 'White & Teal', tone: 'Pure white with deep teal', group: 'white', primary: '#0F766E', primaryInk: '#FFFFFF', pop: '#134E4A' },
-  { id: 'mix-lemon-grape', name: 'Lemon & Grape', tone: 'Lemon page, grape sidebar & pink', group: 'mix', primary: '#6D28D9', primaryInk: '#FFFFFF', pop: '#BE185D' },
-  { id: 'mix-mint-berry', name: 'Mint & Berry', tone: 'Mint page, berry sidebar & blue', group: 'mix', primary: '#BE185D', primaryInk: '#FFFFFF', pop: '#1D4ED8' },
-  { id: 'mix-sky-tomato', name: 'Sky & Tomato', tone: 'Sky page, tomato sidebar & blue', group: 'mix', primary: '#1D4ED8', primaryInk: '#FFFFFF', pop: '#047857' },
-  { id: 'mix-bubblegum-navy', name: 'Bubblegum & Navy', tone: 'Pink page, navy sidebar & teal', group: 'mix', primary: '#0E7490', primaryInk: '#FFFFFF', pop: '#1E3A8A' },
-  { id: 'mix-lilac-lime', name: 'Lilac & Lime', tone: 'Lilac page, olive sidebar & lime', group: 'mix', primary: '#4D7C0F', primaryInk: '#FFFFFF', pop: '#9D174D' },
+  { id: 'glow-aurora', name: 'Aurora', tone: 'Night blue with teal & violet glow', group: 'glow', primary: '#5EEAD4', primaryInk: '#042A26', pop: '#C4B5FD' },
+  { id: 'glow-sunset', name: 'Sunset', tone: 'Dusk purple with pink & orange glow', group: 'glow', primary: '#FB923C', primaryInk: '#2A1203', pop: '#F472B6' },
+  { id: 'glow-ocean-dawn', name: 'Ocean Dawn', tone: 'Deep blue with sky & pink glow', group: 'glow', primary: '#60A5FA', primaryInk: '#041A33', pop: '#F9A8D4' },
+  { id: 'glow-rose-gold', name: 'Rose Gold', tone: 'Dark rose with gold & pink glow', group: 'glow', primary: '#F7B267', primaryInk: '#2B1704', pop: '#FDA4AF' },
+  { id: 'glow-pastel-sky', name: 'Pastel Sky', tone: 'White with lilac, pink & mint glow', group: 'glow', primary: '#4F46E5', primaryInk: '#FFFFFF', pop: '#DB2777' },
 ] as const satisfies ReadonlyArray<{
   id: string;
   name: string;
@@ -174,6 +174,11 @@ export const LEGACY_THEME_IDS: Readonly<Record<string, ThemeId>> = {
   'white-black-green': 'white-teal',
   'white-navy-sky': 'white-teal',
   'white-forest-lime': 'white-green',
+  'mix-lemon-grape': 'white-purple',
+  'mix-mint-berry': 'white-red',
+  'mix-sky-tomato': 'white-blue',
+  'mix-bubblegum-navy': 'glow-pastel-sky',
+  'mix-lilac-lime': 'glow-pastel-sky',
   'bar-navy-sky': 'white-blue',
   'bar-black-green': 'white-green',
   'bar-plum-pink': 'white-red',
@@ -186,7 +191,7 @@ export const THEME_GROUPS: ReadonlyArray<{ group: ThemeGroup; title: string; ari
   { group: 'oled', title: 'True black', ariaLabel: 'True black themes' },
   { group: 'deep', title: 'Deep colour', ariaLabel: 'Deep colour themes' },
   { group: 'white', title: 'White + colour', ariaLabel: 'White themes with one colour' },
-  { group: 'mix', title: 'Colour mix · no rules', ariaLabel: 'Colour mix themes with a coloured page, sidebar and buttons' },
+  { group: 'glow', title: 'Gradient glow', ariaLabel: 'Themes with a soft colour glow behind the page' },
 ];
 
 /** Resolve any stored or URL theme id (including retired ones) to a current theme id. */

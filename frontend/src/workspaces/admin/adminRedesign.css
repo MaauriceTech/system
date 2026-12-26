@@ -993,9 +993,3 @@ html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip .vf-kpi-warn .kpi
   html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip .kpi-note { font-size: 12px; }
 }
 
-/* Colour mix themes: the page and button colours clash when blended, so stat cards sit on the
-   plain light card colour with only a corner wash of the button colour (no muddy grey). */
-html[data-nec-workspace='true'][data-theme^='mix-'] .nec-admin.ard {
-  --ar-tile-bg: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 62%), var(--surface-raised);
-  --ar-tile-ic: color-mix(in srgb, var(--primary) 12%, var(--surface-raised));
-}
