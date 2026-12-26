@@ -8,7 +8,7 @@ import {
 } from './themeCatalog';
 
 describe('theme catalogue', () => {
-  it('offers 20 fresh themes in 4 groups of 5, with Midnight Gold (default) first and no cream', () => {
+  it('offers 25 fresh themes in 5 groups of 5, with Midnight Gold (default) first and no cream', () => {
     expect(THEME_CATALOG.map((t) => t.id)).toEqual([
       'midnight-gold',
       'graphite-blue',
@@ -30,6 +30,11 @@ describe('theme catalogue', () => {
       'white-red',
       'white-purple',
       'white-teal',
+      'bar-navy-sky',
+      'bar-black-green',
+      'bar-plum-pink',
+      'bar-forest-gold',
+      'bar-indigo-orange',
     ]);
     expect(THEME_CATALOG[0].id).toBe('midnight-gold');
     expect(WORKSPACE_DEFAULT_THEME).toBe('midnight-gold');
@@ -38,7 +43,7 @@ describe('theme catalogue', () => {
       (acc, t) => ({ ...acc, [t.group]: (acc[t.group] ?? 0) + 1 }),
       {},
     );
-    expect(groups).toEqual({ dusk: 5, oled: 5, deep: 5, white: 5 });
+    expect(groups).toEqual({ dusk: 5, oled: 5, deep: 5, white: 5, whitebar: 5 });
     expect(THEME_CATALOG.some((t) => /cream/i.test(t.id) || /cream/i.test(t.tone))).toBe(false);
   });
 
@@ -58,6 +63,7 @@ describe('theme catalogue', () => {
     expect(resolveThemeId('warm-night', WORKSPACE_DEFAULT_THEME)).toBe('midnight-gold');
     expect(resolveThemeId('cisco', WORKSPACE_DEFAULT_THEME)).toBe('black-sky');
     expect(resolveThemeId('white-cobalt', PUBLIC_DEFAULT_THEME)).toBe('white-blue');
+    expect(resolveThemeId('white-navy-sky', PUBLIC_DEFAULT_THEME)).toBe('bar-navy-sky');
     expect(resolveThemeId('nyeri-coffee', WORKSPACE_DEFAULT_THEME)).toBe('midnight-gold');
     expect(resolveThemeId('not-a-theme', WORKSPACE_DEFAULT_THEME)).toBe(WORKSPACE_DEFAULT_THEME);
     expect(resolveThemeId(null, PUBLIC_DEFAULT_THEME)).toBe(PUBLIC_DEFAULT_THEME);
