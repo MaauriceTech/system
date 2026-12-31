@@ -61,7 +61,7 @@ export function AdminErrandsList({ errands, customerName, providerName, flagOf, 
   const exportCsv = () => {
     const head = ['Errand ID', 'Errand', 'Category', 'Area', 'Customer', 'Runner', 'Status', 'Posted', 'Fee (KES)'];
     const body = list.map((e) => [
-      e.id, parseErrandDescription(e).title || e.description, e.serviceType, e.area, customerName(e), providerName(e),
+      e.id, fullErrandTitle(e), e.serviceType, e.area, customerName(e), providerName(e),
       late(e) ? EXPIRED_FLAG : STATUS_WORD[e.status] || e.status, new Date(e.createdAt).toISOString().slice(0, 16).replace('T', ' '), e.serviceFee,
     ].map(csvCell).join(','));
     downloadTextFile('nyeri-errands.csv', [head.map(csvCell).join(','), ...body].join('\n'), 'text/csv;charset=utf-8');
@@ -117,7 +117,7 @@ export function AdminErrandsList({ errands, customerName, providerName, flagOf, 
                       <span className="ar-el-errand">
                         <SvcIcon s={e.serviceType} size={34} />
                         <span>
-                          <b>{parseErrandDescription(e).title || e.description}</b>
+                          <b title={fullErrandTitle(e)}>{fullErrandTitle(e)}</b>
                           <small>{e.serviceType} · {e.area}{e.urgency === 'express' && <span className="ar-xp"><Zap size={10} />Express</span>}</small>
                         </span>
                       </span>
