@@ -192,24 +192,3 @@ html[data-nec-workspace='true'][data-nec-workspace] .vf-chips > button {
   border-radius: 6px;
 }
 
-/* ---------------------------------------------------------------- gradient glow themes
-   A soft multi-colour glow (--theme-glow) sits behind the whole page; the sidebar and top bar
-   are see-through so the glow runs under them. Cards stay solid so text stays easy to read. */
-html[data-nec-workspace='true'][data-nec-workspace][data-theme^='glow-'] {
-  background: var(--theme-glow), var(--canvas) !important;
-  background-attachment: fixed !important;
-}
-html[data-nec-workspace='true'][data-nec-workspace][data-theme^='glow-'] body,
-html[data-nec-workspace='true'][data-nec-workspace][data-theme^='glow-'] .shell { background: transparent !important; }
-html[data-nec-workspace='true'][data-nec-workspace][data-theme^='glow-'] .side {
-  --forest: transparent;
-  background: color-mix(in srgb, var(--canvas) 45%, transparent) !important;
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-}
-html[data-nec-workspace='true'][data-nec-workspace][data-theme^='glow-'] .topbar {
-  background: color-mix(in srgb, var(--canvas) 55%, transparent) !important;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-}
-html[data-nec-workspace='true'][data-nec-workspace] .theme-swatch[data-sample^='glow-'] { background-image: var(--theme-glow); }
