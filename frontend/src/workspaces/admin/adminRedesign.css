@@ -1050,10 +1050,9 @@ html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip .vf-kpi-warn .kpi
 .nec-admin.ard .ar-el-table { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
 .nec-admin.ard .ar-el-tw { overflow-x: auto; }
 .nec-admin.ard .ar-el-table table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 14.5px; }
-.nec-admin.ard .ar-el-table col.c-err { width: 31%; }
-.nec-admin.ard .ar-el-table col.c-ppl { width: 15.5%; }
+.nec-admin.ard .ar-el-table col.c-err { width: 36%; }
+.nec-admin.ard .ar-el-table col.c-ppl { width: 18%; }
 .nec-admin.ard .ar-el-table col.c-st { width: 190px; }
-.nec-admin.ard .ar-el-table col.c-at { width: 96px; }
 .nec-admin.ard .ar-el-table col.c-fee { width: 96px; }
 .nec-admin.ard .ar-el-table col.c-go { width: 44px; }
 .nec-admin.ard .ar-el-table th {
@@ -1103,7 +1102,7 @@ html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip .vf-kpi-warn .kpi
   .nec-admin.ard .ar-el-cards { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .nec-admin.ard .ar-el-card { grid-column: span 2; }
   .nec-admin.ard .ar-el-card:nth-child(n+4) { grid-column: span 3; }
-  .nec-admin.ard .ar-el-table table { min-width: 900px; }
+  .nec-admin.ard .ar-el-table table { min-width: 800px; }
 }
 /* phones: two cards a row, rows become stacked cards */
 @container arel (max-width: 640px) {
