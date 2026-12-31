@@ -102,9 +102,9 @@ export function AdminErrandsList({ errands, customerName, providerName, flagOf, 
       <section className="ar-el-table" aria-label={`${title}${area ? ` · ${area}` : ''}`}>
         <div className="ar-el-tw">
           <table>
-            <colgroup><col className="c-err" /><col className="c-ppl" /><col className="c-ppl" /><col className="c-st" /><col className="c-at" /><col className="c-fee" /><col className="c-go" /></colgroup>
+            <colgroup><col className="c-err" /><col className="c-ppl" /><col className="c-ppl" /><col className="c-st" /><col className="c-fee" /><col className="c-go" /></colgroup>
             <thead>
-              <tr><th>Errand</th><th>Customer</th><th>Runner</th><th>Status</th><th aria-sort="descending">Posted <span aria-hidden="true">↓</span></th><th className="r">Fee</th><th><span className="sr-only">Open</span></th></tr>
+              <tr><th>Errand</th><th>Customer</th><th>Runner</th><th>Status</th><th className="r">Fee</th><th><span className="sr-only">Open</span></th></tr>
             </thead>
             <tbody>
               {rows.map((e) => {
@@ -118,7 +118,7 @@ export function AdminErrandsList({ errands, customerName, providerName, flagOf, 
                         <SvcIcon s={e.serviceType} size={34} />
                         <span>
                           <b title={fullErrandTitle(e)}>{fullErrandTitle(e)}</b>
-                          <small>{e.serviceType} · {e.area}{e.urgency === 'express' && <span className="ar-xp"><Zap size={10} />Express</span>}</small>
+                          <small>{e.serviceType} · {e.area} · {timeAgo(e.createdAt)}{e.urgency === 'express' && <span className="ar-xp"><Zap size={10} />Express</span>}</small>
                         </span>
                       </span>
                     </td>
@@ -129,13 +129,12 @@ export function AdminErrandsList({ errands, customerName, providerName, flagOf, 
                         : <span className="ar-el-who"><Avatar name={runner} size={26} /><span>{runner}</span></span>}
                     </td>
                     <td data-label="Status"><ErrandState s={e.status} flag={flag} /></td>
-                    <td data-label="Posted" className="ar-el-at">{timeAgo(e.createdAt)}</td>
                     <td data-label="Fee" className="r ar-el-fee">{kes(e.serviceFee)}</td>
                     <td className="ar-el-go" aria-hidden="true"><ChevronRight size={17} /></td>
                   </tr>
                 );
               })}
-              {!rows.length && <tr className="ar-el-none"><td colSpan={7}>No errands match.</td></tr>}
+              {!rows.length && <tr className="ar-el-none"><td colSpan={6}>No errands match.</td></tr>}
             </tbody>
           </table>
         </div>
