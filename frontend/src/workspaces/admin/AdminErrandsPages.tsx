@@ -1,13 +1,13 @@
 /**
- * Admin Errands list and errand page (5356 design: image-46/47 layout, rows open the errand,
+ * Admin Errands list (image-51 design) and errand page (5356 design: rows open the errand,
  * actions live on the errand page). Real data and the real admin cancel.
  */
 import { useState } from 'react';
-import { AlertTriangle, Check, ChevronLeft, ChevronRight, Clock, FileText, Star, Users, Zap } from 'lucide-react';
+import { AlertTriangle, Check, ChevronLeft, ChevronRight, Clock, FileText, Search, Star, Users, Zap } from 'lucide-react';
 import { AREAS } from '../../data/constants';
 import type { Errand, ErrandStatus } from '../../types';
-import { fmt, fullErrandTitle, parseErrandDescription, REPLY_WINDOW_MIN, AUTO_CONFIRM_HOURS, MS_HOUR, timeAgo } from '../workspaceCore';
-import { ArHead, Card, Chips, DETAIL_WORD, EXPIRED_FLAG, ErrandState, Modal, SearchBox, SvcIcon, Tag, kes } from './adminUi';
+import { csvCell, downloadTextFile, fmt, fullErrandTitle, parseErrandDescription, REPLY_WINDOW_MIN, AUTO_CONFIRM_HOURS, MS_HOUR, timeAgo } from '../workspaceCore';
+import { ArHead, Avatar, Card, DETAIL_WORD, EXPIRED_FLAG, ErrandState, Modal, STATUS_WORD, SvcIcon, Tag, kes } from './adminUi';
 
 const GROUP: Record<'live' | 'done' | 'off', ErrandStatus[]> = {
   live: ['pending', 'accepted', 'in_progress', 'completed'],
@@ -16,8 +16,10 @@ const GROUP: Record<'live' | 'done' | 'off', ErrandStatus[]> = {
 };
 /* The real system lets admins cancel only accepted or in-progress errands. */
 const CANCELLABLE: ErrandStatus[] = ['accepted', 'in_progress'];
-const PAGE = 60;
+const PAGE = 10;
+type ListFilter = 'all' | 'live' | 'look' | 'done' | 'off';
 
+/** Errands list (image-51): five filter cards, search + area, one table, page buttons. */
 export function AdminErrandsList({ errands, customerName, providerName, flagOf, onOpen, initialQuery = '' }: {
   /** Pre-filled search, e.g. "Search all errands for …" from the provider profile. */
   initialQuery?: string;
@@ -27,79 +29,127 @@ export function AdminErrandsList({ errands, customerName, providerName, flagOf, 
   flagOf: (e: Errand) => string | null;
   onOpen: (id: string) => void;
 }) {
-  const [f, setF] = useState<'all' | 'live' | 'done' | 'off'>('all');
+  const [f, setF] = useState<ListFilter>('all');
   const [area, setArea] = useState('');
   const [q, setQ] = useState(initialQuery);
-  const [shown, setShown] = useState(PAGE);
+  const [page, setPage] = useState(0);
   const all = errands.slice().sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-  const count = (k: 'live' | 'done' | 'off') => all.filter((e) => GROUP[k].includes(e.status)).length;
+  const late = (e: Errand) => flagOf(e) === EXPIRED_FLAG;
+  /* Every errand sits in exactly one card: an expired reply window counts under "Needs a look", not "Live". */
+  const inGroup = (e: Errand, k: ListFilter) =>
+    k === 'all' ? true : k === 'look' ? late(e) : k === 'live' ? GROUP.live.includes(e.status) && !late(e) : GROUP[k].includes(e.status) && !late(e);
+  const count = (k: ListFilter) => all.filter((e) => inGroup(e, k)).length;
   const ql = q.trim().toLowerCase();
   const list = all.filter((e) =>
-    (f === 'all' || GROUP[f].includes(e.status)) &&
+    inGroup(e, f) &&
     (!area || e.area === area) &&
-    (!ql || [e.description, customerName(e), providerName(e), e.id.slice(0, 8)].join(' ').toLowerCase().includes(ql)));
-  const title = f === 'all' ? 'All errands' : f === 'live' ? 'Live errands' : f === 'done' ? 'Done' : 'Stopped';
+    (!ql || [e.description, customerName(e), providerName(e), e.id, e.serviceType, e.area].join(' ').toLowerCase().includes(ql)));
+  const pages = Math.max(1, Math.ceil(list.length / PAGE));
+  const pg = Math.min(page, pages - 1);
+  const rows = list.slice(pg * PAGE, pg * PAGE + PAGE);
+  const doneN = count('done');
+  const cards: { k: ListFilter; label: string; sub: string; tone: string }[] = [
+    { k: 'all', label: 'All errands', sub: 'Every status', tone: '' },
+    { k: 'live', label: 'Live', sub: 'Open or in progress', tone: 'info' },
+    { k: 'look', label: 'Needs a look', sub: 'Reply window expired', tone: 'bad' },
+    { k: 'done', label: 'Done', sub: all.length ? `${Math.round((doneN / all.length) * 100)}% of all errands` : 'None yet', tone: 'ok' },
+    { k: 'off', label: 'Stopped', sub: 'Did not finish', tone: 'warn' },
+  ];
+  const title = cards.find((c) => c.k === f)!.label;
+  const reset = () => setPage(0);
+
+  const exportCsv = () => {
+    const head = ['Errand ID', 'Errand', 'Category', 'Area', 'Customer', 'Runner', 'Status', 'Posted', 'Fee (KES)'];
+    const body = list.map((e) => [
+      e.id, parseErrandDescription(e).title || e.description, e.serviceType, e.area, customerName(e), providerName(e),
+      late(e) ? EXPIRED_FLAG : STATUS_WORD[e.status] || e.status, new Date(e.createdAt).toISOString().slice(0, 16).replace('T', ' '), e.serviceFee,
+    ].map(csvCell).join(','));
+    downloadTextFile('nyeri-errands.csv', [head.map(csvCell).join(','), ...body].join('\n'), 'text/csv;charset=utf-8');
+  };
+
   return (
-    <div className="ar-page">
-      <header className="ar-ex-head">
+    <div className="ar-page ar-el">
+      <header className="ar-el-head">
         <h1 tabIndex={-1} id="page-h">Errands</h1>
-        <SearchBox className="ar-ex-search" value={q} onChange={(v) => { setQ(v); setShown(PAGE); }} placeholder="Search errand, customer, runner" />
+        <button type="button" className="ar-el-btn" onClick={exportCsv} disabled={!list.length}>Export CSV</button>
       </header>
-      <div className="ar-ex-filters">
-        <Chips id="ex" label="Filter errands" value={f} onChange={(v) => { setF(v); setShown(PAGE); }}
-          items={[['all', 'All', all.length], ['live', 'Live', count('live')], ['done', 'Done', count('done')], ['off', 'Stopped', count('off')]]} />
-        <div className="ar-ex-areas" role="group" aria-label="Filter by area">
-          {['', ...AREAS].map((a) => (
-            <button key={a || 'all'} type="button" className={area === a ? 'on' : ''} aria-pressed={area === a} onClick={() => { setArea(a); setShown(PAGE); }}>{a || 'All areas'}</button>
-          ))}
-        </div>
+
+      <div className="ar-el-cards" role="group" aria-label="Filter errands">
+        {cards.map((c) => (
+          <button key={c.k} type="button" className={`ar-el-card${f === c.k ? ' on' : ''}`} aria-pressed={f === c.k} onClick={() => { setF(c.k); reset(); }}>
+            <span className="ar-el-card-l">{c.label}</span>
+            <b className={`ar-el-card-n ${c.tone}`}>{count(c.k).toLocaleString('en-KE')}</b>
+            <small>{c.sub}</small>
+          </button>
+        ))}
       </div>
-      <section className="ar-ex-card" aria-label={title}>
-        <div className="ar-ex-bar">
-          <b>{title}{area ? ` · ${area}` : ''}</b>
-          <span>{list.length.toLocaleString('en-KE')} {list.length === 1 ? 'errand' : 'errands'} · newest first · click an errand to open it</span>
-        </div>
-        <div className="ar-tw">
-        <table className="ar-ex-table ar-stack">
-          <colgroup><col style={{ width: '31%' }} /><col style={{ width: '15%' }} /><col style={{ width: '15%' }} /><col style={{ width: '10%' }} /><col style={{ width: '10%' }} /><col /></colgroup>
-          <thead><tr><th>Errand</th><th>Customer</th><th>Runner</th><th>Posted</th><th className="r">Fee</th><th>Status</th></tr></thead>
-          <tbody>
-            {list.slice(0, shown).map((e) => {
-              const flag = flagOf(e);
-              return (
-                <tr key={e.id} tabIndex={0} onClick={() => onOpen(e.id)} onKeyDown={(ev) => { if (ev.key === 'Enter') onOpen(e.id); }}>
-                  <td className="ar-cell-main">
-                    <span className="ar-ex-errand">
-                      <SvcIcon s={e.serviceType} size={38} />
-                      <span>
-                        <b>{parseErrandDescription(e).title || e.description}</b>
-                        <small>{e.area}{e.urgency === 'express' && <span className="ar-xp"><Zap size={10} />Express</span>}</small>
+
+      <div className="ar-el-tools">
+        <label className="ar-el-search">
+          <span className="sr-only">Search errands</span>
+          <Search size={16} aria-hidden="true" />
+          <input type="search" value={q} onChange={(ev) => { setQ(ev.target.value); reset(); }} placeholder="Search errand, customer, runner or ID" />
+        </label>
+        <label className="ar-el-area">
+          <span className="sr-only">Area</span>
+          <select value={area} onChange={(ev) => { setArea(ev.target.value); reset(); }}>
+            <option value="">All areas</option>
+            {AREAS.map((a) => <option key={a} value={a}>{a}</option>)}
+          </select>
+        </label>
+      </div>
+
+      <section className="ar-el-table" aria-label={`${title}${area ? ` · ${area}` : ''}`}>
+        <div className="ar-el-tw">
+          <table>
+            <colgroup><col className="c-err" /><col className="c-ppl" /><col className="c-ppl" /><col className="c-st" /><col className="c-at" /><col className="c-fee" /><col className="c-go" /></colgroup>
+            <thead>
+              <tr><th>Errand</th><th>Customer</th><th>Runner</th><th>Status</th><th aria-sort="descending">Posted <span aria-hidden="true">↓</span></th><th className="r">Fee</th><th><span className="sr-only">Open</span></th></tr>
+            </thead>
+            <tbody>
+              {rows.map((e) => {
+                const flag = flagOf(e);
+                const runner = providerName(e);
+                return (
+                  <tr key={e.id} tabIndex={0} className={flag === EXPIRED_FLAG ? 'late' : undefined}
+                    onClick={() => onOpen(e.id)} onKeyDown={(ev) => { if (ev.key === 'Enter') onOpen(e.id); }}>
+                    <td className="ar-el-err">
+                      <span className="ar-el-errand">
+                        <SvcIcon s={e.serviceType} size={34} />
+                        <span>
+                          <b>{parseErrandDescription(e).title || e.description}</b>
+                          <small>{e.serviceType} · {e.area}{e.urgency === 'express' && <span className="ar-xp"><Zap size={10} />Express</span>}</small>
+                        </span>
                       </span>
-                    </span>
-                  </td>
-                  <td data-label="Customer"><span className="ar-ex-two"><b>{customerName(e)}</b></span></td>
-                  <td data-label="Runner"><span className="ar-ex-two"><b>{providerName(e)}</b></span></td>
-                  <td className="ar-ex-dim" data-label="Posted">{timeAgo(e.createdAt)}</td>
-                  <td className="r" data-label="Fee">{kes(e.serviceFee)}</td>
-                  <td className="ar-cell-wide" data-label="Status">
-                    <span className="ar-ex-st">
-                      <ErrandState s={e.status} flag={flag} />
-                      <ChevronRight size={16} className="ar-ex-go" aria-hidden="true" />
-                    </span>
-                  </td>
-                </tr>
-              );
-            })}
-            {!list.length && <tr><td colSpan={6} className="ar-ex-empty">No errands match.</td></tr>}
-          </tbody>
-        </table>
+                    </td>
+                    <td data-label="Customer"><span className="ar-el-who"><Avatar name={customerName(e)} size={26} /><span>{customerName(e)}</span></span></td>
+                    <td data-label="Runner">
+                      {runner === 'Unassigned'
+                        ? <span className="ar-el-dim">Unassigned</span>
+                        : <span className="ar-el-who"><Avatar name={runner} size={26} /><span>{runner}</span></span>}
+                    </td>
+                    <td data-label="Status"><ErrandState s={e.status} flag={flag} /></td>
+                    <td data-label="Posted" className="ar-el-at">{timeAgo(e.createdAt)}</td>
+                    <td data-label="Fee" className="r ar-el-fee">{kes(e.serviceFee)}</td>
+                    <td className="ar-el-go" aria-hidden="true"><ChevronRight size={17} /></td>
+                  </tr>
+                );
+              })}
+              {!rows.length && <tr className="ar-el-none"><td colSpan={7}>No errands match.</td></tr>}
+            </tbody>
+          </table>
         </div>
-        {list.length > shown && (
-          <p className="ar-ex-foot">
-            Showing {shown} of {list.length.toLocaleString('en-KE')}.{' '}
-            <button type="button" className="ar-link" onClick={() => setShown(shown + PAGE)}>Show {Math.min(PAGE, list.length - shown)} more</button>
-          </p>
-        )}
+        <footer className="ar-el-foot">
+          <span>
+            {list.length
+              ? `Showing ${(pg * PAGE + 1).toLocaleString('en-KE')}–${(pg * PAGE + rows.length).toLocaleString('en-KE')} of ${list.length.toLocaleString('en-KE')}, newest first`
+              : 'Showing 0 errands'}
+          </span>
+          <span className="ar-el-pager">
+            <button type="button" className="ar-el-btn" onClick={() => setPage(pg - 1)} disabled={pg === 0}>Previous</button>
+            <button type="button" className="ar-el-btn" onClick={() => setPage(pg + 1)} disabled={pg >= pages - 1}>Next</button>
+          </span>
+        </footer>
       </section>
     </div>
   );
