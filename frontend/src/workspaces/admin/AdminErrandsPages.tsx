@@ -19,6 +19,17 @@ const CANCELLABLE: ErrandStatus[] = ['accepted', 'in_progress'];
 const PAGE = 10;
 type ListFilter = 'all' | 'live' | 'look' | 'done' | 'off';
 
+/** Short list title: cut at a whole word (never mid-word), drop a dangling comma or joining word, then "…". */
+const SMALL_WORDS = new Set(['a', 'an', 'and', 'the', 'of', 'to', 'from', 'for', 'at', 'in', 'on', 'with', '&']);
+function listTitle(t: string, max = 72): string {
+  const clean = t.replace(/\s+/g, ' ').replace(/[\u2026.]+$/, '').trim();
+  if (clean.length <= max) return clean;
+  const words = clean.slice(0, max + 1).split(' ');
+  words.pop();
+  while (words.length > 3 && SMALL_WORDS.has(words[words.length - 1].toLowerCase().replace(/[,;:]+$/, ''))) words.pop();
+  return `${words.join(' ').replace(/[,;:\-\s]+$/, '')}…`;
+}
+
 /** Errands list (image-51): five filter cards, search + area, one table, page buttons. */
 export function AdminErrandsList({ errands, customerName, providerName, flagOf, onOpen, initialQuery = '' }: {
   /** Pre-filled search, e.g. "Search all errands for …" from the provider profile. */
@@ -117,7 +128,7 @@ export function AdminErrandsList({ errands, customerName, providerName, flagOf, 
                       <span className="ar-el-errand">
                         <SvcIcon s={e.serviceType} size={34} />
                         <span>
-                          <b title={fullErrandTitle(e)}>{fullErrandTitle(e)}</b>
+                          <b title={fullErrandTitle(e)}>{listTitle(fullErrandTitle(e))}</b>
                           <small>{e.serviceType} · {e.area} · {timeAgo(e.createdAt)}{e.urgency === 'express' && <span className="ar-xp"><Zap size={10} />Express</span>}</small>
                         </span>
                       </span>

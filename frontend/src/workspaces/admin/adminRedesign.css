@@ -1073,7 +1073,7 @@ html[data-nec-workspace='true'] .nec-admin.ard main .kpi-strip .vf-kpi-warn .kpi
 .nec-admin.ard .ar-el-errand > span:last-child { display: flex; flex-direction: column; min-width: 0; }
 .nec-admin.ard .ar-el-errand b {
   font-size: 14.5px; font-weight: 600; line-height: 1.35; color: var(--ink);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  white-space: normal; overflow-wrap: anywhere; text-wrap: pretty;
 }
 .nec-admin.ard .ar-el-errand small { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
 .nec-admin.ard .ar-el-who { display: flex; align-items: center; gap: 9px; min-width: 0; }
