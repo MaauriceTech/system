@@ -4,7 +4,7 @@ import pg from 'pg';
 export function createPool(databaseUrl: string): pg.Pool {
   const isLocal = databaseUrl.includes('localhost') || databaseUrl.includes('127.0.0.1');
   const pool = new pg.Pool({
-    connectionString: databaseUrl,
+    connectionString: toTransactionPooler(databaseUrl),
     max: 4,
     ssl: isLocal ? false : { rejectUnauthorized: false },
     // On Vercel the function sleeps between requests and Supabase closes idle connections.
@@ -32,6 +32,27 @@ export function createPool(databaseUrl: string): pg.Pool {
     }
   };
   return pool;
+}
+
+/**
+ * Supabase's pooler in session mode (port 5432) allows only ~15 connections in total on the free
+ * plan. On Vercel every request can start its own copy of the API, so the admin page (about 10
+ * requests at once) fills those 15 and the rest fail with "max clients reached" (shown as
+ * "Something went wrong. Please try again."). Transaction mode (port 6543) is made for serverless
+ * and shares connections between requests. The API uses no named prepared statements or session
+ * settings, so it works unchanged there. Direct database URLs are left alone.
+ */
+function toTransactionPooler(databaseUrl: string): string {
+  try {
+    const url = new URL(databaseUrl);
+    if (url.hostname.endsWith('.pooler.supabase.com') && (url.port === '5432' || url.port === '')) {
+      url.port = '6543';
+      return url.toString();
+    }
+  } catch {
+    // Not a URL we understand: use it as given.
+  }
+  return databaseUrl;
 }
 
 function isDroppedConnection(err: unknown): boolean {
