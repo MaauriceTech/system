@@ -8,42 +8,42 @@ import {
 } from './themeCatalog';
 
 describe('theme catalogue', () => {
-  it('offers 25 fresh themes in 5 groups of 5, with Midnight Gold (default) first and no cream', () => {
+  it('offers 25 themes in 5 groups of 5, with Tokyo Night (default) first and no cream', () => {
     expect(THEME_CATALOG.map((t) => t.id)).toEqual([
-      'midnight-gold',
-      'graphite-blue',
-      'slate-rose',
-      'pine-mint',
-      'charcoal-orange',
-      'black-sky',
-      'black-lime',
-      'black-violet',
-      'black-crimson',
-      'black-amber',
-      'deep-ocean',
-      'deep-forest',
-      'deep-plum',
-      'deep-wine',
-      'deep-indigo',
-      'white-blue',
-      'white-green',
-      'white-red',
-      'white-purple',
-      'white-teal',
-      'glow-aurora',
-      'glow-sunset',
-      'glow-ocean-dawn',
-      'glow-rose-gold',
-      'glow-pastel-sky',
+      'tokyo-night',
+      'dracula',
+      'nord',
+      'catppuccin',
+      'one-dark',
+      'synthwave',
+      'cyberpunk',
+      'neon-mint',
+      'laser-pink',
+      'electric-ice',
+      'jewel-sapphire',
+      'jewel-emerald',
+      'jewel-ruby',
+      'jewel-amethyst',
+      'jewel-onyx',
+      'github-light',
+      'nord-snow',
+      'latte',
+      'lavender-light',
+      'sky-light',
+      'app-spotify',
+      'app-discord',
+      'app-slack',
+      'app-x-dim',
+      'app-mpesa',
     ]);
-    expect(THEME_CATALOG[0].id).toBe('midnight-gold');
-    expect(WORKSPACE_DEFAULT_THEME).toBe('midnight-gold');
-    expect(PUBLIC_DEFAULT_THEME).toBe('midnight-gold');
+    expect(THEME_CATALOG[0].id).toBe('tokyo-night');
+    expect(WORKSPACE_DEFAULT_THEME).toBe('tokyo-night');
+    expect(PUBLIC_DEFAULT_THEME).toBe('tokyo-night');
     const groups = THEME_CATALOG.reduce<Record<string, number>>(
       (acc, t) => ({ ...acc, [t.group]: (acc[t.group] ?? 0) + 1 }),
       {},
     );
-    expect(groups).toEqual({ dusk: 5, oled: 5, deep: 5, white: 5, glow: 5 });
+    expect(groups).toEqual({ editor: 5, neon: 5, jewel: 5, light: 5, app: 5 });
     expect(THEME_CATALOG.some((t) => /cream/i.test(t.id) || /cream/i.test(t.tone))).toBe(false);
   });
 
@@ -55,16 +55,14 @@ describe('theme catalogue', () => {
     }
   });
 
-  it('maps every retired theme id to a new theme so saved choices keep working', () => {
+  it('maps every retired theme id to a current theme so saved choices keep working', () => {
     const ids = new Set(THEME_CATALOG.map((t) => t.id));
-    expect(Object.keys(LEGACY_THEME_IDS)).toHaveLength(139);
+    expect(Object.keys(LEGACY_THEME_IDS)).toHaveLength(164);
     for (const target of Object.values(LEGACY_THEME_IDS)) expect(ids.has(target)).toBe(true);
-    expect(resolveThemeId('black-sky', PUBLIC_DEFAULT_THEME)).toBe('black-sky');
-    expect(resolveThemeId('warm-night', WORKSPACE_DEFAULT_THEME)).toBe('midnight-gold');
-    expect(resolveThemeId('cisco', WORKSPACE_DEFAULT_THEME)).toBe('black-sky');
-    expect(resolveThemeId('white-cobalt', PUBLIC_DEFAULT_THEME)).toBe('white-blue');
-    expect(resolveThemeId('bar-navy-sky', PUBLIC_DEFAULT_THEME)).toBe('white-blue');
-    expect(resolveThemeId('nyeri-coffee', WORKSPACE_DEFAULT_THEME)).toBe('midnight-gold');
+    expect(resolveThemeId('dracula', PUBLIC_DEFAULT_THEME)).toBe('dracula');
+    expect(resolveThemeId('midnight-gold', WORKSPACE_DEFAULT_THEME)).toBe('tokyo-night');
+    expect(resolveThemeId('white-blue', PUBLIC_DEFAULT_THEME)).toBe('github-light');
+    expect(resolveThemeId('nyeri-coffee', WORKSPACE_DEFAULT_THEME)).toBe('tokyo-night');
     expect(resolveThemeId('not-a-theme', WORKSPACE_DEFAULT_THEME)).toBe(WORKSPACE_DEFAULT_THEME);
     expect(resolveThemeId(null, PUBLIC_DEFAULT_THEME)).toBe(PUBLIC_DEFAULT_THEME);
   });
